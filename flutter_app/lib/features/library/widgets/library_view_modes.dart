@@ -1,5 +1,4 @@
 import '../../../ui/widgets/neo_controls.dart';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
@@ -100,12 +99,14 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
           onMenu: (b) => _showBookActionSheet(context, b, callbacks),
         );
       case LibraryViewMode.cardDeck:
-        return _LibraryCardDeckView(
+        return LibraryCardDeck3D(
           books: books,
-          isMultiSelectMode: isMultiSelectMode,
           selectedBookIds: selectedBookIds,
-          callbacks: callbacks,
           highlightedBookId: highlightedBookId,
+          onTapBook: (b) => isMultiSelectMode
+              ? callbacks.onToggleSelect(b.id)
+              : callbacks.onOpenBook(b),
+          onMenu: (b) => _showBookActionSheet(context, b, callbacks),
         );
     }
   }
@@ -475,190 +476,6 @@ class _LibraryCoverGridView extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 5. STACKED CARD DECK VIEW ("Thẻ bài")
-// -----------------------------------------------------------------------------
-
-class _LibraryCardDeckView extends StatefulWidget {
-  const _LibraryCardDeckView({
-    required this.books,
-    required this.isMultiSelectMode,
-    required this.selectedBookIds,
-    required this.callbacks,
-    this.highlightedBookId,
-  });
-
-  final List<LibraryBook> books;
-  final bool isMultiSelectMode;
-  final Set<String> selectedBookIds;
-  final LibraryBookCallbacks callbacks;
-  final String? highlightedBookId;
-
-  @override
-  State<_LibraryCardDeckView> createState() => _LibraryCardDeckViewState();
-}
-
-class _LibraryCardDeckViewState extends State<_LibraryCardDeckView> {
-  int _topIndex = 0;
-
-  @override
-  void didUpdateWidget(covariant _LibraryCardDeckView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.highlightedBookId != null &&
-        widget.highlightedBookId != oldWidget.highlightedBookId) {
-      final idx = widget.books.indexWhere((b) => b.id == widget.highlightedBookId);
-      if (idx >= 0) setState(() => _topIndex = idx);
-    }
-    if (_topIndex >= widget.books.length) {
-      _topIndex = math.max(0, widget.books.length - 1);
-    }
-  }
-
-  void _step(int delta) {
-    if (widget.books.isEmpty) return;
-    setState(() {
-      _topIndex = (_topIndex + delta + widget.books.length) % widget.books.length;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    final cs = Theme.of(context).colorScheme;
-    final visibleCount = math.min(3, widget.books.length);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 96),
-      child: Column(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onHorizontalDragEnd: (details) {
-                final v = details.primaryVelocity ?? 0;
-                if (v < -120) _step(1);
-                if (v > 120) _step(-1);
-              },
-              child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: List.generate(visibleCount, (stackPos) {
-                    final depth = visibleCount - 1 - stackPos;
-                    final bookIndex = (_topIndex + depth) % widget.books.length;
-                    final book = widget.books[bookIndex];
-                    final offsetY = depth * 12.0;
-                    final scale = 1.0 - depth * 0.05;
-
-                    return Transform.translate(
-                      offset: Offset(0, offsetY),
-                      child: Transform.scale(
-                        scale: scale,
-                        child: GestureDetector(
-                          onTap: depth == 0
-                              ? () {
-                                  if (widget.isMultiSelectMode) {
-                                    widget.callbacks.onToggleSelect(book.id);
-                                  } else {
-                                    widget.callbacks.onOpenBook(book);
-                                  }
-                                }
-                              : null,
-                          child: Container(
-                            width: 270,
-                            height: 360,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: neo.paperSurface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: neo.inkBorder, width: 1.8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: neo.hardShadow,
-                                  offset: const Offset(4, 4),
-                                  blurRadius: 0,
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: LibraryBookCoverThumbnail(
-                                    title: book.title,
-                                    author: book.author,
-                                    coverPath: book.coverPath,
-                                    coverTemplateKey: book.coverTemplateKey,
-                                    coverAccentArgb: book.coverAccentArgb,
-                                    width: 195,
-                                    height: 255,
-                                    cornerRadius: 12,
-                                    showFullTypography: true,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  book.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${book.author} • ${book.progressPercent}%',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              NeoCircleIconButton(
-                onTap: () => _step(-1),
-                size: 38,
-                child: const Icon(Icons.chevron_left_rounded, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Text(
-                '${_topIndex + 1} / ${widget.books.length}',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(width: 16),
-              NeoCircleIconButton(
-                onTap: () => _step(1),
-                size: 38,
-                child: const Icon(Icons.chevron_right_rounded, size: 20),
-              ),
-              const SizedBox(width: 12),
-              NeoCircleIconButton(
-                onTap: () => _showBookActionSheet(
-                  context,
-                  widget.books[_topIndex],
-                  widget.callbacks,
-                ),
-                size: 38,
-                child: const Icon(Icons.more_vert_rounded, size: 18),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

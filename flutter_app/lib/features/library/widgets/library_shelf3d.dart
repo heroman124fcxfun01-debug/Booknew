@@ -114,7 +114,8 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
             ),
             AnimatedBuilder(
               animation: _pos,
-              builder: (context, _) => _footer(widget.books[_active]),
+              builder: (context, _) => _bookFooter(context, widget.books[_active],
+                  _active, widget.books.length, widget.onMenu),
             ),
           ],
         ),
@@ -146,18 +147,32 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
     final bookH = coverH + ((h % 5) - 2) * 2.5 * stand;
     final side = offset.sign;
     final extra = math.max(0.0, offset.abs() - 1);
-    // Tâm của cuốn sách trên kệ.
-    final dx = side * ((coverW * 0.5 + thickness * 0.5 + 2) * stand + extra * (thickness + 8));
-    final visibleW = coverW * (1 - stand) + thickness * stand;
-    final spineW = thickness * stand;
-    final coverVisible = math.max(0.0, visibleW - spineW);
-    final left = width / 2 + dx - visibleW / 2;
+    // Tâm cuốn sách trên kệ: hai bên xếp khít gáy như bản cũ.
+    final dx = side * ((coverW * 0.5 + 28) * stand + extra * 42);
+    final scale = 1 - stand * 0.06 - math.min(extra, 3) * 0.008;
+    // Xoay dần quanh trục đứng tới 83°, đi qua 45° thì thấy cả bìa lẫn gáy.
+    final angle = -stand * 83 * math.pi / 180;
     final selected = widget.selectedBookIds.contains(book.id);
 
+    Matrix4 face() => Matrix4.identity()
+      ..setEntry(3, 2, 0.0011)
+      ..multiply(Matrix4.rotationY(angle));
+
+    final front = face()
+      ..multiply(Matrix4.translationValues(0, 0, -thickness / 2));
+    // Gáy gắn vào mép trái bìa, vuông góc ra phía sau.
+    final spine = face()
+      ..multiply(Matrix4.translationValues(-coverW / 2, 0, thickness / 2))
+      ..multiply(Matrix4.rotationY(math.pi / 2))
+      ..multiply(Matrix4.translationValues(coverW / 2, 0, 0));
+    final center = Offset(coverW / 2, bookH / 2);
+    // Sách đang lật được nhấc nhẹ lên khỏi ván rồi đặt xuống.
+    final lift = math.sin(t * math.pi) * 10;
+
     return Positioned(
-      left: left,
-      bottom: 24 - 2 * stand,
-      width: visibleW + 8,
+      left: width / 2 + dx - coverW / 2,
+      bottom: 24 - 2 * stand + lift,
+      width: coverW,
       height: bookH,
       child: GestureDetector(
         onTap: () => index == _active ? widget.onTapBook(book) : _glideTo(index),
@@ -165,125 +180,137 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
           _glideTo(index);
           widget.onMenu(book);
         },
-        child: Stack(
-          children: [
-            // Cạnh trang giấy bên phải khi sách nằm giữa.
-            if (stand < 0.3)
-              Positioned(
-                right: 0,
-                top: 4,
-                bottom: 4,
-                width: 9,
-                child: Opacity(
-                  opacity: (1 - stand / 0.3).clamp(0.0, 1.0),
-                  child: CustomPaint(painter: _PageEdgePainter(palette[1])),
+        child: Transform.scale(
+          scale: scale,
+          alignment: Alignment.bottomCenter,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (stand > 0.01)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  width: thickness,
+                  height: bookH,
+                  child: Transform(
+                    transform: spine,
+                    origin: center,
+                    child: _Spine(title: book.title, colors: palette),
+                  ),
                 ),
-              ),
-            if (spineW > 1)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: spineW,
-                child: _Spine(title: book.title, colors: palette),
-              ),
-            if (coverVisible > 1)
-              Positioned(
-                left: spineW,
-                top: 0,
-                bottom: 0,
-                width: coverVisible,
-                child: ClipRect(
-                  child: FittedBox(
-                    // Bìa bị ép ngang dần như đang xoay vào trong.
-                    fit: BoxFit.fill,
-                    child: SizedBox(
-                      width: coverW,
-                      height: bookH,
-                      child: _CoverFace(book: book, fallback: palette),
-                    ),
+              Positioned.fill(
+                child: Transform(
+                  transform: front,
+                  origin: center,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Cạnh trang giấy lộ bên phải bìa.
+                      if (stand < 0.5)
+                        Positioned(
+                          right: -8,
+                          top: 4,
+                          bottom: 4,
+                          width: 10,
+                          child: Opacity(
+                            opacity: (1 - stand * 2).clamp(0.0, 1.0),
+                            child: CustomPaint(painter: _PageEdgePainter(palette[1])),
+                          ),
+                        ),
+                      Positioned.fill(child: _CoverFace(book: book, fallback: palette)),
+                      // Bìa quay nghiêng thì khuất sáng dần.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ColoredBox(
+                              color: Colors.black.withValues(alpha: 0.35 * stand)),
+                        ),
+                      ),
+                      if (selected)
+                        const Positioned(
+                          left: 6,
+                          top: 6,
+                          child: Icon(Icons.check_circle_rounded,
+                              color: Colors.white, size: 22),
+                        ),
+                    ],
                   ),
                 ),
               ),
-            if (selected)
-              const Positioned(
-                left: 6,
-                top: 6,
-                child: Icon(Icons.check_circle_rounded, color: Colors.white, size: 22),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _footer(LibraryBook book) {
-    final cs = Theme.of(context).colorScheme;
-    final neo = context.neo;
-    final chapter = (book.lastChapterIndex + 1).clamp(1, math.max(1, book.chapterCount));
-    Widget pill(Widget child, {Color? fill, VoidCallback? onTap}) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: fill ?? neo.secondaryPaper,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: neo.inkBorder, width: 1.4),
-            ),
-            child: child,
+Widget _bookFooter(BuildContext context, LibraryBook book, int active, int total,
+  ValueChanged<LibraryBook> onMenu) {
+  final cs = Theme.of(context).colorScheme;
+  final neo = context.neo;
+  final chapter = (book.lastChapterIndex + 1).clamp(1, math.max(1, book.chapterCount));
+  Widget pill(Widget child, {Color? fill, VoidCallback? onTap}) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: fill ?? neo.secondaryPaper,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: neo.inkBorder, width: 1.4),
           ),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              pill(Text('${_active + 1} / ${widget.books.length}',
-                  style: const TextStyle(fontSize: 12))),
-              const SizedBox(width: 8),
-              pill(
-                  Text('Ch. $chapter/${book.chapterCount}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFFD32F2F))),
-                  fill: const Color(0x22EF4444)),
-              const SizedBox(width: 8),
-              pill(const Icon(Icons.more_vert_rounded, size: 16),
-                  onTap: () => widget.onMenu(book)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(book.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(book.author,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
-                  child: LinearProgressIndicator(
-                    value: book.progressPercent / 100,
-                    minHeight: 6,
-                    color: const Color(0xFFD32F2F),
-                  ),
+          child: child,
+        ),
+      );
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(32, 14, 32, 0),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            pill(Text('${active + 1} / $total',
+                style: const TextStyle(fontSize: 12))),
+            const SizedBox(width: 8),
+            pill(
+                Text('Ch. $chapter/${book.chapterCount}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFD32F2F))),
+                fill: const Color(0x22EF4444)),
+            const SizedBox(width: 8),
+            pill(const Icon(Icons.more_vert_rounded, size: 16),
+                onTap: () => onMenu(book)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(book.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text(book.author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: LinearProgressIndicator(
+                  value: book.progressPercent / 100,
+                  minHeight: 6,
+                  color: const Color(0xFFD32F2F),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text('${book.progressPercent}%', style: const TextStyle(fontSize: 11)),
-            ],
-          ),
-        ],
-      ),
-    );
+            ),
+            const SizedBox(width: 8),
+            Text('${book.progressPercent}%', style: const TextStyle(fontSize: 11)),
+          ],
+        ),
+      ],
+    ),
+  );
   }
-}
 
 class _CoverFace extends StatelessWidget {
   const _CoverFace({required this.book, required this.fallback});
@@ -488,4 +515,294 @@ class _ShelfPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShelfPainter old) => old.dark != dark;
+}
+
+/// Chồng "Thẻ bài" vuốt dọc, port từ `LibraryStackedCardDeckView` bản Kotlin:
+/// cuốn đang vuốt bay vượt qua đỉnh cuốn kế tiếp rồi mới vòng ra sau chồng.
+class LibraryCardDeck3D extends StatefulWidget {
+  const LibraryCardDeck3D({
+    super.key,
+    required this.books,
+    required this.selectedBookIds,
+    required this.onTapBook,
+    required this.onMenu,
+    this.highlightedBookId,
+  });
+
+  final List<LibraryBook> books;
+  final Set<String> selectedBookIds;
+  final ValueChanged<LibraryBook> onTapBook;
+  final ValueChanged<LibraryBook> onMenu;
+  final String? highlightedBookId;
+
+  @override
+  State<LibraryCardDeck3D> createState() => _LibraryCardDeck3DState();
+}
+
+class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pos = AnimationController.unbounded(vsync: this);
+  double _dragStart = 0;
+
+  int get _last => widget.books.length - 1;
+  int get _active => _pos.value.round().clamp(0, math.max(0, _last));
+
+  @override
+  void didUpdateWidget(covariant LibraryCardDeck3D old) {
+    super.didUpdateWidget(old);
+    final id = widget.highlightedBookId;
+    if (id != null && id != old.highlightedBookId) {
+      final i = widget.books.indexWhere((b) => b.id == id);
+      if (i >= 0) _glideTo(i);
+    }
+    if (_pos.value > _last) _pos.value = math.max(0, _last).toDouble();
+  }
+
+  @override
+  void dispose() {
+    _pos.dispose();
+    super.dispose();
+  }
+
+  void _glideTo(int index) {
+    final distance = (index - _pos.value).abs();
+    _pos.animateTo(
+      index.toDouble(),
+      duration: Duration(
+          milliseconds: (650 + distance * 260).clamp(450, 2300).round()),
+      curve: Curves.easeInOutSine,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.books.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, box) {
+      final stageH = math.max(280.0, box.maxHeight - 96 - 118);
+      var coverW = math.min(252.0, math.max(160.0, box.maxWidth * 0.70));
+      final coverH = math.min(coverW * 72 / 50, stageH - 84);
+      coverW = coverH * 50 / 72;
+      final top = ((stageH - coverH) * 0.62).clamp(46.0, 128.0);
+      return SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) {
+                _pos.stop();
+                _dragStart = _pos.value;
+              },
+              onVerticalDragUpdate: (d) {
+                // Kéo đằm tay như bản cũ, mỗi cú vuốt tối đa một cuốn.
+                _pos.value = (_pos.value - d.delta.dy * 0.68 / coverH)
+                    .clamp(_dragStart - 1, _dragStart + 1)
+                    .clamp(-0.25, _last + 0.25);
+              },
+              onVerticalDragEnd: (d) {
+                final velocity = -(d.primaryVelocity ?? 0) / coverH;
+                final target = (_pos.value + velocity * 0.12).round().clamp(
+                    math.max(0, _dragStart.round() - 1),
+                    math.min(_last, _dragStart.round() + 1));
+                _glideTo(target);
+              },
+              child: SizedBox(
+                height: stageH,
+                width: box.maxWidth,
+                child: AnimatedBuilder(
+                  animation: _pos,
+                  builder: (context, _) =>
+                      _stack(box.maxWidth, coverW, coverH, top),
+                ),
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _pos,
+              builder: (context, _) => _bookFooter(context,
+                  widget.books[_active], _active, widget.books.length,
+                  widget.onMenu),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  static const _apex = 0.58;
+
+  /// Cuốn có chỉ số nhỏ hơn vị trí hiện tại là cuốn đã vuốt lên (above > 0).
+  double _z(double above) {
+    if (above <= 0) return 50 + above;
+    return above < _apex ? 60 - above : 46 - above;
+  }
+
+  Widget _stack(double width, double coverW, double coverH, double top) {
+    final pos = _pos.value;
+    final indexes = [
+      for (var i = pos.floor() - 4; i <= pos.ceil() + 4; i++)
+        if (i >= 0 && i <= _last) i
+    ]..sort((a, b) => _z(pos - a).compareTo(_z(pos - b)));
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final i in indexes)
+          _card(i, pos - i, width, coverW, coverH, top),
+      ],
+    );
+  }
+
+  Widget _card(int index, double above, double width, double coverW,
+      double coverH, double top) {
+    final book = widget.books[index];
+    final h = _hash(book.title);
+    final palette = _spinePalettes[h % _spinePalettes.length];
+    final up = math.max(0.0, above);
+    final down = math.max(0.0, -above);
+    final clear = coverH * 0.56;
+    final extra = math.min(up - 1, 3.2);
+
+    double y;
+    double scale;
+    double tilt;
+    var shade = 0.0;
+    if (up > 0 && up <= _apex) {
+      // Pha 1: nhấc lên, vẫn nằm trước, vượt trọn đỉnh cuốn kế.
+      final t = up / _apex;
+      y = -math.sin(t * math.pi / 2) * clear;
+      scale = 1 + math.sin(t * math.pi) * 0.03 - t * 0.09;
+      tilt = 22 + math.sin(t * math.pi / 2) * 10;
+    } else if (up > _apex && up <= 1) {
+      // Pha 2: qua đỉnh thì vòng êm xuống phía sau chồng.
+      final t = (up - _apex) / (1 - _apex);
+      final s = (1 - math.cos(t * math.pi)) / 2;
+      y = -(clear + (26 - clear) * s);
+      scale = 0.91 - t * 0.02;
+      tilt = 32 - s * 7;
+      shade = t * 0.08;
+    } else if (up > 1) {
+      y = -(26 + extra * 18);
+      scale = 0.89 - extra * 0.055;
+      tilt = math.min(34.0, 25 + extra * 2.2);
+      shade = math.min(0.3, 0.08 + extra * 0.05);
+    } else {
+      final d = math.min(down, 3.8);
+      y = d * 22 - d * d * 1.4;
+      scale = 1 - d * 0.058;
+      tilt = math.min(34.0, 22 + d * 2.2);
+      shade = math.min(0.34, down * 0.085);
+    }
+    final far = above > 0 ? above : -above;
+    final alpha = (1 - math.max(0.0, far - 2.9) * 0.9).clamp(0.0, 1.0);
+    if (alpha <= 0.01) return const SizedBox.shrink();
+
+    final thick = (11.5 + (book.chapterCount.clamp(0, 400) / 400) * 3.5 +
+            (h % 4) * 0.65)
+        .toDouble();
+    final matrix = Matrix4.identity()
+      ..setEntry(3, 2, 0.0012)
+      ..multiply(Matrix4.rotationX(-tilt * math.pi / 180))
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+
+    return Positioned(
+      key: ValueKey(book.id),
+      left: (width - coverW) / 2,
+      top: top + y,
+      width: coverW,
+      height: coverH + thick,
+      child: Opacity(
+        opacity: alpha,
+        child: Transform(
+          alignment: const Alignment(0, 0.04),
+          transform: matrix,
+          child: GestureDetector(
+            onTap: () =>
+                index == _active ? widget.onTapBook(book) : _glideTo(index),
+            onLongPress: () {
+              _glideTo(index);
+              widget.onMenu(book);
+            },
+            child: Stack(
+              children: [
+                // Khối trang giấy dưới đáy bìa: độ dày của cuốn sách.
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _ThicknessPainter(
+                        coverH, palette[1], context.neo.inkBorder),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  width: coverW,
+                  height: coverH,
+                  child: _CoverFace(book: book, fallback: palette),
+                ),
+                if (shade > 0)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: shade),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (widget.selectedBookIds.contains(book.id))
+                  const Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Icon(Icons.check_circle_rounded,
+                        color: Colors.white, size: 22),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThicknessPainter extends CustomPainter {
+  _ThicknessPainter(this.coverH, this.back, this.ink);
+  final double coverH;
+  final Color back;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final block = size.height - coverH;
+    const radius = Radius.circular(8);
+    // Bóng đổ dưới cuốn sách.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(-3, 8, size.width + 6, size.height + 2), radius),
+      Paint()..color = const Color(0x40000000),
+    );
+    final base = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, coverH - 8, size.width, block + 8),
+        const Radius.circular(4));
+    canvas.drawRRect(base, Paint()..color = back);
+    final pages = Rect.fromLTWH(2.5, coverH - 0.5, size.width - 5, block - 3);
+    canvas.drawRect(pages, Paint()..color = const Color(0xFFF3EBDA));
+    final line = Paint()
+      ..color = const Color(0x6B8C7A60)
+      ..strokeWidth = 0.8;
+    for (var i = 1; i <= 4; i++) {
+      final ly = pages.top + pages.height * i / 5;
+      canvas.drawLine(Offset(pages.left + 1, ly), Offset(pages.right - 1, ly), line);
+    }
+    canvas.drawRRect(
+      base,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..color = ink.withValues(alpha: 0.78),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThicknessPainter old) =>
+      old.coverH != coverH || old.back != back || old.ink != ink;
 }

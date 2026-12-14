@@ -672,7 +672,7 @@ Future<void> showWdeReadingSheet(
                       onChanged: (w) => emit(() => r.weight = w),
                     ),
                     const Divider(height: 24),
-                    step('Cỡ chữ', r.size, 13, 32, 1, (v) => '${v.round()} sp',
+                    step('Cỡ chữ', r.size, 13, 48, 1, (v) => '${v.round()} sp',
                         (v) => r.size = v),
                     const Divider(height: 24),
                     const Text('Căn lề văn bản'),

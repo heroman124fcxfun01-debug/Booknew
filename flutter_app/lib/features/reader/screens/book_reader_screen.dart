@@ -678,7 +678,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               textAlign:
                   _settings.justifyText ? TextAlign.justify : TextAlign.start,
               style: style.copyWith(
-                fontSize: (_settings.fontSize - 1.5).clamp(12, 26),
+                fontSize: (_settings.fontSize - 1.5).clamp(12, 46),
                 fontStyle: FontStyle.italic,
                 color: _settings.resolvedMutedColor,
               ),
@@ -1095,25 +1095,39 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               child: Column(
                 children: [
                   if (_showToolColumn) ...[
-                    button(
-                      _audioController.isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.headphones_rounded,
-                      'Nghe đọc',
-                      () {
-                        final startP =
-                            _paged && _pages.isNotEmpty
-                                ? _pages[_pageIndex].firstParagraphIndex
-                                : 0;
-                        _audioController.togglePlayPause(
-                          fallbackStartParagraph: startP,
-                        );
-                      },
-                      color: _audioController.isPlaying
-                          ? BooknewColors.cobaltBlue
-                          : null,
+                    // Viên thuốc nghe hiện ra thì nút nghe co lại biến mất.
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeInOutCubic,
+                      alignment: Alignment.bottomCenter,
+                      clipBehavior: Clip.none,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        transitionBuilder: (child, animation) => ScaleTransition(
+                          scale: animation,
+                          child: FadeTransition(opacity: animation, child: child),
+                        ),
+                        child: _audioController.isPlaying ||
+                                _audioController.isPaused
+                            ? const SizedBox(width: 46)
+                            : Padding(
+                                key: const ValueKey('listen'),
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: button(
+                                  Icons.headphones_rounded,
+                                  'Nghe đọc',
+                                  () {
+                                    final startP = _paged && _pages.isNotEmpty
+                                        ? _pages[_pageIndex].firstParagraphIndex
+                                        : 0;
+                                    _audioController.togglePlayPause(
+                                      fallbackStartParagraph: startP,
+                                    );
+                                  },
+                                ),
+                              ),
+                      ),
                     ),
-                    gap,
                     button(
                       Icons.visibility_rounded,
                       'Giao diện đọc',
@@ -1336,7 +1350,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                 ),
 
               // 5. Các nút tròn nổi như giao diện cũ
-              Positioned.fill(
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                left: 0,
+                top: 0,
+                right: 0,
                 bottom: isAudioActive ? 64 : 0,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
@@ -1345,14 +1364,43 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                       : _buildFloatingHud(context, hudSurface, hudInk),
                 ),
               ),
-              // 6. Thanh điều khiển nghe như giao diện cũ
-              if (isAudioActive)
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 8,
-                  child: SafeArea(child: _buildListenBar(context, hudInk)),
+              // 6. Viên thuốc nghe: nảy ra từ chỗ nút nghe, tắt thì co vào.
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 8,
+                child: SafeArea(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 360),
+                    reverseDuration: const Duration(milliseconds: 240),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [...previous, if (current != null) current],
+                    ),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        alignment: const Alignment(0.94, 0),
+                        scale: CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutBack,
+                          reverseCurve: Curves.easeInCubic,
+                        ),
+                        child: child,
+                      ),
+                    ),
+                    child: isAudioActive
+                        ? KeyedSubtree(
+                            key: const ValueKey('listen-bar'),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: _buildListenBar(context, hudInk),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 ),
+              ),
             ],
           );
         },

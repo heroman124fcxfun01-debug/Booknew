@@ -692,7 +692,7 @@ Future<void> showReaderAppearanceSheet({
                         label: 'Cỡ chữ',
                         value: local.fontSize,
                         min: 13,
-                        max: 30,
+                        max: 48,
                         step: 1,
                         format: (v) => '${v.round()} sp',
                         onChanged: (v) => emit(local.copyWith(fontSize: v)),
