@@ -170,6 +170,8 @@ class ReaderAudioController extends ChangeNotifier {
         ];
       }
 
+      _spokenVoice = prefs.getString(VieNeuBridge.prefVoiceKey) ??
+          VieNeuBridge.defaultVoice;
       await VieNeuBridge.call<void>('speak', {
         'unitsFor': unitsFor,
         'count': paragraphs.length,
@@ -345,6 +347,7 @@ class ReaderAudioController extends ChangeNotifier {
     final prevPath = _settings.ambientCustomPath;
     final prevSleep = _settings.sleepTimerMinutes;
     final prevEngine = _settings.ttsEngine;
+    final prevProfile = _settings.ttsVoiceProfile;
     _settings = next;
     // Danh sách nhân vật lưu riêng cho từng bộ máy giọng.
     if (prevEngine != next.ttsEngine) await _loadCast();
@@ -357,7 +360,40 @@ class ReaderAudioController extends ChangeNotifier {
     if (prevSleep != next.sleepTimerMinutes) {
       setSleepTimerMinutes(next.sleepTimerMinutes);
     }
+    if ((_isPlaying || _isPaused) &&
+        (prevEngine != next.ttsEngine ||
+            prevProfile != next.ttsVoiceProfile ||
+            await _vieNeuVoiceChanged())) {
+      await applyVoiceChange();
+    }
     notifyListeners();
+  }
+
+  /// Giọng VieNeu của lượt đọc đang chạy.
+  String? _spokenVoice;
+
+  Future<bool> _vieNeuVoiceChanged() async {
+    if (!_useVieNeu || _spokenVoice == null) return false;
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getString(VieNeuBridge.prefVoiceKey) ??
+            VieNeuBridge.defaultVoice) !=
+        _spokenVoice;
+  }
+
+  /// Đổi bộ máy hoặc giọng: tắt tiếng cũ ngay, đang đọc thì đọc lại đoạn này.
+  Future<void> applyVoiceChange() async {
+    _speakToken++;
+    _wordStart = -1;
+    _wordEnd = -1;
+    await _stopVieNeu();
+    try {
+      await _tts.stop();
+    } catch (_) {}
+    if (_isPlaying && _activeParagraphIndex >= 0) {
+      await playFromParagraph(_activeParagraphIndex);
+    } else {
+      notifyListeners();
+    }
   }
 
   Future<void> _applyTtsParams() async {

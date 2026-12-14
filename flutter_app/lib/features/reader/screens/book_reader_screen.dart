@@ -17,6 +17,7 @@ import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
 import '../../studio/services/vieneu_bridge.dart';
+import '../../studio/state/studio_controller.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
@@ -259,6 +260,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   }
 
   Future<void> _updateSettings(AdvancedReaderSettings next) async {
+    final prev = _settings;
     setState(() {
       _settings = next;
       _lastPaginatedSig = '';
@@ -266,6 +268,13 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     _translationFailed.clear();
     _bindTranslator();
     await next.save();
+    if (prev.ttsEngine != next.ttsEngine ||
+        prev.ttsVoiceProfile != next.ttsVoiceProfile ||
+        prev.ttsSpeechRate != next.ttsSpeechRate ||
+        prev.ttsPitch != next.ttsPitch ||
+        prev.ttsParagraphPauseMs != next.ttsParagraphPauseMs) {
+      await StudioController.current?.adoptReader(next);
+    }
     await _audioController.updateSettings(next);
   }
 
@@ -916,10 +925,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               name,
               name == _settings.ttsVoiceProfile
                   ? Icons.check_circle_rounded
-                  : Icons.record_voice_over_rounded, () async {
-            await _updateSettings(_settings.copyWith(ttsVoiceProfile: name));
-            await _restartReading();
-          }),
+                  : Icons.record_voice_over_rounded,
+              () => _updateSettings(withVoiceProfile(_settings, name))),
       ]);
       return;
     }
@@ -931,17 +938,11 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       await prefs.setString(VieNeuBridge.prefVoiceKey, name);
       if (!mounted) return;
       setState(() => _voiceName = name);
-      await _restartReading();
+      await StudioController.current?.adoptVieNeuVoice(name);
+      await _audioController.applyVoiceChange();
     } catch (_) {
       if (mounted) _toast('Chưa mở được danh sách giọng');
     }
-  }
-
-  /// Đang đọc thì đọc lại đoạn hiện tại bằng giọng mới.
-  Future<void> _restartReading() async {
-    if (!_audioController.isPlaying) return;
-    await _audioController
-        .playFromParagraph(_audioController.activeParagraphIndex);
   }
 
   Widget _buildListenBar(BuildContext context, Color ink) {
@@ -1190,7 +1191,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                         audioController: _audioController,
                         chapters: _chapters,
                         onChanged: _updateSettings,
-                      ),
+                      ).then((_) => _loadVoiceName()),
                     ),
                     gap,
                   ],

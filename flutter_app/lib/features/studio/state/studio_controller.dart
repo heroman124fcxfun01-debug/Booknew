@@ -10,6 +10,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../reader/state/reader_audio_session.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
 import '../services/vieneu_bridge.dart';
@@ -174,6 +175,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     await stopPreview();
+    await ReaderAudioSession.instance.pause();
     _activePreviewTag = tag;
     notifyListeners();
     try {
@@ -216,8 +218,7 @@ class StudioController extends ChangeNotifier {
 
     // Sync active voice/engine/ambient preferences into AdvancedReaderSettings
     final reader = await AdvancedReaderSettings.load();
-    await reader
-        .copyWith(
+    final synced = reader.copyWith(
           ttsEngine: _settings.ttsEngine,
           ttsVoiceProfile: _settings.narratorPreset.displayName,
           ttsSpeechRate: _settings.speechRate,
@@ -231,8 +232,36 @@ class StudioController extends ChangeNotifier {
                   : ReaderAmbientSound.none,
           ambientVolume: syncAmbient ? _settings.ambientVolume : null,
           ambientCustomPath: syncAmbient ? _selectedAmbientPath : null,
-        )
-        .save();
+        );
+    await synced.save();
+    await ReaderAudioSession.instance.apply(synced);
+  }
+
+  /// Trình đọc vừa đổi giọng: Studio nhớ theo để lần lưu sau không ghi đè ngược.
+  Future<void> adoptReader(AdvancedReaderSettings reader) async {
+    StudioVoicePreset? preset;
+    for (final p in StudioVoicePreset.values) {
+      if (p.displayName == reader.ttsVoiceProfile) preset = p;
+    }
+    _settings = _settings.copyWith(
+      ttsEngine: reader.ttsEngine,
+      narratorPreset: preset,
+      speechRate: reader.ttsSpeechRate,
+      pitch: reader.ttsPitch,
+      sentencePauseMs: reader.ttsParagraphPauseMs,
+    );
+    await _saveOwn();
+  }
+
+  Future<void> adoptVieNeuVoice(String name) async {
+    _settings = _settings.copyWith(selectedVieNeuVoiceId: name);
+    await _saveOwn();
+  }
+
+  Future<void> _saveOwn() async {
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyStudioSettings, jsonEncode(_settings.toJson()));
   }
 
   Future<void> refreshDeviceVoices() async {
@@ -270,6 +299,12 @@ class StudioController extends ChangeNotifier {
     }
     _settings = value;
     notifyListeners();
+    if (_activePreviewTag != null &&
+        (old.ttsEngine != value.ttsEngine ||
+            old.narratorPreset != value.narratorPreset ||
+            old.selectedVieNeuVoiceId != value.selectedVieNeuVoiceId)) {
+      await stopPreview();
+    }
     await _persist(
       syncAmbient: picked ||
           old.autoPlayAmbient != value.autoPlayAmbient ||
@@ -299,6 +334,7 @@ class StudioController extends ChangeNotifier {
       return;
     }
     await stopPreview();
+    await ReaderAudioSession.instance.pause();
     _activePreviewTag = tag;
     notifyListeners();
     try {

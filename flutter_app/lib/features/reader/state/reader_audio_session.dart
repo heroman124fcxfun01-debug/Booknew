@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
+import '../models/reader_models.dart';
 import '../services/translation_service.dart';
 import 'reader_audio_controller.dart';
 
@@ -61,6 +62,16 @@ class ReaderAudioSession extends ChangeNotifier {
       chapterTitle: chapter.title,
       progress: (chapterIndex / _chapters.length).clamp(0.0, 1.0),
     );
+  }
+
+  /// Studio đổi giọng trong lúc đang nghe nền: áp dụng ngay.
+  Future<void> apply(AdvancedReaderSettings settings) async =>
+      controller?.updateSettings(settings);
+
+  /// Tạm dừng nghe nền để không chồng tiếng (khi nghe thử giọng).
+  Future<void> pause() async {
+    final c = controller;
+    if (c != null && c.isPlaying) await c.pause();
   }
 
   /// Trả phiên cho màn đọc.

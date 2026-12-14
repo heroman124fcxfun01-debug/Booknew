@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'reader_cast_section.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
 import '../../studio/services/vieneu_bridge.dart';
+import '../../studio/models/studio_models.dart';
 import '../../studio/state/studio_controller.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -939,8 +940,9 @@ Future<void> showReaderAudioSettingsSheet({
             onChanged(next);
           }
 
+          final basePitch = voiceProfilePitch(local.ttsVoiceProfile);
           final advanced = local.ttsSpeechRate != 0.5 ||
-              local.ttsPitch != 1.0 ||
+              (local.ttsPitch - basePitch).abs() > 0.001 ||
               showAdvanced;
           final vieNeu = local.ttsEngine == ReaderTtsEngine.vieNeuTurbo;
 
@@ -977,7 +979,10 @@ Future<void> showReaderAudioSettingsSheet({
                   ),
                   const SizedBox(height: 14),
                   if (vieNeu)
-                    const _VieNeuVoicePicker()
+                    _VieNeuVoicePicker(onPicked: (name) async {
+                      await StudioController.current?.adoptVieNeuVoice(name);
+                      await audioController.applyVoiceChange();
+                    })
                   else
                     NeoDropdown<String>(
                       expand: true,
@@ -985,11 +990,10 @@ Future<void> showReaderAudioSettingsSheet({
                       values: kReaderVoiceProfiles,
                       selected: local.ttsVoiceProfile,
                       labelOf: (v) => v,
-                      onChanged: (v) =>
-                          emit(local.copyWith(ttsVoiceProfile: v)),
+                      onChanged: (v) => emit(withVoiceProfile(local, v)),
                     ),
                   const SizedBox(height: 14),
-                  Container(
+                  if (!vieNeu) Container(
                     padding: const EdgeInsets.all(12),
                     decoration: neoRaised(context),
                     child: Column(
@@ -1003,7 +1007,7 @@ Future<void> showReaderAudioSettingsSheet({
                             emit(v
                                 ? local.copyWith()
                                 : local.copyWith(
-                                    ttsSpeechRate: 0.5, ttsPitch: 1.0));
+                                    ttsSpeechRate: 0.5, ttsPitch: basePitch));
                           },
                         ),
                         NeoStepper(
@@ -1279,9 +1283,25 @@ class _LabeledSlider extends StatelessWidget {
   }
 }
 
-/// Chọn giọng VieNeu ngay trong trình đọc (áp dụng từ lần bấm phát tiếp theo).
+/// Cao độ gốc của từng giọng hệ thống (cùng bảng với Studio).
+double voiceProfilePitch(String name) {
+  for (final p in StudioVoicePreset.values) {
+    if (p.displayName == name) return p.defaultPitch;
+  }
+  return 1.0;
+}
+
+/// Chọn giọng hệ thống là đổi cả cao độ, nếu không nghe sẽ y hệt nhau.
+AdvancedReaderSettings withVoiceProfile(
+        AdvancedReaderSettings settings, String name) =>
+    settings.copyWith(
+        ttsVoiceProfile: name, ttsPitch: voiceProfilePitch(name));
+
+/// Chọn giọng VieNeu ngay trong trình đọc (đổi là đọc bằng giọng mới ngay).
 class _VieNeuVoicePicker extends StatefulWidget {
-  const _VieNeuVoicePicker();
+  const _VieNeuVoicePicker({required this.onPicked});
+
+  final Future<void> Function(String name) onPicked;
 
   @override
   State<_VieNeuVoicePicker> createState() => _VieNeuVoicePickerState();
@@ -1313,6 +1333,7 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
     setState(() => _selected = name);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+    await widget.onPicked(name);
   }
 
   @override
