@@ -52,7 +52,7 @@ class _VinylAudioDiscState extends State<VinylAudioDisc>
     final book = widget.book;
     final path = book.coverPath;
     final Widget cover = path != null && File(path).existsSync()
-        ? Image.file(File(path), fit: BoxFit.cover)
+        ? Image.file(File(path), fit: BoxFit.cover, cacheWidth: 200)
         : BookCoverArt(
             template: BookCoverTemplate.forTitle(book.title),
             title: book.title,

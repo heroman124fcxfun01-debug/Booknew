@@ -14,6 +14,7 @@ import 'features/sync/state/cloud_sync_controller.dart';
 import 'features/wde/screens/wde_screen.dart';
 import 'features/wde/state/wde_controller.dart';
 import 'features/settings/data/app_appearance.dart';
+import 'features/studio/services/vieneu_bridge.dart';
 import 'features/settings/widgets/app_scale.dart';
 import 'features/settings/widgets/reading_surface.dart';
 import 'core/theme/app_theme.dart';
@@ -42,6 +43,9 @@ Future<void> main() async {
   ));
 
   await AppAppearance.instance.load();
+  // Giới hạn bộ nhớ đệm ảnh (mặc định 100 MB) cho máy ít RAM.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
+  WidgetsBinding.instance.addObserver(_MemoryWatcher());
 
   final libraryController = LibraryController();
   await libraryController.initialize();
@@ -108,6 +112,12 @@ Future<void> main() async {
     wdeController: wdeController,
     cloudSyncController: cloudSyncController,
   ));
+}
+
+
+class _MemoryWatcher with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() => VieNeuBridge.releaseIfIdle();
 }
 
 /// Root Application matching Booknew's Swiss Neo-Brutalist 3D Paper & Bookbinder design system.
@@ -440,6 +450,9 @@ class _AnimatedTabStack extends StatefulWidget {
 
 class _AnimatedTabStackState extends State<_AnimatedTabStack>
     with SingleTickerProviderStateMixin {
+  // Tab chưa mở thì chưa dựng, mở app nhanh và nhẹ hơn.
+  final Set<int> _visited = {};
+
   late final AnimationController _anim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
@@ -463,6 +476,7 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
 
   @override
   Widget build(BuildContext context) {
+    _visited.add(widget.index);
     final curved = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
     return FadeTransition(
       opacity: Tween<double>(begin: 0.3, end: 1).animate(curved),
@@ -473,7 +487,15 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
         ).animate(curved),
         // Vẽ sẵn thành một lớp để chuyển tab chỉ việc trượt lớp đó.
         child: RepaintBoundary(
-          child: IndexedStack(index: widget.index, children: widget.children),
+          child: IndexedStack(
+            index: widget.index,
+            children: [
+              for (var i = 0; i < widget.children.length; i++)
+                _visited.contains(i)
+                    ? widget.children[i]
+                    : const SizedBox.shrink(),
+            ],
+          ),
         ),
       ),
     );

@@ -1411,6 +1411,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                 Image.file(
                   File(_settings.customBgImagePath),
                   fit: BoxFit.cover,
+                  cacheHeight: (MediaQuery.sizeOf(context).height *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
                 ),
                 ColoredBox(
                   color: (_settings.customBgDarkText

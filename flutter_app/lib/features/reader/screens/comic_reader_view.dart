@@ -197,7 +197,15 @@ class _ComicReaderViewState extends State<ComicReaderView> {
         itemBuilder: (_, i) => InteractiveViewer(
           maxScale: 4,
           child: Center(
-            child: Image.memory(_bytes(i), gaplessPlayback: true),
+            child: Image.memory(
+              _bytes(i),
+              gaplessPlayback: true,
+              // Đủ nét khi phóng to, ảnh quét cỡ lớn không chiếm hết RAM.
+              cacheWidth: (MediaQuery.sizeOf(context).width *
+                      MediaQuery.devicePixelRatioOf(context) *
+                      2)
+                  .round(),
+            ),
           ),
         ),
       );

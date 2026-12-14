@@ -119,9 +119,11 @@ class VieNeuBridge {
         await _stop();
         final generation = _generation;
         // Chạy nối tiếp để hai lượt đọc không dùng mô hình cùng lúc.
-        _queue = _queue.then((_) => method == 'preview'
-            ? _preview(a, generation)
-            : _speak(a, generation));
+        _queue = _queue
+            .then((_) => method == 'preview'
+                ? _preview(a, generation)
+                : _speak(a, generation))
+            .whenComplete(_scheduleRelease);
       case 'clone':
         await _clone(a);
         // Tạo sẵn câu nghe thử của bản nháp để bấm là phát.
@@ -320,7 +322,7 @@ class VieNeuBridge {
             keep: true);
         if (file != null) await file.rename(cache.path);
       } catch (_) {}
-    });
+    }).whenComplete(_scheduleRelease);
   }
 
   /// Tạo một file WAV cho cả câu (có thể gồm nhiều cụm).
@@ -367,7 +369,35 @@ class VieNeuBridge {
       .where((l) => l.isNotEmpty)
       .toSet();
 
+  static Timer? _idle;
+
+  /// Mô hình giọng chiếm vài trăm MB RAM: bỏ khỏi bộ nhớ khi để không.
+  static void _scheduleRelease() {
+    _idle?.cancel();
+    if (_engine != null) {
+      _idle = Timer(const Duration(minutes: 4), releaseEngine);
+    }
+  }
+
+  /// Máy báo thiếu RAM: nhả mô hình ngay nếu đang không đọc.
+  static void releaseIfIdle() {
+    if (_idle?.isActive ?? false) releaseEngine();
+  }
+
+  /// Xếp sau các việc đang đọc nên không ngắt giữa chừng; lần đọc sau tự nạp lại.
+  static void releaseEngine() {
+    _idle?.cancel();
+    _queue = _queue.then((_) async {
+      final engine = _engine;
+      _engine = null;
+      try {
+        await engine?.close();
+      } catch (_) {}
+    });
+  }
+
   static Future<void> _prepare() async {
+    _idle?.cancel();
     // Hai từ điển vài MB: phân tích ở luồng phụ, không làm đơ màn hình.
     _compounds ??= await compute(
         _parseWords, await rootBundle.loadString('assets/vi_words.txt'));

@@ -131,6 +131,9 @@ class ExtImage extends StatelessWidget {
             ? Image.network(
                 url,
                 fit: BoxFit.cover,
+                cacheWidth: ((width ?? 180) *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
                 headers: referer.isEmpty ? null : {'Referer': '$referer/'},
                 errorBuilder: (_, __, ___) => fallback,
               )
