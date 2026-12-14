@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:path_provider/path_provider.dart';
@@ -249,7 +250,7 @@ class WdeOcrSession extends ChangeNotifier {
     try {
       while (!_halted) {
         var atNext = false;
-        late final List<List<ScanLine>> pages;
+        var pages = <List<ScanLine>>[];
         if (o.mode == WdeTurnMode.vertical) {
           pages = await _readVertical(o);
         } else {
