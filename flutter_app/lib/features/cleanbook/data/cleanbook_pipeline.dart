@@ -647,7 +647,7 @@ class CleanbookPipeline {
     void addText(String path, String content, {bool compress = true}) {
       final data = utf8.encode(content);
       final f = ArchiveFile(path, data.length, data);
-      f.compress = compress;
+      if (!compress) f.compression = CompressionType.none;
       archive.addFile(f);
     }
 
@@ -733,7 +733,7 @@ $spineBuf  </spine>
     if (!await targetFile.parent.exists()) {
       await targetFile.parent.create(recursive: true);
     }
-    await targetFile.writeAsBytes(encoded ?? const <int>[]);
+    await targetFile.writeAsBytes(encoded);
     return targetFile;
   }
 
