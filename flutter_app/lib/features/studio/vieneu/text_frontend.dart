@@ -7,7 +7,9 @@ export 'text_normalizer.dart';
 
 /// Chia đoạn thành các cụm tối đa khoảng 32 từ, gộp câu quá ngắn.
 /// [quickStart] cắt cụm đầu tại dấu phẩy để bắt đầu phát sớm hơn.
-List<String> splitIntoChunks(String text, {bool quickStart = false}) {
+/// [compounds] là từ ghép 2 tiếng, không được cắt ngang khi câu quá dài.
+List<String> splitIntoChunks(String text,
+    {bool quickStart = false, Set<String> compounds = const {}}) {
   final sentences = RegExp(r'[^.!?]+[.!?]*')
       .allMatches(text)
       .map((m) => m[0]!.trim())
@@ -23,12 +25,20 @@ List<String> splitIntoChunks(String text, {bool quickStart = false}) {
         current = [];
         count = 0;
       }
-      for (var i = 0; i < words.length; i += 32) {
-        final slice =
-            words.sublist(i, i + 32 > words.length ? words.length : i + 32);
+      var i = 0;
+      while (i < words.length) {
+        var end = i + 32 > words.length ? words.length : i + 32;
+        // Lùi điểm cắt để không xé đôi từ ghép như "nhân vật".
+        while (end < words.length &&
+            end > i + 24 &&
+            compounds.contains('${words[end - 1]} ${words[end]}'.toLowerCase())) {
+          end--;
+        }
+        final slice = words.sublist(i, end);
+        i = end;
         current.add(slice.join(' '));
         count += slice.length;
-        if (count >= 32) {
+        if (count >= 32 || i < words.length) {
           pieces.add(current.join(' '));
           current = [];
           count = 0;

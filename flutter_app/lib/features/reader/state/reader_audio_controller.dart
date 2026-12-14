@@ -163,7 +163,8 @@ class ReaderAudioController extends ChangeNotifier {
             VieNeuUnit(
               offset: a,
               show: text.substring(a, b),
-              say: _applyPronunciationAndDialoguePrep(text.substring(a, b)),
+              say: _applyPronunciationAndDialoguePrep(
+                  text.substring(a, b).replaceAll(RegExp(r'\s*\n\s*'), ' ')),
               voice: _voiceFor(span),
             ),
         ];

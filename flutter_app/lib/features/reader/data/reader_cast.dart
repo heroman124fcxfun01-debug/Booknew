@@ -214,7 +214,9 @@ List<(int, int)> splitSpeechPieces(String text, int start, int end) {
       RegExp(r'\S+').allMatches(text.substring(a, b)).length;
   final cuts = <(int, int)>[];
   var at = start;
-  final boundary = RegExp(r'[.!?…;:]+["”’»)]*\s+|\n+');
+  // Xuống dòng giữa câu (chữ tiếp theo viết thường) không phải chỗ ngắt.
+  final boundary =
+      RegExp(r'[.!?…;:]+["”’»)]*\s+|\n+(?!\s*\p{Ll})', unicode: true);
   for (final m in boundary.allMatches(text.substring(0, end), start)) {
     cuts.add((at, m.end));
     at = m.end;

@@ -331,13 +331,17 @@ class VieNeuBridge {
     final waves = <Float32List>[];
     var total = 0;
     var i = 0;
-    for (final chunk in splitIntoChunks(_normalizer!.normalize(text))) {
+    for (final chunk in splitIntoChunks(_normalizer!.normalize(text),
+        compounds: _compounds ?? const {})) {
       final phonemes = _phonemizer!.phonemize(chunk);
       if (phonemes.isEmpty || cancelled()) continue;
       final wave = await _engine!.synthesize(phonemes, voice,
           seed: 42 + index + i++, cancelled: cancelled, cancellable: !keep);
       if (wave.isEmpty) continue;
-      waves.add(trimSilence(wave));
+      final trimmed = trimSilence(wave);
+      // Câu có dấu phẩy, dấu chấm bên trong thì giữ nguyên nhịp nghỉ.
+      final punctuated = RegExp(r'[,.;:!?…\-]\s').hasMatch(chunk.trim());
+      waves.add(punctuated ? trimmed : tightenPauses(trimmed));
       total += waves.last.length;
     }
     if (waves.isEmpty || cancelled()) return null;
@@ -354,7 +358,14 @@ class VieNeuBridge {
     return file.writeAsBytes(encodeWav(all, pauseMs: pause));
   }
 
+  static Set<String>? _compounds;
+
   static Future<void> _prepare() async {
+    _compounds ??= (await rootBundle.loadString('assets/vi_words.txt'))
+        .split('\n')
+        .map((l) => l.trim().toLowerCase())
+        .where((l) => l.isNotEmpty)
+        .toSet();
     _normalizer ??= TextNormalizer(
         await rootBundle.loadString('assets/vieneu_turbo/brands.tsv'));
     _phonemizer ??= Phonemizer(Phonemizer.parseEnglish(

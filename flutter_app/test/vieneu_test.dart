@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:booknew/features/reader/data/reader_cast.dart';
 import 'package:booknew/features/studio/vieneu/g2p_vi.dart';
 import 'package:booknew/features/studio/vieneu/text_frontend.dart';
 import 'package:booknew/features/studio/vieneu/tokenizer.dart';
@@ -47,5 +48,15 @@ void main() {
       expect(normalizer.normalize(c[0] as String), c[1] as String,
           reason: c[0] as String);
     }
+  });
+
+  test('câu quá dài không xé đôi từ ghép, xuống dòng giữa câu không ngắt', () {
+    final text = [...List.filled(31, 'a'), 'nhân', 'vật', ...List.filled(10, 'b')].join(' ');
+    final chunks = splitIntoChunks(text, compounds: const {'nhân vật'});
+    expect(chunks.length, 2);
+    expect(chunks[1].startsWith('nhân vật'), isTrue);
+
+    const wrapped = 'Hắn là một nhân\nvật quan trọng.';
+    expect(splitSpeechPieces(wrapped, 0, wrapped.length).length, 1);
   });
 }

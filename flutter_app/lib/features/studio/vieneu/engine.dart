@@ -430,6 +430,48 @@ Float32List trimSilence(Float32List wave) {
       min(wave.length, last + 2880));
 }
 
+/// Rút ngắn khoảng lặng dài hơn 180 ms nằm giữa câu xuống còn 80 ms. Chỉ dùng
+/// cho đoạn không có dấu câu bên trong, nơi model tự nghỉ giữa các tiếng.
+Float32List tightenPauses(Float32List wave) {
+  const frame = VieNeuEngine.sampleRate ~/ 100; // 10 ms
+  var peak = 0.0;
+  for (final s in wave) {
+    peak = max(peak, s.abs());
+  }
+  final threshold = peak * 0.02;
+  bool silent(int at) {
+    for (var i = at; i < at + frame; i++) {
+      if (wave[i].abs() > threshold) return false;
+    }
+    return true;
+  }
+
+  final cuts = <(int, int)>[];
+  final frames = wave.length ~/ frame;
+  var start = -1;
+  for (var f = 0; f < frames; f++) {
+    if (silent(f * frame)) {
+      if (start < 0) start = f;
+    } else {
+      // Bỏ qua khoảng lặng ở đầu tệp (start == 0).
+      if (start > 0 && f - start > 18) cuts.add(((start + 4) * frame, (f - 4) * frame));
+      start = -1;
+    }
+  }
+  if (cuts.isEmpty) return wave;
+  final removed = cuts.fold<int>(0, (n, c) => n + c.$2 - c.$1);
+  final out = Float32List(wave.length - removed);
+  var from = 0;
+  var to = 0;
+  for (final (a, b) in cuts) {
+    out.setRange(to, to + a - from, wave, from);
+    to += a - from;
+    from = b;
+  }
+  out.setRange(to, out.length, wave, from);
+  return out;
+}
+
 /// Đóng gói thành file WAV PCM16, thêm khoảng lặng [pauseMs] ở cuối.
 Uint8List encodeWav(Float32List input, {int pauseMs = 0}) {
   const rate = VieNeuEngine.sampleRate;
