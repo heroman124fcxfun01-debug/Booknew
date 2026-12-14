@@ -221,7 +221,7 @@ class WdeController extends ChangeNotifier {
         _statusDetail = message;
         notifyListeners();
       });
-      updateActiveTabUrl(toc.sourceUrl, title: toc.title);
+      // Quét ngầm: không tạo và không đổi tab, tab chỉ dành cho duyệt web.
       _scannedToc = toc;
       _activeBookTitle = toc.title;
       _phase = WdeScrapePhase.selectingRange;

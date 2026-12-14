@@ -208,17 +208,9 @@ class _WdeScreenState extends State<WdeScreen> {
                     size: 19, color: BooknewColors.cobaltBlue),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Trình duyệt Web gốc',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                    Text(
-                        'Tự nhận diện truyện & danh sách chương, gom nguyên bản nhanh và chọn bìa lưu vào Thư viện.',
-                        style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-                  ],
-                ),
+              const Expanded(
+                child: Text('Trình duyệt Web gốc',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               ),
             ],
           ),
@@ -250,6 +242,8 @@ class _WdeScreenState extends State<WdeScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          _buildHtmlLinkBar(context, c),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -490,13 +484,11 @@ class _WdeScreenState extends State<WdeScreen> {
 
                   WdeHiddenScanBanner(controller: c),
 
-                  _buildBrowserCard(context, c, cs),
-                  const SizedBox(height: 12),
-                  _buildHtmlLinkBar(context, c),
-                  const SizedBox(height: 14),
                   _buildCommunityEntry(context, cs),
                   const SizedBox(height: 12),
                   _buildExtendedEntry(context, cs),
+                  const SizedBox(height: 12),
+                  _buildBrowserCard(context, c, cs),
                   const SizedBox(height: 14),
 
                   // 5. Truyện đã tải gần đây
