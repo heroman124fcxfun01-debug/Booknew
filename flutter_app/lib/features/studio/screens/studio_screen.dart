@@ -6,7 +6,9 @@ import '../../../ui/widgets/neo_controls.dart';
 import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
+import '../services/vieneu_bridge.dart';
 import '../state/studio_controller.dart';
+import '../widgets/vieneu_voice_library.dart';
 
 /// Complete Tab 3: Studio Giọng Đọc & Âm Thanh ported from `StudioScreen.kt`.
 class StudioScreen extends StatefulWidget {
@@ -23,6 +25,8 @@ class StudioScreen extends StatefulWidget {
 
 class _StudioScreenState extends State<StudioScreen> {
   bool _systemExpanded = true;
+  bool _cloneOpen = false;
+  String? _warmed;
   final TextEditingController _cloneNameCtrl = TextEditingController();
   final TextEditingController _cloneDescCtrl = TextEditingController();
 
@@ -509,6 +513,11 @@ class _StudioScreenState extends State<StudioScreen> {
     final cs = Theme.of(context).colorScheme;
     final m = c.modelState;
     final draft = c.cloneDraft;
+    // Nạp mô hình và tạo sẵn câu nghe thử của giọng đang chọn.
+    if (m.phase == VieNeuModelPhase.ready && _warmed != c.selectedVieNeuVoice) {
+      _warmed = c.selectedVieNeuVoice;
+      VieNeuBridge.call<void>('warmup', {'voice': _warmed});
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,214 +598,166 @@ class _StudioScreenState extends State<StudioScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 2. VieNeu Voice Library
+        // 2. Thư viện giọng + nhân bản
         NeoCard(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'THƯ VIỆN GIỌNG VIENEU (${c.allVieNeuVoices.length})',
-                style:
-                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-              ),
+              const Text('Thư viện giọng', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 8),
-              ...c.allVieNeuVoices.map((v) {
-                final selected = c.selectedVieNeuVoice == v.id;
-                final previewTag = 'vieneu_${v.id}';
-                final playing = c.activePreviewTag == previewTag;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => c.updateSettings(
-                        s.copyWith(selectedVieNeuVoiceId: v.id)),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(boxShadow: neoDrop(context),
-                        color: selected
-                            ? BooknewColors.amberGoldSoft
-                            : context.neo.secondaryPaper,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: selected
-                              ? context.neo.inkBorder
-                              : Colors.transparent,
-                          width: 1.3,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
-                            size: 18,
-                            color: selected
-                                ? BooknewColors.neoInkLight
-                                : cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${v.name} · ${v.region}',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: selected
-                                        ? BooknewColors.neoInkLight
-                                        : cs.onSurface,
-                                  ),
-                                ),
-                                Text(
-                                  v.description,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: selected
-                                        ? BooknewColors.neoInkLight
-                                            .withValues(alpha: 0.78)
-                                        : cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              playing
-                                  ? Icons.stop_circle_rounded
-                                  : Icons.play_circle_fill_rounded,
-                              color: playing
-                                  ? BooknewColors.coralRed
-                                  : BooknewColors.cobaltBlue,
-                            ),
-                            onPressed: () =>
-                                c.previewVieNeu(previewTag, voice: v.id),
-                          ),
-                          if (v.isCustomCloned)
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 18),
-                              onPressed: () => c.deleteCustomVieNeuVoice(v.id),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // 3. Voice Cloning Card (3-8s sample)
-        NeoCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'NHÂN BẢN GIỌNG NÓI TỪ MẪU 3–8 GIÂY',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 8),
-              NeoSurfacePillButton(
-                text: draft.sourceAudioName.isEmpty
-                    ? '+ Chọn tệp giọng mẫu (.wav)'
-                    : 'Mẫu: ${draft.sourceAudioName}',
-                height: 40,
-                leadingIcon: const Icon(Icons.upload_file_rounded, size: 17),
-                onTap: c.pickCloneAudioSample,
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _cloneNameCtrl,
-                onChanged: (v) =>
-                    c.updateCloneDraft(draft.copyWith(voiceName: v)),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Tên giọng nhân bản',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _cloneDescCtrl,
-                onChanged: (v) =>
-                    c.updateCloneDraft(draft.copyWith(description: v)),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'Mô tả ngắn (tùy chọn)',
-                ),
-              ),
-              NeoSwitchRow(
-                title: 'Khử nhiễu nền trước khi trích xuất',
-                value: draft.denoiseEnabled,
-                onChanged: (v) =>
-                    c.updateCloneDraft(draft.copyWith(denoiseEnabled: v)),
-              ),
-              if (draft.readyToSave) ...[
-                NeoSurfacePillButton(
-                  text: c.activePreviewTag == 'vieneu_draft'
-                      ? 'Dừng nghe thử'
-                      : 'Nghe thử bản nháp',
-                  height: 36,
-                  onTap: () => c.previewVieNeu('vieneu_draft', draft: true),
-                ),
-                const SizedBox(height: 8),
-              ],
-              if (draft.statusMessage.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    draft.statusMessage,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: cs.primary,
-                    ),
-                  ),
-                ),
               Row(
                 children: [
                   Expanded(
-                    child: NeoSurfacePillButton(
-                      text: draft.isExtracting
-                          ? 'Đang trích xuất…'
-                          : 'Tạo bản nháp',
-                      enabled: !draft.isExtracting,
-                      height: 40,
-                      onTap: c.createClonedVoiceDraft,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NeoPrimaryButton(
-                      text: 'Lưu giọng mới',
-                      enabled: draft.readyToSave,
-                      height: 40,
+                    child: VieNeuVoiceBox(
+                      voice: _voiceInfo(c, c.selectedVieNeuVoice),
                       onTap: () async {
-                        await c.saveClonedVoice();
-                        _cloneNameCtrl.clear();
-                        _cloneDescCtrl.clear();
+                        final name = await showVieNeuVoiceLibrary(context,
+                            selected: c.selectedVieNeuVoice,
+                            onDelete: c.deleteCustomVieNeuVoice);
+                        if (name != null) {
+                          c.updateSettings(c.settings
+                              .copyWith(selectedVieNeuVoiceId: name));
+                        }
                       },
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 78,
+                    child: NeoSurfacePillButton(
+                      text: c.activePreviewTag == 'vieneu_selected'
+                          ? 'Dừng'
+                          : 'Thử',
+                      height: 44,
+                      onTap: () => c.previewVieNeu('vieneu_selected',
+                          voice: c.selectedVieNeuVoice),
+                    ),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: neoRaised(context, radius: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _cloneOpen = !_cloneOpen),
+                      child: Row(
+                        children: [
+                          const Text('Nhân bản giọng',
+                              style: TextStyle(fontSize: 13)),
+                          const SizedBox(width: 6),
+                          Icon(
+                              _cloneOpen
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: BooknewColors.cobaltBlue),
+                        ],
+                      ),
+                    ),
+                    if (_cloneOpen) ...[
+                      const SizedBox(height: 10),
+                      NeoSurfacePillButton(
+                        text: draft.sourceAudioName.isEmpty
+                            ? 'Import âm thanh giọng mẫu'
+                            : 'Mẫu: ${draft.sourceAudioName}',
+                        height: 42,
+                        leadingIcon:
+                            const Icon(Icons.upload_file_rounded, size: 17),
+                        onTap: c.pickCloneAudioSample,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _cloneNameCtrl,
+                        onChanged: (v) =>
+                            c.updateCloneDraft(draft.copyWith(voiceName: v)),
+                        decoration: const InputDecoration(
+                            isDense: true, labelText: 'Tên giọng đọc mới'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _cloneDescCtrl,
+                        onChanged: (v) =>
+                            c.updateCloneDraft(draft.copyWith(description: v)),
+                        decoration: const InputDecoration(
+                            isDense: true, labelText: 'Mô tả'),
+                      ),
+                      NeoSwitchRow(
+                        title: 'Lọc tạp âm & khử ồn giọng mẫu',
+                        value: draft.denoiseEnabled,
+                        onChanged: (v) => c.updateCloneDraft(
+                            draft.copyWith(denoiseEnabled: v)),
+                      ),
+                      if (draft.statusMessage.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(draft.statusMessage,
+                              style: TextStyle(fontSize: 11.5, color: cs.primary)),
+                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: NeoSurfacePillButton(
+                              text: draft.isExtracting ? 'Đang tạo…' : 'Tạo',
+                              enabled: !draft.isExtracting,
+                              height: 38,
+                              onTap: c.createClonedVoiceDraft,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: NeoSurfacePillButton(
+                              text: c.activePreviewTag == 'vieneu_draft'
+                                  ? 'Dừng'
+                                  : 'Nghe thử',
+                              enabled: draft.readyToSave,
+                              height: 38,
+                              onTap: () => c.previewVieNeu('vieneu_draft',
+                                  draft: true),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: NeoPrimaryButton(
+                              text: 'Lưu',
+                              enabled: draft.readyToSave,
+                              height: 38,
+                              onTap: () async {
+                                await c.saveClonedVoice();
+                                _cloneNameCtrl.clear();
+                                _cloneDescCtrl.clear();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  VieNeuVoiceInfo? _voiceInfo(StudioController c, String id) {
+    for (final v in c.allVieNeuVoices) {
+      if (v.id == id) {
+        return VieNeuVoiceInfo(
+            name: v.name,
+            tag: v.region,
+            description: v.description,
+            isCustom: v.isCustomCloned);
+      }
+    }
+    return null;
   }
 
   Widget _buildAmbientSection(

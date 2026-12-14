@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+
+import '../../../ui/widgets/neo_controls.dart';
+import '../models/library_models.dart';
+
+/// Bảng "Chia sẻ sách" 2 mục như bản cũ (`ShareOptionsDialog.kt`).
+Future<void> showShareOptions(BuildContext context, LibraryBook book,
+    Future<void> Function(LibraryBook) sendToFriend) async {
+  final send = await showNeoFloatingDialog<bool>(
+    context: context,
+    builder: (ctx) {
+      final muted = Theme.of(ctx).colorScheme.onSurfaceVariant;
+      Widget option(String title, String note, IconData icon, VoidCallback onTap) =>
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: GestureDetector(
+              onTap: onTap,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: neoRaised(ctx, radius: 16),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w800)),
+                          Text(note, style: TextStyle(fontSize: 11, color: muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+      return Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Chia sẻ sách',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(book.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: muted)),
+            option('Gửi cho bạn bè', 'Zalo, Bluetooth, tin nhắn, email…',
+                Icons.send_rounded, () => Navigator.pop(ctx, true)),
+            option('Gửi lên thư viện cộng đồng', '(đang phát triển)',
+                Icons.cloud_upload_rounded, () {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+                  content: Text('Thư viện cộng đồng đang phát triển.')));
+              Navigator.pop(ctx, false);
+            }),
+          ],
+        ),
+      );
+    },
+  );
+  if (send == true) await sendToFriend(book);
+}

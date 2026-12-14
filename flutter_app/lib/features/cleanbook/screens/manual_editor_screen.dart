@@ -951,11 +951,11 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       NeoMenuItem(
           'Tăng cỡ chữ',
           Icons.text_increase_rounded,
-          () => setState(() => _fontSize = (_fontSize + 1.5).clamp(13, 28))),
+          () => setState(() => _fontSize = (_fontSize + 1.5).clamp(13, 48))),
       NeoMenuItem(
           'Giảm cỡ chữ',
           Icons.text_decrease_rounded,
-          () => setState(() => _fontSize = (_fontSize - 1.5).clamp(13, 28))),
+          () => setState(() => _fontSize = (_fontSize - 1.5).clamp(13, 48))),
       NeoMenuItem(
           _readingMode == ManualReadingMode.verticalScroll
               ? 'Chuyển chế độ Lướt ngang'

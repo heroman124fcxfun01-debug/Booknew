@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../studio/services/vieneu_bridge.dart';
+import '../data/reader_cast.dart';
+import '../models/reader_cast_settings.dart';
 import '../models/reader_models.dart';
 import '../../../services/background_keeper.dart';
 
@@ -24,6 +26,7 @@ class ReaderAudioController extends ChangeNotifier {
 
   static const _uuid = Uuid();
   static const _keyPronunciation = 'reader_pronunciation_rules_v1';
+  static const _keyCast = 'reader_cast_v1';
 
   final String bookId;
   VoidCallback? onRequestNextChapter;
@@ -60,9 +63,6 @@ class ReaderAudioController extends ChangeNotifier {
   List<PronunciationRule> get pronunciationRules =>
       List.unmodifiable(_pronunciationRules);
 
-  List<DetectedStoryCharacter> _characters = [];
-  List<DetectedStoryCharacter> get characters => List.unmodifiable(_characters);
-
   Timer? _sleepTimer;
   int _remainingSleepSeconds = 0;
   int get remainingSleepSeconds => _remainingSleepSeconds;
@@ -85,6 +85,8 @@ class ReaderAudioController extends ChangeNotifier {
 
   Future<void> initialize() async {
     await _loadPronunciationRules();
+    await _loadCast();
+    if (_useVieNeu) unawaited(_warmUp());
     try {
       _vieNeuSub = VieNeuBridge.events.listen(_onVieNeuEvent);
     } catch (_) {}
@@ -93,13 +95,13 @@ class ReaderAudioController extends ChangeNotifier {
       await _applyTtsParams();
       _tts.setProgressHandler((text, start, end, word) {
         if (_disposed || !_isPlaying) return;
-        _wordStart = start;
-        _wordEnd = end;
+        _wordStart = _systemOffset + start;
+        _wordEnd = _systemOffset + end;
         notifyListeners();
       });
       _tts.setCompletionHandler(() {
         if (_disposed || !_isPlaying || _useVieNeu) return;
-        _onCurrentParagraphCompleted();
+        _nextSystemSpan();
       });
       _tts.setErrorHandler((_) {
         if (_disposed) return;
@@ -109,10 +111,25 @@ class ReaderAudioController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> _warmUp() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await VieNeuBridge.call<void>(
+          'warmup', {'voice': prefs.getString(VieNeuBridge.prefVoiceKey)});
+    } catch (_) {}
+  }
+
   void _onVieNeuEvent(Map<Object?, Object?> e) {
     if (_disposed || !_isPlaying || e['token'] != _speakToken) return;
     switch (e['type']) {
+      case 'word':
+        _activeParagraphIndex = e['index'] as int;
+        _wordStart = e['start'] as int;
+        _wordEnd = e['end'] as int;
+        notifyListeners();
       case 'paragraph':
+        _wordStart = -1;
+        _wordEnd = -1;
         _activeParagraphIndex = e['index'] as int;
         onParagraphChanged?.call(_activeParagraphIndex);
         notifyListeners();
@@ -134,21 +151,28 @@ class ReaderAudioController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await _tts.stop();
       final token = _speakToken;
-      final texts = List<String>.from(_paragraphs);
-      if (translate != null) {
-        for (var i = index; i < texts.length; i++) {
-          texts[i] = await _spoken(texts[i]);
-          if (_disposed || token != _speakToken) return;
-        }
+      final paragraphs = List<String>.from(_paragraphs);
+      // Dịch từng đoạn ngay trước khi đọc, không bắt chờ dịch hết chương.
+      Future<List<VieNeuUnit>> unitsFor(int p) async {
+        final text = await _spoken(paragraphs[p]);
+        return [
+          for (final (span, a, b) in _pieces(text))
+            VieNeuUnit(
+              offset: a,
+              show: text.substring(a, b),
+              say: _applyPronunciationAndDialoguePrep(text.substring(a, b)),
+              voice: _voiceFor(span),
+            ),
+        ];
       }
+
       await VieNeuBridge.call<void>('speak', {
-        'paragraphs': texts.map(_applyPronunciationAndDialoguePrep).toList(),
+        'unitsFor': unitsFor,
+        'count': paragraphs.length,
         'start': index,
         'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
         'speed': _settings.ttsSpeechRate * 2,
-        'pauseMs': _settings.ttsParagraphPauseMs,
-        'bookId': bookId,
-        'token': _speakToken,
+        'token': token,
       });
     } catch (e) {
       _isPlaying = false;
@@ -158,6 +182,63 @@ class ReaderAudioController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  List<(VoiceSpan, int, int)> _pieces(String text) => [
+        for (final span
+            in _cast.enabled ? splitVoiceSpans(text) : [VoiceSpan(0, text.length)])
+          for (final (a, b) in splitSpeechPieces(text, span.start, span.end))
+            (span, a, b),
+      ];
+
+  /// Giọng riêng cho một đoạn thoại; null = giọng dẫn truyện.
+  String? _voiceFor(VoiceSpan span) {
+    if (!_cast.enabled || !span.dialogue) return null;
+    var gender = span.gender;
+    for (final c in _cast.characters) {
+      if (c.name != span.speaker) continue;
+      if (_cast.characterVoicesOn && c.voice != null) return c.voice;
+      gender = c.gender;
+    }
+    if (!_cast.genderVoicesOn) return null;
+    final male = _useVieNeu ? _cast.vieneuMale : _cast.systemMale;
+    final female = _useVieNeu ? _cast.vieneuFemale : _cast.systemFemale;
+    return gender == CastGender.female
+        ? female
+        : gender == CastGender.male
+            ? male
+            : null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chế độ giọng nhân vật
+  // ---------------------------------------------------------------------------
+
+  ReaderCast _cast = const ReaderCast();
+  ReaderCast get cast => _cast;
+
+  Future<void> _loadCast() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      _cast = ReaderCast.fromPrefs(prefs.getString(_keyCast),
+          prefs.getString('$_keyCast:$bookId:${_useVieNeu ? 'v' : 's'}'));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> updateCast(ReaderCast next) async {
+    _cast = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyCast, jsonEncode(next.globalJson()));
+    await prefs.setString('$_keyCast:$bookId:${_useVieNeu ? 'v' : 's'}',
+        jsonEncode([for (final c in next.characters) c.toJson()]));
+  }
+
+  Future<void> scanCast(List<LibraryChapterContent> chapters) => updateCast(
+      _cast.copyWith(
+          enabled: true,
+          characters: scanStoryCharacters(
+              [for (final ch in chapters) ...ch.paragraphs])));
 
   Future<void> _stopVieNeu() async {
     try {
@@ -235,7 +316,10 @@ class ReaderAudioController extends ChangeNotifier {
     final prevAmbient = _settings.ambientSound;
     final prevVol = _settings.ambientVolume;
     final prevSleep = _settings.sleepTimerMinutes;
+    final prevEngine = _settings.ttsEngine;
     _settings = next;
+    // Danh sách nhân vật lưu riêng cho từng bộ máy giọng.
+    if (prevEngine != next.ttsEngine) await _loadCast();
     await _applyTtsParams();
     if (prevAmbient != next.ambientSound || prevVol != next.ambientVolume) {
       await _syncAmbientSound();
@@ -339,46 +423,6 @@ class ReaderAudioController extends ChangeNotifier {
     });
   }
 
-  /// Scans chapters for recurring character names around Vietnamese dialogue verbs.
-  void scanCharacters(List<LibraryChapterContent> chapters) {
-    final counts = <String, int>{};
-    // \b của Dart không hiểu chữ có dấu (từng cắt "mỉm" thành tên "ỉm")
-    final speakerRe = RegExp(
-      r'(?<![\p{L}\p{M}])(\p{Lu}[\p{Ll}\p{M}]+(?:\s+\p{Lu}[\p{Ll}\p{M}]+){0,2})\s+(?:nói|hỏi|đáp|cười|mỉm|thì thầm|quát|bảo|nhắc|kể|nhắn|thở dài)',
-      unicode: true,
-    );
-    const notNames = {'Tiếng', 'Rồi', 'Vừa', 'Hắn', 'Nàng', 'Anh', 'Cô', 'Ông', 'Bà', 'Nói', 'Lời'};
-    for (final ch in chapters) {
-      for (final p in ch.paragraphs) {
-        for (final m in speakerRe.allMatches(p)) {
-          final name = (m.group(1) ?? '').trim();
-          if (name.length >= 2 && !notNames.contains(name)) {
-            counts[name] = (counts[name] ?? 0) + 1;
-          }
-        }
-      }
-    }
-    final sorted = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    _characters = sorted.take(12).toList().asMap().entries.map((entry) {
-      final voice = kReaderVoiceProfiles[
-          entry.key % kReaderVoiceProfiles.length];
-      return DetectedStoryCharacter(
-        name: entry.value.key,
-        dialogueCount: entry.value.value,
-        assignedVoice: voice,
-      );
-    }).toList();
-    notifyListeners();
-  }
-
-  void assignVoiceToCharacter(String name, String voice) {
-    _characters = _characters
-        .map((c) => c.name == name ? c.copyWith(assignedVoice: voice) : c)
-        .toList();
-    notifyListeners();
-  }
-
   String _applyPronunciationAndDialoguePrep(String raw) {
     var out = raw;
     for (final r in _pronunciationRules) {
@@ -431,30 +475,54 @@ class ReaderAudioController extends ChangeNotifier {
       return;
     }
 
-    // Slight pitch modulation if paragraph is dialogue matching a cast character
-    double pitch = _settings.ttsPitch;
-    if (text.startsWith('—') || text.startsWith('-') || text.startsWith('“')) {
-      for (final ch in _characters) {
-        if (text.contains(ch.name)) {
-          pitch = (pitch + (ch.assignedVoice.contains('Nam') ? -0.10 : 0.08))
-              .clamp(0.7, 1.4);
-          break;
-        }
-      }
-    }
-
     try {
       await _tts.stop();
       if (translate == null) await _applyDeviceVoice();
-      await _tts.setPitch(pitch);
-      final spoken = await _spoken(text);
+      final spoken = await _spoken(_paragraphs[clamped]);
       if (_disposed || token != _speakToken) return;
-      await _tts.speak(_applyPronunciationAndDialoguePrep(spoken));
+      // Bật giọng nhân vật thì đọc lần lượt từng phần để đổi cao độ.
+      _systemText = spoken;
+      _systemSpans = _cast.enabled
+          ? splitVoiceSpans(spoken)
+          : [VoiceSpan(0, spoken.length)];
+      _systemSpan = 0;
+      await _speakSystemSpan();
     } catch (_) {
       if (!_disposed && token == _speakToken) {
         _isPlaying = false;
         notifyListeners();
       }
+    }
+  }
+
+  String _systemText = '';
+  List<VoiceSpan> _systemSpans = const [];
+  int _systemSpan = 0;
+  int _systemOffset = 0;
+
+  Future<void> _speakSystemSpan() async {
+    final span = _systemSpans[_systemSpan];
+    final voice = _voiceFor(span);
+    var pitch = _settings.ttsPitch;
+    if (voice != null) {
+      pitch = (pitch + (voice.contains('Nam') ? -0.18 : 0.18)).clamp(0.6, 1.6);
+    }
+    _systemOffset = span.start;
+    final text = _systemText.substring(span.start, span.end);
+    if (!text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) {
+      await _nextSystemSpan();
+      return;
+    }
+    await _tts.setPitch(pitch);
+    await _tts.speak(_applyPronunciationAndDialoguePrep(text));
+  }
+
+  Future<void> _nextSystemSpan() async {
+    if (_systemSpan + 1 < _systemSpans.length) {
+      _systemSpan++;
+      await _speakSystemSpan();
+    } else {
+      await _onCurrentParagraphCompleted();
     }
   }
 

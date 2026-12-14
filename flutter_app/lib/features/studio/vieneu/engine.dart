@@ -192,7 +192,7 @@ class VieNeuEngine {
     var best = await _generate(phonemes, voice, seed, cancelled);
     if (syllables < 1 || syllables > 3 || best.isEmpty) return best;
     var bursts = _bursts(best);
-    for (var i = 1; i <= 2 && bursts > syllables; i++) {
+    for (var i = 1; i <= 1 && bursts > syllables; i++) {
       final next =
           await _generate(phonemes, voice, seed + i * 1009, cancelled);
       if (next.isEmpty) break;

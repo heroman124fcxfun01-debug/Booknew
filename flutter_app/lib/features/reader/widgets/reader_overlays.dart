@@ -1,4 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'reader_cast_section.dart';
+import '../../studio/widgets/vieneu_voice_library.dart';
 import '../../studio/services/vieneu_bridge.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -612,7 +614,7 @@ Future<void> showReaderAppearanceSheet({
                         label: 'Cách đoạn',
                         value: local.paragraphSpacing,
                         min: 4,
-                        max: 28,
+                        max: 48,
                         step: 2,
                         format: (v) => '${v.round()} dp',
                         onChanged: (v) =>
@@ -942,53 +944,9 @@ Future<void> showReaderAudioSettingsSheet({
                       onChanged: (v) => emit(local.copyWith(ambientVolume: v)),
                     ),
                   const Divider(height: 26),
-                  // 4. Story Character Scanner & Voice Casting
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'PHÂN VAI GIỌNG NHÂN VẬT',
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            audioController.scanCharacters(chapters),
-                        icon: const Icon(Icons.radar_rounded, size: 16),
-                        label: const Text('Quét nhân vật',
-                            style: TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                  if (audioController.characters.isEmpty)
-                    const Text(
-                      'Bấm "Quét nhân vật" để tự động nhận diện người nói trong hội thoại và gán giọng riêng.',
-                      style: TextStyle(fontSize: 11.5),
-                    )
-                  else
-                    ...audioController.characters.map((ch) => NeoTile(child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text('${ch.name} (${ch.dialogueCount} thoại)',
-                              style: const TextStyle(
-                                  fontSize: 12.5, fontWeight: FontWeight.w800)),
-                          trailing: SizedBox(
-                            width: 170,
-                            child: NeoDropdown<String>(
-                              expand: true,
-                              title: 'Giọng cho ${ch.name}',
-                              values: kReaderVoiceProfiles,
-                              selected: kReaderVoiceProfiles
-                                      .contains(ch.assignedVoice)
-                                  ? ch.assignedVoice
-                                  : kReaderVoiceProfiles.first,
-                              labelOf: (v) => v,
-                              onChanged: (v) => audioController
-                                  .assignVoiceToCharacter(ch.name, v),
-                            ),
-                          ),
-                        ))),
+                  // 4. Chế độ giọng nhân vật
+                  ReaderCastSection(
+                      controller: audioController, chapters: chapters),
 
                   const Divider(height: 20),
                   // 5. Pronunciation Dictionary
@@ -1157,14 +1115,17 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
       return const Text('Chưa có danh sách giọng (tải gói VieNeu trong Studio)',
           style: TextStyle(fontSize: 12));
     }
-    final names = [for (final v in _voices) v.name];
-    return NeoDropdown<String>(
-      expand: true,
-      title: 'Thư viện giọng',
-      values: names,
-      selected: names.contains(_selected) ? _selected : names.first,
-      labelOf: (v) => v,
-      onChanged: _select,
+    VieNeuVoiceInfo? current;
+    for (final v in _voices) {
+      if (v.name == _selected) current = v;
+    }
+    return VieNeuVoiceBox(
+      voice: current ?? _voices.first,
+      onTap: () async {
+        final name =
+            await showVieNeuVoiceLibrary(context, selected: _selected);
+        if (name != null) await _select(name);
+      },
     );
   }
 }

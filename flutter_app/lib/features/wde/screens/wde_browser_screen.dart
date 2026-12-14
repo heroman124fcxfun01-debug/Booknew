@@ -361,58 +361,38 @@ filled: false,
                         if (_reading.enabled) _applyReading();
                       },
                     ),
-                    Positioned(
-                      right: 10,
-                      top: 8,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          WdeHomeButton(
-                            open: _menuOpen,
-                            busy: scanningHere,
-                            onTap: () {
-                              if (scanningHere) {
-                                _session.stop();
-                              } else {
-                                setState(() => _menuOpen = !_menuOpen);
-                              }
-                            },
-                          ),
-                          if (_menuOpen) ...[
-                            const SizedBox(height: 12),
-                            WdeMenuAction(
-                                label: 'Quét',
-                                icon: Icons.auto_awesome_rounded,
-                                color: BooknewColors.cobaltBlue,
-                                onTap: _scan),
-                            WdeMenuAction(
-                                label: 'Quét tiếp',
-                                icon: Icons.library_add_rounded,
-                                color: BooknewColors.amberGold,
-                                onTap: _scanMore),
-                            WdeMenuAction(
-                                label: _session.chapters.isEmpty
-                                    ? 'Lưu'
-                                    : 'Lưu (${_session.chapters.length})',
-                                icon: Icons.save_rounded,
-                                color: Theme.of(context).colorScheme.onSurface,
-                                onTap: () {
-                                  setState(() => _menuOpen = false);
-                                  _save();
-                                }),
-                            WdeMenuAction(
-                                label: _reading.enabled
-                                    ? 'Đọc web ✓'
-                                    : 'Đọc web',
-                                icon: Icons.menu_book_rounded,
-                                color: BooknewColors.amberGold,
-                                onTap: _openReading),
-                            WdeMenuAction(
-                                label: 'Thoát',
-                                icon: Icons.close_rounded,
-                                color: BooknewColors.coralRed,
-                                onTap: _exit),
-                          ],
+                    Positioned.fill(
+                      child: WdeFloatingHome(
+                        open: _menuOpen,
+                        busy: scanningHere,
+                        onTap: () {
+                          if (scanningHere) {
+                            _session.stop();
+                          } else {
+                            setState(() => _menuOpen = !_menuOpen);
+                          }
+                        },
+                        actions: [
+                          WdeMenuEntry('Quét', Icons.auto_awesome_rounded,
+                              BooknewColors.cobaltBlue, _scan),
+                          WdeMenuEntry('Quét tiếp', Icons.library_add_rounded,
+                              BooknewColors.amberGold, _scanMore),
+                          WdeMenuEntry(
+                              _session.chapters.isEmpty
+                                  ? 'Lưu'
+                                  : 'Lưu (${_session.chapters.length})',
+                              Icons.save_rounded,
+                              Theme.of(context).colorScheme.onSurface, () {
+                            setState(() => _menuOpen = false);
+                            _save();
+                          }),
+                          WdeMenuEntry(
+                              _reading.enabled ? 'Đọc web ✓' : 'Đọc web',
+                              Icons.menu_book_rounded,
+                              BooknewColors.amberGold,
+                              _openReading),
+                          WdeMenuEntry('Thoát', Icons.close_rounded,
+                              BooknewColors.coralRed, _exit),
                         ],
                       ),
                     ),

@@ -12,6 +12,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
     this.shadowOffset = 1.2,
     this.stretchX = 1.0,
     this.squishY = 1.0,
+    this.radius,
     this.child,
   });
 
@@ -19,6 +20,9 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
   final double shadowOffset;
   final double stretchX;
   final double squishY;
+
+  /// Bo góc; để trống là viên thuốc tròn hết cỡ.
+  final double? radius;
   final Widget? child;
 
   @override
@@ -32,6 +36,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
           isDark: isDark,
           borderWidth: math.max(borderWidth, 1.55),
           shadowOffset: shadowOffset,
+          corner: radius,
         ),
         child: child,
       ),
@@ -44,8 +49,10 @@ class _LiquidDropletPainter extends CustomPainter {
     required this.isDark,
     required this.borderWidth,
     required this.shadowOffset,
+    this.corner,
   });
 
+  final double? corner;
   final bool isDark;
   final double borderWidth;
   final double shadowOffset;
@@ -56,7 +63,7 @@ class _LiquidDropletPainter extends CustomPainter {
     final h = size.height;
     if (w <= 1 || h <= 1) return;
 
-    final cr = math.min(w, h) / 2.0;
+    final cr = math.min(corner ?? double.infinity, math.min(w, h) / 2.0);
     final radius = Radius.circular(cr);
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, radius);
@@ -271,6 +278,7 @@ class _LiquidDropletPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiquidDropletPainter oldDelegate) {
     return oldDelegate.isDark != isDark ||
         oldDelegate.borderWidth != borderWidth ||
-        oldDelegate.shadowOffset != shadowOffset;
+        oldDelegate.shadowOffset != shadowOffset ||
+      old.corner != corner;
   }
 }

@@ -27,6 +27,32 @@ class VieNeuVoiceInfo {
   final bool isCustom;
 }
 
+/// Một câu/vế cần đọc: [show] là chữ trên trang (để bôi), [say] là chữ đem đọc.
+class VieNeuUnit {
+  const VieNeuUnit({
+    required this.offset,
+    required this.show,
+    required this.say,
+    this.voice,
+  });
+
+  final int offset;
+  final String show;
+  final String say;
+
+  /// Giọng riêng cho câu này; null = giọng dẫn truyện.
+  final String? voice;
+}
+
+class _Clip {
+  _Clip(this.paragraph, this.unit, this.file, this.seconds);
+
+  final int paragraph;
+  final VieNeuUnit unit;
+  final File file;
+  final double seconds;
+}
+
 /// Giọng VieNeu v3 Turbo viết bằng Dart, dùng chung cho Android và iOS.
 class VieNeuBridge {
   VieNeuBridge._();
@@ -97,12 +123,19 @@ class VieNeuBridge {
             : _speak(a, generation));
       case 'clone':
         await _clone(a);
+        // Tạo sẵn câu nghe thử của bản nháp để bấm là phát.
+        _prerender(null, draft: true);
+      case 'warmup':
+        if (await _store.isReady()) {
+          _prerender(a['voice'] as String? ?? defaultVoice);
+        }
       case 'saveClone':
         return await _saveClone(a) as T;
       case 'deleteVoice':
         final store = await _customStore();
         final all = await store.load()
           ..remove(a['name']);
+        await _dropPreview(a['name'] as String?);
         await store.save(all);
     }
     return null;
@@ -130,8 +163,9 @@ class VieNeuBridge {
       }
       _emit('clone', {'text': 'Đang phân tích giọng…'});
       await _stop();
-      final job = _queue
-          .then((_) => cloneVoice(dir, a['path'] as String, a['denoise'] == true));
+      final wav = await _asWav(a['path'] as String);
+      final job =
+          _queue.then((_) => cloneVoice(dir, wav, a['denoise'] == true));
       _queue = job.then((_) {}, onError: (Object _) {});
       _draft = await job;
     } on PlatformException {
@@ -140,6 +174,24 @@ class VieNeuBridge {
       _fail(e.message);
     } catch (e) {
       _fail('Không nhân bản được giọng: $e');
+    }
+  }
+
+  /// Tệp WAV giữ nguyên; định dạng khác nhờ Android giải mã sang WAV.
+  static Future<String> _asWav(String path) async {
+    final head = await File(path).openRead(0, 12).fold<List<int>>(
+        <int>[], (all, part) => all..addAll(part));
+    if (head.length >= 12 && String.fromCharCodes(head, 0, 4) == 'RIFF') {
+      return path;
+    }
+    final temp = await getTemporaryDirectory();
+    try {
+      final out = await const MethodChannel('booknew/audio')
+          .invokeMethod<String>('toWav',
+              {'input': path, 'output': '${temp.path}/vieneu_sample.wav'});
+      return out!;
+    } on MissingPluginException {
+      _fail('Máy này chỉ nhận giọng mẫu WAV');
     }
   }
 
@@ -155,6 +207,7 @@ class VieNeuBridge {
     for (var i = 2; presets.containsKey(name) || all.containsKey(name); i++) {
       name = '$base $i';
     }
+    await _dropPreview(name);
     all[name] = {
       ...draft,
       'description': (a['description'] as String?) ?? 'Giọng nhân bản',
@@ -239,6 +292,68 @@ class VieNeuBridge {
     );
   }
 
+  static const String _sample =
+      'Xin chào, đây là giọng đọc sách chạy hoàn toàn trên máy của bạn.';
+
+  static Future<File> _previewFile(String? name, bool draft) async {
+    final temp = await getTemporaryDirectory();
+    return File(
+        '${temp.path}/vieneu_preview_${draft ? 'draft' : name.hashCode}.wav');
+  }
+
+  static Future<void> _dropPreview(String? name) async {
+    final cache = await _previewFile(name, false);
+    if (await cache.exists()) await cache.delete();
+  }
+
+  /// Nạp mô hình và tạo sẵn câu nghe thử ở nền.
+  static void _prerender(String? name, {bool draft = false}) {
+    _queue = _queue.then((_) async {
+      try {
+        final cache = await _previewFile(name, draft);
+        if (draft && await cache.exists()) await cache.delete();
+        await _prepare();
+        if (await cache.exists()) return;
+        final file = await _renderAll(
+            _sample, await _voice(name, draft: draft), _generation, -1,
+            keep: true);
+        if (file != null) await file.rename(cache.path);
+      } catch (_) {}
+    });
+  }
+
+  /// Tạo một file WAV cho cả câu (có thể gồm nhiều cụm).
+  static Future<File?> _renderAll(
+      String text, VoiceData voice, int generation, int index,
+      {bool keep = false}) async {
+    // [keep]: câu tạo sẵn ngắn, để chạy xong kể cả khi có lệnh dừng.
+    bool cancelled() => !keep && generation != _generation;
+    final waves = <Float32List>[];
+    var total = 0;
+    var i = 0;
+    for (final chunk in splitIntoChunks(_normalizer!.normalize(text))) {
+      final phonemes = _phonemizer!.phonemize(chunk);
+      if (phonemes.isEmpty || cancelled()) continue;
+      final wave = await _engine!.synthesize(phonemes, voice,
+          seed: 42 + index + i++, cancelled: cancelled);
+      if (wave.isEmpty) continue;
+      waves.add(trimSilence(wave));
+      total += waves.last.length;
+    }
+    if (waves.isEmpty || cancelled()) return null;
+    final all = Float32List(total);
+    var at = 0;
+    for (final w in waves) {
+      all.setAll(at, w);
+      at += w.length;
+    }
+    final end = text.trimRight();
+    final pause = RegExp(r'[.!?…]["”’»)]*$').hasMatch(end) ? 220 : 90;
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/vieneu_${generation}_$index.wav');
+    return file.writeAsBytes(encodeWav(all, pauseMs: pause));
+  }
+
   static Future<void> _prepare() async {
     _normalizer ??= TextNormalizer(
         await rootBundle.loadString('assets/vieneu_turbo/brands.tsv'));
@@ -247,23 +362,8 @@ class VieNeuBridge {
     _engine ??= await VieNeuEngine.load((await _store.directory()).path);
   }
 
-  /// Tạo một file WAV cho một cụm chữ; null nếu đã bị dừng.
-  static Future<File?> _render(
-      String chunk, VoiceData voice, int generation, int index) async {
-    bool cancelled() => generation != _generation;
-    final phonemes = _phonemizer!.phonemize(chunk);
-    if (phonemes.isEmpty || cancelled()) return null;
-    final wave = await _engine!
-        .synthesize(phonemes, voice, seed: 42 + index, cancelled: cancelled);
-    if (wave.isEmpty || cancelled()) return null;
-    final pause = RegExp(r'[.!?]$').hasMatch(chunk) ? 280 : 140;
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/vieneu_${generation}_$index.wav');
-    return file.writeAsBytes(encodeWav(wave, pauseMs: pause));
-  }
-
   static Future<void> _play(File file, double speed, int generation,
-      {bool delete = true}) async {
+      {bool delete = true, void Function()? onStart}) async {
     if (generation != _generation) return;
     final player = _player ??= AudioPlayer();
     final done = _playing = Completer<void>();
@@ -273,6 +373,7 @@ class VieNeuBridge {
     try {
       await player.play(DeviceFileSource(file.path));
       await player.setPlaybackRate(speed.clamp(0.6, 1.6).toDouble());
+      onStart?.call();
       await done.future;
     } finally {
       await sub.cancel();
@@ -298,34 +399,26 @@ class VieNeuBridge {
   static Future<void> _preview(Map<String, Object?> a, int generation) async {
     try {
       _emit('synthesizing', {'value': true});
-      await _prepare();
       final draft = a['draft'] == true;
       final name = a['voice'] as String? ?? defaultVoice;
-      final text = (a['text'] as String?) ??
-          'Xin chào, đây là giọng đọc sách chạy hoàn toàn trên máy của bạn.';
       final speed = (a['speed'] as num?)?.toDouble() ?? 1.0;
-      // Câu nghe thử mặc định được giữ lại: lần bấm sau phát ngay.
-      final temp = await getTemporaryDirectory();
-      final keep = !draft &&
-          a['text'] == null &&
-          (await _voicePresets()).containsKey(name);
-      final cache = File('${temp.path}/vieneu_preview_${name.hashCode}.wav');
-      if (keep && await cache.exists()) {
+      final custom = a['text'] as String?;
+      final cache = await _previewFile(name, draft);
+      if (custom == null && await cache.exists()) {
         await _play(cache, speed, generation, delete: false);
       } else {
-        final voice = await _voice(name, draft: draft);
-        var i = 0;
-        for (final chunk in splitIntoChunks(_normalizer!.normalize(text))) {
-          final watch = Stopwatch()..start();
-          var file = await _render(chunk, voice, generation, i++);
-          if (file == null) continue;
+        await _prepare();
+        final watch = Stopwatch()..start();
+        var file = await _renderAll(custom ?? _sample,
+            await _voice(name, draft: draft), generation, 0);
+        if (file != null) {
           final audio = (await file.length() - 44) / 96000;
           _emit('info', {
             'message': 'Tạo ${audio.toStringAsFixed(1)} giây âm thanh mất '
                 '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} giây'
           });
-          if (keep && i == 1) file = await file.rename(cache.path);
-          await _play(file, speed, generation, delete: file.path != cache.path);
+          if (custom == null) file = await file.rename(cache.path);
+          await _play(file, speed, generation, delete: custom != null);
         }
       }
       if (generation == _generation) _emit('previewDone');
@@ -336,38 +429,75 @@ class VieNeuBridge {
     }
   }
 
+  /// Bôi từng chữ: VieNeu không báo vị trí nên chia thời lượng theo độ dài chữ.
+  static Timer _trackWords(_Clip clip, double speed, Object? token) {
+    final words = RegExp(r'\S+').allMatches(clip.unit.show).toList();
+    final weights = [
+      for (final w in words)
+        w[0]!.length + 1 + (RegExp(r'[,.;:!?…]$').hasMatch(w[0]!) ? 3 : 0)
+    ];
+    final total = weights.fold<int>(0, (x, y) => x + y);
+    final watch = Stopwatch()..start();
+    var shown = -1;
+    void tick() {
+      if (words.isEmpty || clip.seconds <= 0) return;
+      final at = watch.elapsedMicroseconds / 1e6 * speed / clip.seconds * total;
+      var i = 0;
+      var sum = weights.first;
+      while (i < words.length - 1 && sum <= at) {
+        sum += weights[++i];
+      }
+      if (i == shown) return;
+      shown = i;
+      _emit('word', {
+        'index': clip.paragraph,
+        'start': clip.unit.offset + words[i].start,
+        'end': clip.unit.offset + words[i].end,
+        'token': token,
+      });
+    }
+
+    tick();
+    return Timer.periodic(const Duration(milliseconds: 50), (_) => tick());
+  }
+
   /// Một luồng tạo trước tối đa [_ahead] cụm, một luồng phát lần lượt.
   static const int _ahead = 4;
 
   static Future<void> _speak(Map<String, Object?> a, int generation) async {
     final token = a['token'];
-    final ready = Queue<(int, File)>();
+    final ready = Queue<_Clip>();
     var finished = false;
     var closed = false;
     Object? failure;
     Future<void>? producer;
     try {
       await _prepare();
-      final voice = await _voice(a['voice'] as String?);
-      final speed = (a['speed'] as num?)?.toDouble() ?? 1.0;
-      final paragraphs = (a['paragraphs'] as List<Object?>).cast<String>();
+      final narrator = a['voice'] as String? ?? defaultVoice;
+      final voices = <String, VoiceData>{};
+      final speed = ((a['speed'] as num?)?.toDouble() ?? 1.0).clamp(0.6, 1.6);
+      final count = a['count'] as int;
+      final unitsFor =
+          a['unitsFor'] as Future<List<VieNeuUnit>> Function(int);
       final start = (a['start'] as int?) ?? 0;
       Future<void> produce() async {
         var index = 0;
         try {
-          for (var p = start; p < paragraphs.length; p++) {
-            for (final chunk in splitIntoChunks(
-                _normalizer!.normalize(paragraphs[p]),
-                quickStart: index == 0)) {
+          for (var p = start; p < count; p++) {
+            for (final unit in await unitsFor(p)) {
               while (ready.length >= _ahead &&
                   generation == _generation &&
                   !closed) {
                 await _changed();
               }
               if (generation != _generation || closed) return;
-              final file = await _render(chunk, voice, generation, index++);
+              final name = unit.voice ?? narrator;
+              final voice = voices[name] ??= await _voice(name);
+              final file =
+                  await _renderAll(unit.say, voice, generation, index++);
               if (file != null) {
-                ready.add((p, file));
+                final seconds = (await file.length() - 44) / 96000;
+                ready.add(_Clip(p, unit, file, seconds));
                 _signal();
               }
             }
@@ -388,13 +518,20 @@ class VieNeuBridge {
           await _changed();
           continue;
         }
-        final (paragraph, file) = ready.removeFirst();
+        final clip = ready.removeFirst();
         _signal();
-        if (paragraph != announced) {
-          announced = paragraph;
-          _emit('paragraph', {'index': paragraph, 'token': token});
+        if (clip.paragraph != announced) {
+          announced = clip.paragraph;
+          _emit('paragraph', {'index': clip.paragraph, 'token': token});
         }
-        await _play(file, speed, generation);
+        Timer? words;
+        try {
+          await _play(clip.file, speed.toDouble(), generation,
+              onStart: () =>
+                  words = _trackWords(clip, speed.toDouble(), token));
+        } finally {
+          words?.cancel();
+        }
       }
       await producer;
       if (failure != null) throw failure!;
@@ -405,8 +542,8 @@ class VieNeuBridge {
       closed = true;
       _signal();
       await producer;
-      for (final (_, file) in ready) {
-        if (await file.exists()) await file.delete();
+      for (final clip in ready) {
+        if (await clip.file.exists()) await clip.file.delete();
       }
     }
   }

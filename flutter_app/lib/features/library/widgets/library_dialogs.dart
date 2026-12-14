@@ -343,7 +343,7 @@ void showReaderGeneralSettingsSheet({
                 Slider(
                   value: rp.fontSize,
                   min: 13,
-                  max: 28,
+                  max: 48,
                   divisions: 15,
                   onChanged: (v) =>
                       controller.updateReaderPreferences(rp.copyWith(fontSize: v)),

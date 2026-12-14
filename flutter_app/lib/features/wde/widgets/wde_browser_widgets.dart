@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_colors.dart';
@@ -12,17 +15,146 @@ import '../../reader/models/reader_models.dart';
 import '../data/wde_web_reading.dart';
 import '../state/wde_ocr_session.dart';
 
-/// Nút home ảo tròn nhiều vòng.
-class WdeHomeButton extends StatelessWidget {
-  const WdeHomeButton(
-      {super.key, required this.open, required this.busy, required this.onTap});
+/// Nút home ảo: kéo đi đâu cũng được, hút vào mép, để yên vài giây thì mờ đi
+/// và nép nửa nút ra ngoài mép màn hình.
+class WdeFloatingHome extends StatefulWidget {
+  const WdeFloatingHome({
+    super.key,
+    required this.open,
+    required this.busy,
+    required this.onTap,
+    required this.actions,
+  });
 
   final bool open;
   final bool busy;
   final VoidCallback onTap;
+  final List<WdeMenuEntry> actions;
+
+  @override
+  State<WdeFloatingHome> createState() => _WdeFloatingHomeState();
+}
+
+class WdeMenuEntry {
+  const WdeMenuEntry(this.label, this.icon, this.color, this.onTap);
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+}
+
+class _WdeFloatingHomeState extends State<WdeFloatingHome> {
+  static const _size = 42.0;
+
+  // Vị trí giữ lại giữa các lần mở trình duyệt.
+  static bool _onLeft = false;
+  static double _yFraction = 0.12;
+
+  Offset? _drag;
+  bool _idle = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _wake();
+  }
+
+  @override
+  void didUpdateWidget(covariant WdeFloatingHome old) {
+    super.didUpdateWidget(old);
+    if (old.open != widget.open || old.busy != widget.busy) _wake();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _wake() {
+    _timer?.cancel();
+    _idle = false;
+    _timer = Timer(const Duration(seconds: 3), () {
+      if (mounted && !widget.open) setState(() => _idle = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final maxY = math.max(0.0, box.maxHeight - _size - 8);
+      final idle = _idle && !widget.open && _drag == null;
+      final edge = idle ? -_size / 2 : 8.0;
+      final left = _drag?.dx ?? (_onLeft ? edge : box.maxWidth - _size - edge);
+      final top = _drag?.dy ?? (_yFraction * maxY).clamp(0.0, maxY);
+      final menuHeight = widget.actions.length * 50.0;
+      final below = top + _size + 8 + menuHeight <= box.maxHeight;
+      return Stack(
+        children: [
+          AnimatedPositioned(
+            duration: Duration(milliseconds: _drag == null ? 220 : 0),
+            left: left,
+            top: top,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 300),
+              opacity: idle ? 0.35 : 1,
+              child: GestureDetector(
+                onTap: () {
+                  setState(_wake);
+                  widget.onTap();
+                },
+                onPanStart: (_) => setState(() {
+                  _wake();
+                  _drag = Offset(left, top);
+                }),
+                onPanUpdate: (d) => setState(() {
+                  final p = (_drag ?? Offset(left, top)) + d.delta;
+                  _drag = Offset(p.dx.clamp(0.0, box.maxWidth - _size),
+                      p.dy.clamp(0.0, maxY));
+                }),
+                onPanEnd: (_) => setState(() {
+                  final p = _drag;
+                  if (p != null) {
+                    _onLeft = p.dx + _size / 2 < box.maxWidth / 2;
+                    _yFraction = maxY == 0 ? 0 : p.dy / maxY;
+                  }
+                  _drag = null;
+                  _wake();
+                }),
+                child: _button(),
+              ),
+            ),
+          ),
+          if (widget.open && _drag == null)
+            Positioned(
+              left: _onLeft ? 8 : null,
+              right: _onLeft ? null : 8,
+              top: below ? top + _size + 8 : null,
+              bottom: below ? null : box.maxHeight - top + 8,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: math.max(120.0,
+                        below ? box.maxHeight - top - _size - 8 : top - 8)),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: _onLeft
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.end,
+                    children: [
+                      for (final a in widget.actions) _action(context, a)
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  Widget _button() {
     Widget ring(double size, Color color, {Widget? child, Color? border}) =>
         Container(
           width: size,
@@ -31,72 +163,52 @@ class WdeHomeButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            border: Border.all(color: border ?? Colors.white38, width: 1.5),
+            border: Border.all(color: border ?? Colors.white38, width: 1.2),
           ),
           child: child,
         );
-    return GestureDetector(
-      onTap: onTap,
+    return ring(
+      _size,
+      const Color(0xB32B3040),
+      border: Colors.black54,
       child: ring(
-        56,
-        const Color(0xCC2B3040),
-        border: Colors.black87,
-        child: ring(
-          42,
-          const Color(0x55FFFFFF),
-          child: busy
-              ? const Icon(Icons.pause_rounded, color: Colors.white)
-              : ring(20, open ? const Color(0xFF3B82F6) : Colors.white70),
-        ),
+        31,
+        const Color(0x55FFFFFF),
+        child: widget.busy
+            ? const Icon(Icons.pause_rounded, color: Colors.white, size: 19)
+            : ring(15, widget.open ? const Color(0xFF3B82F6) : Colors.white70),
       ),
     );
   }
-}
 
-class WdeMenuAction extends StatelessWidget {
-  const WdeMenuAction(
-      {super.key,
-      required this.label,
-      required this.icon,
-      required this.color,
-      required this.onTap});
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _action(BuildContext context, WdeMenuEntry a) {
+    final label = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      decoration: neoRaised(context, radius: 99, enabled: false),
+      child: Text(a.label, style: const TextStyle(fontSize: 12)),
+    );
+    final circle = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: a.color, width: 1.8),
+        boxShadow: [
+          BoxShadow(color: context.neo.hardShadow, offset: const Offset(2, 3)),
+        ],
+      ),
+      child: Icon(a.icon, color: a.color, size: 19),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
-        onTap: onTap,
+        onTap: a.onTap,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: neoRaised(context, radius: 99, enabled: false),
-              child: Text(label, style: const TextStyle(fontSize: 12.5)),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: color, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                      color: context.neo.hardShadow,
-                      offset: const Offset(2, 3)),
-                ],
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-          ],
+          children: _onLeft
+              ? [circle, const SizedBox(width: 8), label]
+              : [label, const SizedBox(width: 8), circle],
         ),
       ),
     );
@@ -235,7 +347,7 @@ Future<WdeScanRequest?> showWdeScanConfig(
               child: SizedBox(
                 height: 132,
                 child: on
-                    ? NeoLiquidGlassDropletPill(child: body)
+                    ? NeoLiquidGlassDropletPill(radius: 16, child: body)
                     : DecoratedBox(decoration: neoRaised(ctx), child: body),
               ),
             ),

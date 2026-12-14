@@ -6,6 +6,7 @@ import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/library_models.dart';
 import 'library_book_cover.dart';
+import 'library_shelf3d.dart';
 
 /// Callbacks shared across all 5 Library book display view modes.
 class LibraryBookCallbacks {
@@ -89,12 +90,14 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
           matchedBookIds: matchedBookIds,
         );
       case LibraryViewMode.bookshelf3D:
-        return _LibraryBookshelf3DView(
+        return LibraryShelf3D(
           books: books,
-          isMultiSelectMode: isMultiSelectMode,
           selectedBookIds: selectedBookIds,
-          callbacks: callbacks,
           highlightedBookId: highlightedBookId,
+          onTapBook: (b) => isMultiSelectMode
+              ? callbacks.onToggleSelect(b.id)
+              : callbacks.onOpenBook(b),
+          onMenu: (b) => _showBookActionSheet(context, b, callbacks),
         );
       case LibraryViewMode.cardDeck:
         return _LibraryCardDeckView(
@@ -472,206 +475,6 @@ class _LibraryCoverGridView extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 4. 3D BOOKSHELF CAROUSEL ("Kệ sách 3D")
-// -----------------------------------------------------------------------------
-
-class _LibraryBookshelf3DView extends StatefulWidget {
-  const _LibraryBookshelf3DView({
-    required this.books,
-    required this.isMultiSelectMode,
-    required this.selectedBookIds,
-    required this.callbacks,
-    this.highlightedBookId,
-  });
-
-  final List<LibraryBook> books;
-  final bool isMultiSelectMode;
-  final Set<String> selectedBookIds;
-  final LibraryBookCallbacks callbacks;
-  final String? highlightedBookId;
-
-  @override
-  State<_LibraryBookshelf3DView> createState() => _LibraryBookshelf3DViewState();
-}
-
-class _LibraryBookshelf3DViewState extends State<_LibraryBookshelf3DView> {
-  late final PageController _pageController;
-  double _currentPage = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(viewportFraction: 0.58)
-      ..addListener(() {
-        if (mounted) {
-          setState(() => _currentPage = _pageController.page ?? 0);
-        }
-      });
-  }
-
-  @override
-  void didUpdateWidget(covariant _LibraryBookshelf3DView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.highlightedBookId != null &&
-        widget.highlightedBookId != oldWidget.highlightedBookId) {
-      final idx = widget.books.indexWhere((b) => b.id == widget.highlightedBookId);
-      if (idx >= 0 && _pageController.hasClients) {
-        _pageController.animateToPage(
-          idx,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-        );
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    final cs = Theme.of(context).colorScheme;
-    final activeIdx = _currentPage.round().clamp(0, widget.books.length - 1);
-    final activeBook = widget.books[activeIdx];
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 92),
-      child: Column(
-        children: [
-          // Warm shelf ambient lamp arch
-          Container(
-            height: 22,
-            width: 140,
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment.topCenter,
-                radius: 1.1,
-                colors: [
-                  BooknewColors.amberGold.withValues(alpha: 0.45),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: widget.books.length,
-              itemBuilder: (context, index) {
-                final book = widget.books[index];
-                final delta = index - _currentPage;
-                final absDelta = delta.abs().clamp(0.0, 1.0);
-                final scale = 1.0 - absDelta * 0.16;
-                final angleY = (delta.clamp(-1.0, 1.0)) * 0.28;
-
-                return Center(
-                  child: GestureDetector(
-                    onTap: () {
-                      if (widget.isMultiSelectMode) {
-                        widget.callbacks.onToggleSelect(book.id);
-                      } else {
-                        widget.callbacks.onOpenBook(book);
-                      }
-                    },
-                    onLongPress: () =>
-                        _showBookActionSheet(context, book, widget.callbacks),
-                    child: Transform.scale(
-                      scale: scale,
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0014)
-                          ..rotateY(angleY),
-                        child: SizedBox(
-                        width: 176,
-                        height: 258,
-                        child: LibraryBookCoverThumbnail(
-                          title: book.title,
-                          author: book.author,
-                          coverPath: book.coverPath,
-                          coverTemplateKey: book.coverTemplateKey,
-                          coverAccentArgb: book.coverAccentArgb,
-                          width: 176,
-                          height: 258,
-                          cornerRadius: 12,
-                          showFullTypography: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-              },
-            ),
-          ),
-          // 3D Wooden Bookshelf Plank
-          Container(
-            height: 14,
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: neo.isDark
-                    ? const [Color(0xFF4A3728), Color(0xFF2B1F16)]
-                    : const [Color(0xFFD7B284), Color(0xFFA97E4D)],
-              ),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: neo.inkBorder, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: neo.hardShadow,
-                  offset: const Offset(0, 3),
-                  blurRadius: 0,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          // Active Book Details Card
-          NeoCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        activeBook.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${activeBook.author} • ${activeBook.progressPercent}% • ${activeBook.chapterCount} chương',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded, size: 20),
-                  onPressed: () =>
-                      _showBookActionSheet(context, activeBook, widget.callbacks),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

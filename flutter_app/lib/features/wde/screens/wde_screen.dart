@@ -78,6 +78,240 @@ class _WdeScreenState extends State<WdeScreen> {
     }
   }
 
+  void _openBrowser(WdeController c, {String? url}) {
+    final tab = c.tabs.firstWhere((t) => t.id == c.activeTabId,
+        orElse: () => c.tabs.first);
+    final typed = _urlCtrl.text.trim();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WdeBrowserScreen(
+        controller: c,
+        initialUrl: url ?? (typed.isEmpty ? tab.url : typed),
+      ),
+    ));
+  }
+
+  /// Thẻ "Trình duyệt Web gốc" như bản cũ.
+  Widget _buildBrowserCard(BuildContext context, WdeController c, ColorScheme cs) {
+    final neo = context.neo;
+    final busy = c.phase == WdeScrapePhase.scanningToc ||
+        c.phase == WdeScrapePhase.scrapingChapters;
+    Widget chip(String text, VoidCallback onTap,
+            {bool active = false, IconData? icon, VoidCallback? onLongPress}) =>
+        GestureDetector(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+            decoration: BoxDecoration(
+              color: active
+                  ? BooknewColors.cobaltBlue.withValues(alpha: 0.16)
+                  : neo.secondaryPaper,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                  color: active ? BooknewColors.cobaltBlue : neo.inkBorder,
+                  width: 1.3),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 14, color: BooknewColors.cobaltBlue),
+                  const SizedBox(width: 4),
+                ],
+                Text(text,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: active ? BooknewColors.cobaltBlue : cs.onSurface)),
+              ],
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: neoRaised(context, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: neoRaised(context,
+                    radius: 99,
+                    color: BooknewColors.cobaltBlue.withValues(alpha: 0.14)),
+                child: const Icon(Icons.public_rounded,
+                    size: 22, color: BooknewColors.cobaltBlue),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Trình duyệt Web gốc',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    Text(
+                        'Tự nhận diện truyện & danh sách chương, gom nguyên bản nhanh và chọn bìa lưu vào Thư viện.',
+                        style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GestureDetector(
+            onTap: () => _openBrowser(c),
+            child: Container(
+              height: 58,
+              decoration: neoRaised(context,
+                  radius: 99, color: BooknewColors.cobaltBlue),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.open_in_browser_rounded, color: Colors.white, size: 20),
+                  SizedBox(width: 10),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Duyệt web',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800)),
+                      Text('(công cụ nút home ảo)',
+                          style: TextStyle(color: Color(0xFF7A1212), fontSize: 11)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+            decoration: BoxDecoration(
+              color: neo.secondaryPaper,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: neo.inkBorder, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.code_rounded,
+                    size: 17, color: BooknewColors.emeraldGreen),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _urlCtrl,
+                    keyboardType: TextInputType.url,
+                    onSubmitted: c.scanTocFromUrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      hintText: 'Dán link truyện để tự quét HTML…',
+                    ),
+                  ),
+                ),
+                NeoCircleIconButton(
+                  size: 30,
+                  onTap: _pasteFromClipboard,
+                  child: const Icon(Icons.content_paste_rounded, size: 15),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: busy ? null : () => c.scanTocFromUrl(_urlCtrl.text),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: neoRaised(context,
+                        radius: 99, color: BooknewColors.emeraldGreen),
+                    child: Text(busy ? 'Đang quét' : 'Quét',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(Icons.tab_rounded, size: 16, color: BooknewColors.cobaltBlue),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('Tab đang mở (${c.tabs.length})',
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
+              chip('Tab mới', () => c.addTab(), active: true, icon: Icons.add_rounded),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final tab in c.tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: chip(
+                      tab.title,
+                      () {
+                        c.selectTab(tab.id);
+                        _openBrowser(c, url: tab.url);
+                      },
+                      active: tab.id == c.activeTabId,
+                      onLongPress:
+                          c.tabs.length > 1 ? () => c.closeTab(tab.id) : null,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              chip('Google', () => _openBrowser(c, url: 'https://www.google.com')),
+              for (final site in kWdeQuickNovelSites)
+                chip(site.label, () => _openBrowser(c, url: site.url)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommunityEntry(BuildContext context, ColorScheme cs) {
+    return GestureDetector(
+      onTap: () => setState(() => _showCommunityView = true),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: neoRaised(context, radius: 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Thư viện cộng đồng',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text('Tìm, lọc thể loại và tải sách được chia sẻ',
+                      style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showWdeGuideDialog() {
     showNeoFloatingDialog<void>(
       context: context,
@@ -136,33 +370,18 @@ class _WdeScreenState extends State<WdeScreen> {
                   Row(
                     children: [
                       const Text(
-                        'Cộng đồng & WDE',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
-                        ),
+                        'Cộng đồng',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       NeoCircleIconButton(
-                        size: 28,
+                        size: 30,
                         onTap: _showWdeGuideDialog,
-                        child: const Icon(Icons.priority_high_rounded, size: 15),
-                      ),
-                      const Spacer(),
-                      SizedBox(
-                        width: 142,
-                        child: NeoSurfacePillButton(
-                          text: 'Kho Cộng đồng',
-                          height: 34,
-                          leadingIcon: Icon(Icons.auto_stories_rounded,
-                              size: 14, color: cs.primary),
-                          onTap: () => setState(() => _showCommunityView = true),
-                        ),
+                        child: const Icon(Icons.priority_high_rounded, size: 16),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
                   // 2. Active Scrape Session Card
                   if (c.phase != WdeScrapePhase.idle) ...[
@@ -226,196 +445,21 @@ class _WdeScreenState extends State<WdeScreen> {
 
                   WdeHiddenScanBanner(controller: c),
 
-                  NeoPrimaryButton(
-                    text: 'Duyệt web & quét OCR',
-                    height: 52,
-                    leadingIcon: const Icon(Icons.open_in_browser_rounded,
-                        size: 19, color: Colors.white),
-                    onTap: () {
-                      final tab = c.tabs.firstWhere(
-                          (t) => t.id == c.activeTabId,
-                          orElse: () => c.tabs.first);
-                      Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => WdeBrowserScreen(
-                          controller: c,
-                          initialUrl: _urlCtrl.text.trim().isEmpty
-                              ? tab.url
-                              : _urlCtrl.text.trim(),
-                        ),
-                      ));
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 3. Pure-HTML Quick Novel Scraper Card
-                  NeoFolderCard(
-                    tabWidth: 96,
-                    tabHeight: 12,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Quét Truyện Web → EPUB (Pure-HTML)',
-                          style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Dán link trang mục lục truyện hoặc trang chương để gom nhanh thành sách EPUB sạch.',
-                          style: TextStyle(
-                              fontSize: 11.5, color: cs.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _urlCtrl,
-                                keyboardType: TextInputType.url,
-                                onSubmitted: (v) => c.scanTocFromUrl(v),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  hintText: 'https://truyenfull.vision/...',
-                                  prefixIcon:
-                                      const Icon(Icons.public_rounded, size: 18),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            NeoCircleIconButton(
-                              size: 40,
-                              onTap: _pasteFromClipboard,
-                              child: const Icon(Icons.content_paste_rounded,
-                                  size: 18),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        NeoPrimaryButton(
-                          text: c.phase == WdeScrapePhase.scanningToc
-                              ? 'Đang quét mục lục…'
-                              : 'Quét Mục lục & Tải EPUB',
-                          enabled: c.phase != WdeScrapePhase.scanningToc &&
-                              c.phase != WdeScrapePhase.scrapingChapters,
-                          height: 44,
-                          leadingIcon: const Icon(Icons.code_rounded,
-                              size: 17, color: Colors.white),
-                          onTap: () => c.scanTocFromUrl(_urlCtrl.text),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: kWdeQuickNovelSites.map((site) {
-                            return ActionChip(
-                              avatar: const Icon(Icons.language_rounded,
-                                  size: 14),
-                              label: Text(site.label,
-                                  style: const TextStyle(fontSize: 11.5)),
-                              onPressed: () {
-                                _urlCtrl.text = site.url;
-                                c.updateActiveTabUrl(site.url,
-                                    title: site.label);
-                              },
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildBrowserCard(context, c, cs),
+                  const SizedBox(height: 14),
+                  _buildCommunityEntry(context, cs),
                   const SizedBox(height: 14),
 
-                  // 4. Multi-Tab Workspace Strip
-                  NeoCard(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'TAB ĐANG MỞ (${c.tabs.length})',
-                                style: const TextStyle(
-                                    fontSize: 11, fontWeight: FontWeight.w900),
-                              ),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => c.addTab(),
-                              icon: const Icon(Icons.add_rounded, size: 16),
-                              label: const Text('Thêm tab',
-                                  style: TextStyle(fontSize: 11.5)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: c.tabs.map((tab) {
-                              final active = tab.id == c.activeTabId;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: InputChip(
-                                  selected: active,
-                                  label: Text(
-                                    tab.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                  onPressed: () {
-                                    c.selectTab(tab.id);
-                                    _urlCtrl.text = tab.url;
-                                  },
-                                  onDeleted: c.tabs.length > 1
-                                      ? () => c.closeTab(tab.id)
-                                      : null,
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ],
+                  // 5. Truyện đã tải gần đây
+                  if (c.recentBooks.isNotEmpty) ...[
+                    Text(
+                      'TRUYỆN ĐÃ TẢI GẦN ĐÂY (${c.recentBooks.length})',
+                      style: const TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 5. Recent Scraped Books
-                  Text(
-                    'TRUYỆN ĐÃ TẢI GẦN ĐÂY (${c.recentBooks.length})',
-                    style: const TextStyle(
-                        fontSize: 11.5, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 8),
-                  if (c.recentBooks.isEmpty)
-                    NeoCard(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        children: [
-                          Icon(Icons.history_edu_rounded,
-                              size: 30, color: cs.onSurfaceVariant),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Chưa có truyện web nào được tải',
-                            style: TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Dán đường dẫn truyện ở trên hoặc khám phá Kho Cộng đồng để tải sách mẫu ngay.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 11.5, color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...c.recentBooks.map((rec) => Padding(
+                    const SizedBox(height: 8),
+                  ],
+                                    ...c.recentBooks.map((rec) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: NeoCard(
                             padding: const EdgeInsets.all(12),

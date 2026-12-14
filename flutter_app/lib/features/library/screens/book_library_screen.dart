@@ -10,6 +10,7 @@ import '../../sync/screens/sync_settings_screen.dart';
 import '../../sync/state/cloud_sync_controller.dart';
 import '../models/library_models.dart';
 import '../state/library_controller.dart';
+import '../widgets/library_share_sheet.dart';
 import '../widgets/library_audiobooks_section.dart';
 import '../widgets/library_book_cover.dart';
 import '../widgets/library_dialogs.dart';
@@ -341,7 +342,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           onPreTranslateBook: c.requestPreTranslateBook,
           onCleanBook: c.startCleanBookInPlace,
           onAddToCollection: (book) => _openPickCollectionForBooks([book.id]),
-          onExportBook: c.exportOrShareBook,
+          onExportBook: (b) => showShareOptions(context, b, c.exportOrShareBook),
           onDeleteBook: (bookId) {
             if (isInsideCollection) {
               final next = openedCol.bookIds.where((id) => id != bookId).toSet();
