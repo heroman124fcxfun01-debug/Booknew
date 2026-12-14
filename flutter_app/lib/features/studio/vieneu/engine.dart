@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
 import 'npz.dart';
@@ -28,6 +29,19 @@ class VieNeuEngine {
 
   static const sampleRate = 48000;
 
+  /// Android: vòng tạo giọng chạy trong `VieNeuNative.kt`, nhanh hơn hẳn việc
+  /// gửi từng bước qua lại Dart. Máy khác (hoặc khi lỗi) dùng bản Dart.
+  static const _channel = MethodChannel('booknew/vieneu');
+  bool _native = false;
+
+  /// Dừng câu đang tạo bên Android.
+  static Future<void> cancelNative() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('cancel');
+    } catch (_) {}
+  }
+
   late final Map<String, dynamic> _cfg;
   late final VieNeuTokenizer _tok;
   late final Map<String, NpyArray> _heads;
@@ -46,6 +60,13 @@ class VieNeuEngine {
         as Map<String, dynamic>;
     e._tok = VieNeuTokenizer.fromJson(
         await File('$dir/tokenizer.json').readAsString());
+    if (Platform.isAndroid) {
+      try {
+        await _channel.invokeMethod<bool>('load', {'dir': dir});
+        e._native = true;
+        return e;
+      } catch (_) {}
+    }
     e._heads = parseNpz(await File('$dir/vieneu_v3_heads.npz').readAsBytes());
     final ort = OnnxRuntime();
     final threads = (Platform.numberOfProcessors ~/ 2).clamp(2, 4).toInt();
@@ -66,6 +87,10 @@ class VieNeuEngine {
       await OrtValue.fromList(Int64List.fromList([p]), [1, 1]);
 
   Future<void> close() async {
+    if (_native) {
+      await _channel.invokeMethod<void>('close');
+      return;
+    }
     for (final v in _positions.values) {
       await v.dispose();
     }
@@ -186,15 +211,18 @@ class VieNeuEngine {
     VoiceData voice, {
     int seed = 42,
     bool Function()? cancelled,
+    bool cancellable = true,
   }) async {
     final syllables =
         phonemes.split(' ').where((w) => w.contains(RegExp('[ˈˌ]'))).length;
-    var best = await _generate(phonemes, voice, seed, cancelled);
+    var best =
+        await _generate(phonemes, voice, seed, cancelled, cancellable);
     if (syllables < 1 || syllables > 3 || best.isEmpty) return best;
     var bursts = _bursts(best);
     for (var i = 1; i <= 1 && bursts > syllables; i++) {
       final next =
-          await _generate(phonemes, voice, seed + i * 1009, cancelled);
+          await _generate(
+              phonemes, voice, seed + i * 1009, cancelled, cancellable);
       if (next.isEmpty) break;
       final n = _bursts(next);
       if (n < bursts) {
@@ -210,10 +238,23 @@ class VieNeuEngine {
     VoiceData voice,
     int seed,
     bool Function()? cancelled,
+    bool cancellable,
   ) async {
     bool stop() => cancelled?.call() ?? false;
     final phoneIds = _tok.encode(phonemes);
     if (phoneIds.isEmpty || stop()) return Float32List(0);
+    if (_native) {
+      final wave = await _channel.invokeMethod<Float32List>('synthesize', {
+        'ids': Int32List.fromList(phoneIds),
+        'speaker': voice.speakerEmb,
+        'codes': Int32List.fromList(voice.refCodes),
+        'frames': voice.refFrames,
+        'maxFrames': _maxFrames(phonemes),
+        'seed': seed,
+        'cancellable': cancellable,
+      });
+      return stop() || wave == null ? Float32List(0) : wave;
+    }
     final anchor = _anchor(voice.speakerEmb);
     final textRows = [
       _c('default_style_token_id', 16),

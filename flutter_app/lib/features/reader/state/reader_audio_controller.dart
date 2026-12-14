@@ -399,7 +399,7 @@ class ReaderAudioController extends ChangeNotifier {
         return;
       }
       // Hạ nhỏ để nhạc luôn nằm dưới giọng đọc.
-      final volume = (_settings.ambientVolume * 0.45).clamp(0.0, 1.0);
+      final volume = (_settings.ambientVolume * 0.7).clamp(0.0, 1.0);
       if (key == _ambientKey) {
         await _ambientPlayer.setVolume(volume);
         await _ambientPlayer.resume();
@@ -606,6 +606,7 @@ class ReaderAudioController extends ChangeNotifier {
     await _stopVieNeu();
     try {
       await _tts.stop();
+      _ambientKey = null;
       await _ambientPlayer.stop();
     } catch (_) {}
     notifyListeners();

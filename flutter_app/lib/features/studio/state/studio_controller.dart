@@ -197,7 +197,14 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persist() async {
+  String? get _selectedAmbientPath {
+    for (final t in _customAmbientTracks) {
+      if (t.id == _settings.selectedCustomAmbientId) return t.filePath;
+    }
+    return null;
+  }
+
+  Future<void> _persist({bool syncAmbient = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyStudioSettings, jsonEncode(_settings.toJson()));
     await prefs.setString(
@@ -215,8 +222,14 @@ class StudioController extends ChangeNotifier {
           ttsSpeechRate: _settings.speechRate,
           ttsPitch: _settings.pitch,
           ttsParagraphPauseMs: _settings.sentencePauseMs,
-          ambientSound: _settings.ambientSound,
-          ambientVolume: _settings.ambientVolume,
+          // Chỉ ghi đè âm nền khi vừa đổi ở Studio, giữ lựa chọn trong sách.
+          ambientSound: !syncAmbient
+              ? null
+              : _settings.autoPlayAmbient
+                  ? _settings.ambientSound
+                  : ReaderAmbientSound.none,
+          ambientVolume: syncAmbient ? _settings.ambientVolume : null,
+          ambientCustomPath: syncAmbient ? _selectedAmbientPath : null,
         )
         .save();
   }
@@ -243,9 +256,24 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<void> updateSettings(StudioSettings next) async {
-    _settings = next;
+    final old = _settings;
+    var value = next;
+    final picked = old.ambientSound != next.ambientSound ||
+        old.selectedCustomAmbientId != next.selectedCustomAmbientId;
+    // Chọn bản nhạc là bật luôn; bật mà chưa có bản nào thì lấy bản đầu.
+    if (picked && next.ambientSound != ReaderAmbientSound.none) {
+      value = value.copyWith(autoPlayAmbient: true);
+    } else if (value.autoPlayAmbient &&
+        value.ambientSound == ReaderAmbientSound.none) {
+      value = value.copyWith(ambientSound: ReaderAmbientSound.eveningPiano);
+    }
+    _settings = value;
     notifyListeners();
-    await _persist();
+    await _persist(
+      syncAmbient: picked ||
+          old.autoPlayAmbient != value.autoPlayAmbient ||
+          old.ambientVolume != value.ambientVolume,
+    );
   }
 
   Future<void> resetAdvancedDefaults() async {
@@ -436,8 +464,9 @@ class StudioController extends ChangeNotifier {
       _settings = _settings.copyWith(
         selectedCustomAmbientId: track.id,
         ambientSound: ReaderAmbientSound.custom,
+        autoPlayAmbient: true,
       );
-      await _persist();
+      await _persist(syncAmbient: true);
       _toast('Đã thêm âm thanh nền "$cleanTitle"');
     } catch (e) {
       _toast('Không thể nhập âm thanh nền: $e');

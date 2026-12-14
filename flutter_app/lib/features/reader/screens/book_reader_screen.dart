@@ -859,12 +859,15 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
             );
           }
           final pIdx = idx - 1;
-          final raw = _currentChapter.paragraphs[pIdx].trim();
-          final display = _settings.firstLineIndent ? '　　$raw' : raw;
+          final source = _currentChapter.paragraphs[pIdx];
+          final raw = source.trim();
+          final indent = _settings.firstLineIndent ? '　　' : '';
+          final display = '$indent$raw';
           return _buildParagraphSpan(
             text: display,
             paragraphIndex: pIdx,
-            charOffset: 0,
+            // Vị trí chữ đang đọc tính theo đoạn gốc, chữ hiển thị có thụt đầu dòng.
+            charOffset: source.length - source.trimLeft().length - indent.length,
             style: bodyStyle,
           );
         },

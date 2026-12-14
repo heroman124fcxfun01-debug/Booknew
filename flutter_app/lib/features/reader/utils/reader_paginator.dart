@@ -109,6 +109,10 @@ class ReaderLinePaginator {
 
       final prefix = firstLineIndent ? '　　' : '';
       final fullText = '$prefix$raw';
+      // Đổi từ vị trí trong chữ hiển thị sang vị trí trong đoạn gốc (để bôi chữ).
+      final shift = paragraphs[pIdx].length -
+          paragraphs[pIdx].trimLeft().length -
+          prefix.length;
 
       final tp = TextPainter(
         text: TextSpan(text: fullText, style: bodyStyle),
@@ -125,7 +129,7 @@ class ReaderLinePaginator {
       if (usedHeight + tp.height <= maxHeight) {
         currentSlices.add(ReaderPageSlice(
           paragraphIndex: pIdx,
-          charOffset: 0,
+          charOffset: shift,
           text: fullText,
         ));
         usedHeight += tp.height + paragraphSpacing;
@@ -180,11 +184,9 @@ class ReaderLinePaginator {
 
         final piece = fullText.substring(sliceStartChar, sliceEndChar).trimRight();
         if (piece.isNotEmpty) {
-          final rawCharOffset = (sliceStartChar - prefix.length)
-              .clamp(0, raw.length);
           currentSlices.add(ReaderPageSlice(
             paragraphIndex: pIdx,
-            charOffset: rawCharOffset,
+            charOffset: sliceStartChar + shift,
             text: piece,
             isContinuation: isCont,
           ));

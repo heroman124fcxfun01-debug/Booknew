@@ -179,10 +179,10 @@ class StudioSettings {
     this.vieNeuSteps = 8,
     this.vieNeuCfgScale = 2.0,
     this.vieNeuClarityBoost = true,
-    this.ambientSound = ReaderAmbientSound.none,
+    this.ambientSound = ReaderAmbientSound.eveningPiano,
     this.selectedCustomAmbientId,
     this.ambientVolume = 0.28,
-    this.autoPlayAmbient = false,
+    this.autoPlayAmbient = true,
   });
 
   final ReaderTtsEngine ttsEngine;
@@ -294,10 +294,10 @@ class StudioSettings {
         ambientSound: _enumByName(
           ReaderAmbientSound.values,
           j['ambientSound'] as String?,
-          ReaderAmbientSound.none,
+          ReaderAmbientSound.eveningPiano,
         ),
         selectedCustomAmbientId: j['selectedCustomAmbientId'] as String?,
         ambientVolume: ((j['ambientVolume'] as num?) ?? 0.28).toDouble(),
-        autoPlayAmbient: (j['autoPlayAmbient'] as bool?) ?? false,
+        autoPlayAmbient: (j['autoPlayAmbient'] as bool?) ?? true,
       );
 }

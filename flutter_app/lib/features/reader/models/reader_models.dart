@@ -237,7 +237,7 @@ class AdvancedReaderSettings {
     this.ttsPitch = 1.0,
     this.ttsParagraphPauseMs = 380,
     this.ttsHighlightWord = true,
-    this.ambientSound = ReaderAmbientSound.none,
+    this.ambientSound = ReaderAmbientSound.eveningPiano,
     this.ambientVolume = 0.28,
     this.ambientCustomPath,
     this.sleepTimerMinutes = 0,
@@ -461,7 +461,7 @@ class AdvancedReaderSettings {
         ambientSound: _enumByName(
           ReaderAmbientSound.values,
           j['ambientSound'] as String?,
-          ReaderAmbientSound.none,
+          ReaderAmbientSound.eveningPiano,
         ),
         ambientVolume: ((j['ambientVolume'] as num?) ?? 0.28).toDouble(),
         ambientCustomPath: j['ambientCustomPath'] as String?,

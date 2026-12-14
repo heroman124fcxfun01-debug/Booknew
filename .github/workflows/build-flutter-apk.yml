@@ -54,6 +54,7 @@ jobs:
           test -f "$DST" || { echo "::error::Không thấy $DST"; exit 1; }
           cp android_native/MainActivity.kt "$DST"
           cp android_native/MediaService.kt "$(dirname "$DST")/MediaService.kt"
+          cp android_native/VieNeuNative.kt "$(dirname "$DST")/VieNeuNative.kt"
 
       - name: Cấu hình AndroidManifest, quyền & minSdk >= 23
         run: |
@@ -158,6 +159,10 @@ jobs:
           # ONNX Runtime (thư viện chạy mô hình giọng): minSdk 24, không thu gọn mã
           with open("android/app/build.gradle.kts", "a", encoding="utf-8") as f:
               f.write("""
+          dependencies {
+              // VieNeuNative.kt gọi thẳng ONNX Runtime (cùng bản với gói Flutter).
+              implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+          }
           android {
               defaultConfig { minSdk = 24 }
               lint { checkReleaseBuilds = false }

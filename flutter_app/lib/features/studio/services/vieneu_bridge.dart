@@ -335,7 +335,7 @@ class VieNeuBridge {
       final phonemes = _phonemizer!.phonemize(chunk);
       if (phonemes.isEmpty || cancelled()) continue;
       final wave = await _engine!.synthesize(phonemes, voice,
-          seed: 42 + index + i++, cancelled: cancelled);
+          seed: 42 + index + i++, cancelled: cancelled, cancellable: !keep);
       if (wave.isEmpty) continue;
       waves.add(trimSilence(wave));
       total += waves.last.length;
@@ -386,6 +386,7 @@ class VieNeuBridge {
     final done = _playing;
     if (done != null && !done.isCompleted) done.complete();
     _signal();
+    await VieNeuEngine.cancelNative();
     await _player?.stop();
   }
 
@@ -434,14 +435,19 @@ class VieNeuBridge {
     final words = RegExp(r'\S+').allMatches(clip.unit.show).toList();
     final weights = [
       for (final w in words)
-        w[0]!.length + 1 + (RegExp(r'[,.;:!?…]$').hasMatch(w[0]!) ? 3 : 0)
+        4 + w[0]!.length + (RegExp(r'[,.;:!?…]$').hasMatch(w[0]!) ? 6 : 0)
     ];
     final total = weights.fold<int>(0, (x, y) => x + y);
     final watch = Stopwatch()..start();
     var shown = -1;
+    // Tệp có khoảng lặng ở đầu và đuôi, không tính vào thời gian đọc chữ.
+    final ended = RegExp(r'[.!?…]["”’»)]*$').hasMatch(clip.unit.say.trimRight());
+    final voiced =
+        (clip.seconds - 0.1 - (ended ? 0.22 : 0.09)).clamp(0.2, clip.seconds + 0.2);
     void tick() {
       if (words.isEmpty || clip.seconds <= 0) return;
-      final at = watch.elapsedMicroseconds / 1e6 * speed / clip.seconds * total;
+      final at =
+          (watch.elapsedMicroseconds / 1e6 * speed - 0.04) / voiced * total;
       var i = 0;
       var sum = weights.first;
       while (i < words.length - 1 && sum <= at) {
