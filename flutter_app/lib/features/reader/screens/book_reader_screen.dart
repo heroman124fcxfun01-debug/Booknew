@@ -103,6 +103,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         initialSettings: _settings,
       );
     }
+    _audioController.mediaTitle = widget.book.title;
     _audioController.onRequestNextChapter = _handleTtsNextChapter;
     _audioController.onParagraphChanged = _handleTtsParagraphChanged;
     _audioController.onError = (message) {

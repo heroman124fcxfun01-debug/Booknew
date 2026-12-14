@@ -1,5 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'features/cleanbook/screens/cleanbook_home_screen.dart';
 import 'features/cleanbook/state/cleanbook_controller.dart';
@@ -19,6 +20,7 @@ import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
 import 'features/wde/models/wde_models.dart';
 import 'services/background_keeper.dart';
+import 'services/media_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +55,30 @@ Future<void> main() async {
   await cloudSyncController.initialize();
 
   // Đang quét truyện hoặc làm sạch hàng loạt thì giữ app chạy nền.
+  libraryController.addListener(() {
+    final playback = libraryController.audiobookPlayback;
+    final item = playback.activeItem;
+    MediaBridge.update(
+      'audiobook',
+      active: item != null,
+      playing: playback.isPlaying,
+      title: item?.title ?? '',
+      subtitle: item?.author ?? '',
+      onAction: (action) {
+        final current = libraryController.audiobookPlayback.activeItem;
+        if (current == null) return;
+        if (action == 'toggle') {
+          libraryController.playOrToggleAudiobook(current);
+        } else if (action == 'next') {
+          libraryController.seekAudiobookBy(10000);
+        } else if (action == 'prev') {
+          libraryController.seekAudiobookBy(-10000);
+        } else if (action == 'stop') {
+          libraryController.stopAudiobook();
+        }
+      },
+    );
+  });
   wdeController.addListener(() => BackgroundKeeper.set(
       'wde',
       const [
@@ -179,7 +205,18 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
     final lib = widget.libraryController;
     final cleanbook = widget.cleanbookController;
 
-    return Scaffold(
+    // Đang nghe mà bấm Back ở màn chính thì app lùi ra sau, không tắt tiếng.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (MediaBridge.active) {
+          MediaBridge.moveToBack();
+        } else {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
       body: Stack(
         children: [
           IndexedStack(
@@ -254,6 +291,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
           ),
         ],
       ),
+    ),
     );
   }
 }

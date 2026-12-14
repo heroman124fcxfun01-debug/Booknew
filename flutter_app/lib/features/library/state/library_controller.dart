@@ -796,6 +796,19 @@ class LibraryController extends ChangeNotifier {
     _setMessage('Đã cập nhật bộ sưu tập sách nói');
   }
 
+  Future<void> setAudiobooksOfCollection(
+    String collectionId,
+    Set<String> audiobookIds,
+  ) async {
+    _audiobookCollections = _audiobookCollections
+        .map((c) => c.id == collectionId
+            ? c.copyWith(audiobookIds: audiobookIds.toList())
+            : c)
+        .toList();
+    await _persistIndex();
+    _setMessage('Đã cập nhật bộ sưu tập sách nói');
+  }
+
   Future<void> renameAudiobookCollection(String id, String newName) async {
     final clean = newName.trim();
     if (clean.isEmpty) return;

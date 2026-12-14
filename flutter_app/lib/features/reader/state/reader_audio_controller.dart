@@ -11,7 +11,7 @@ import '../../studio/services/vieneu_bridge.dart';
 import '../data/reader_cast.dart';
 import '../models/reader_cast_settings.dart';
 import '../models/reader_models.dart';
-import '../../../services/background_keeper.dart';
+import '../../../services/media_bridge.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
 /// Voice Casting, Sleep Timer, and Ambient Sound Controller for Advanced Reader.
@@ -306,9 +306,32 @@ class ReaderAudioController extends ChangeNotifier {
     }
   }
 
+  /// Tên sách hiện trên thanh thông báo.
+  String mediaTitle = 'Booknew';
+
+  void _onMediaAction(String action) {
+    switch (action) {
+      case 'toggle':
+        togglePlayPause();
+      case 'next':
+        skipParagraph(1);
+      case 'prev':
+        skipParagraph(-1);
+      case 'stop':
+        stop();
+    }
+  }
+
   @override
   void notifyListeners() {
-    BackgroundKeeper.set('reader', _isPlaying);
+    MediaBridge.update(
+      'reader',
+      active: _isPlaying || _isPaused,
+      playing: _isPlaying,
+      title: mediaTitle,
+      subtitle: 'Đang đọc sách',
+      onAction: _onMediaAction,
+    );
     super.notifyListeners();
   }
 
@@ -592,7 +615,7 @@ class ReaderAudioController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    BackgroundKeeper.set('reader', false);
+    MediaBridge.update('reader', active: false);
     _sleepTimer?.cancel();
     _vieNeuSub?.cancel();
     _stopVieNeu();

@@ -137,7 +137,14 @@ class BooknewTheme {
           OutlinedButtonThemeData(style: button(fill: cs.surface)),
       filledButtonTheme: FilledButtonThemeData(style: button()),
       elevatedButtonTheme: ElevatedButtonThemeData(style: button()),
-      iconButtonTheme: IconButtonThemeData(style: button(fill: cs.surface)),
+      iconButtonTheme: IconButtonThemeData(
+        style: button(fill: cs.surface).copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(34, 34)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          iconSize: const WidgetStatePropertyAll(18),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
       cardTheme: base.cardTheme.copyWith(
           color: cs.surface, elevation: 0, shape: shape(14)),
       dialogTheme: base.dialogTheme.copyWith(

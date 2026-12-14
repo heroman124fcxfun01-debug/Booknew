@@ -17,6 +17,21 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val media = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/media")
+        MediaService.onAction = { action -> runOnUiThread { media.invokeMethod("action", action) } }
+        media.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> MediaService.show(
+                    applicationContext,
+                    call.argument<String>("title") ?: "Booknew",
+                    call.argument<String>("subtitle") ?: "",
+                    call.argument<Boolean>("playing") == true,
+                )
+                "hide" -> MediaService.hide()
+                "toBack" -> moveTaskToBack(true)
+            }
+            result.success(null)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/audio")
             .setMethodCallHandler { call, result ->
                 if (call.method != "toWav") {
@@ -34,6 +49,14 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            MediaService.onAction = null
+            MediaService.hide()
+        }
+        super.onDestroy()
     }
 
     /** Giải mã MP3/M4A/OGG/FLAC… bằng bộ giải mã có sẵn của máy, lấy tối đa [seconds] giây đầu. */

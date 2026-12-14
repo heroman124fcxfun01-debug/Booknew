@@ -74,17 +74,18 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
       children: [
         // Top action row: "+ Thêm sách nói" + counter
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            NeoBrutalistPressBox(
+            Expanded(
+              child: NeoBrutalistPressBox(
               onTap: c.isImportingAudiobook ? null : c.pickAndImportAudiobooks,
               isPill: true,
+              height: 34,
               shadowOffset: 2.5,
               pressDepth: 1.8,
               containerColor: BooknewColors.amberGold,
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 13),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (c.isImportingAudiobook)
                     const SizedBox(
@@ -110,6 +111,8 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                 ],
               ),
             ),
+            ),
+            const SizedBox(width: 10),
             Text(
               _subTab == _AudiobookSubTab.collections && activeCol == null
                   ? '${c.audiobookCollections.length} bộ sưu tập'
@@ -229,6 +232,17 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                           ],
                         ),
                       ),
+                    if (activeCol != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: NeoSurfacePillButton(
+                          text: 'Thêm sách nói vào bộ sưu tập',
+                          height: 38,
+                          leadingIcon: const Icon(Icons.playlist_add_rounded,
+                              size: 17, color: BooknewColors.cobaltBlue),
+                          onTap: () => _pickForCollection(context, activeCol),
+                        ),
+                      ),
                     Expanded(
                       child: filteredItems.isEmpty
                           ? NeoPaperStackContainer(
@@ -238,16 +252,20 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                                   Icon(Icons.headphones_rounded,
                                       size: 30, color: cs.onSurfaceVariant),
                                   const SizedBox(height: 8),
-                                  const Text(
-                                    'Chưa có sách nói nào',
-                                    style: TextStyle(
+                                  Text(
+                                    activeCol == null
+                                        ? 'Chưa có sách nói nào'
+                                        : 'Bộ sưu tập chưa có sách nói',
+                                    style: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Bấm "+ Thêm sách nói" để nhập tệp MP3, M4A, M4B, WAV, OGG từ bộ nhớ máy.',
+                                    activeCol == null
+                                        ? 'Bấm "+ Thêm sách nói" để nhập tệp MP3, M4A, M4B, WAV, OGG từ bộ nhớ máy.'
+                                        : 'Bấm "Thêm sách nói vào bộ sưu tập" để chọn.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 11.5,
@@ -444,6 +462,122 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
     );
   }
 
+  /// Hộp tích chọn dùng cho cả hai chiều thêm sách nói ↔ bộ sưu tập.
+  void _showChecklist({
+    required BuildContext context,
+    required String title,
+    required String emptyText,
+    required List<(String, String)> options,
+    required Set<String> initial,
+    required ValueChanged<Set<String>> onSave,
+    VoidCallback? onCreate,
+  }) {
+    final selected = {...initial};
+    showNeoFloatingDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setStateDialog) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              if (options.isEmpty) Text(emptyText),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 300),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final (id, name) in options)
+                      CheckboxListTile(
+                        dense: true,
+                        value: selected.contains(id),
+                        title: Text(name,
+                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                        onChanged: (v) => setStateDialog(() =>
+                            v == true ? selected.add(id) : selected.remove(id)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (onCreate != null) ...[
+                NeoSurfacePillButton(
+                  text: 'Tạo bộ sưu tập mới',
+                  height: 36,
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    onCreate();
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: NeoSurfacePillButton(
+                      text: 'Hủy',
+                      height: 40,
+                      onTap: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: NeoPrimaryButton(
+                      text: 'Lưu',
+                      height: 40,
+                      onTap: () {
+                        onSave(selected);
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _pickForCollection(BuildContext context, AudiobookCollection col) {
+    final c = widget.controller;
+    _showChecklist(
+      context: context,
+      title: 'Chọn sách nói cho "${col.name}"',
+      emptyText: 'Chưa có sách nói nào. Hãy bấm "Thêm sách nói" trước.',
+      options: [for (final a in c.audiobooks) (a.id, a.title)],
+      initial: col.audiobookIds.toSet(),
+      onSave: (ids) => c.setAudiobooksOfCollection(col.id, ids),
+    );
+  }
+
+  void _pickCollectionsFor(BuildContext context, ExternalAudiobookItem item) {
+    final c = widget.controller;
+    _showChecklist(
+      context: context,
+      title: 'Thêm vào bộ sưu tập',
+      emptyText: 'Chưa có bộ sưu tập nào.',
+      options: [for (final col in c.audiobookCollections) (col.id, col.name)],
+      initial: {
+        for (final col in c.audiobookCollections)
+          if (col.audiobookIds.contains(item.id)) col.id,
+      },
+      onSave: (ids) => c.setCollectionsForAudiobook(item.id, ids),
+      onCreate: () => showCreateCollectionDialog(
+        context: context,
+        title: 'Tạo bộ sưu tập sách nói',
+        onConfirm: (name) =>
+            c.createAudiobookCollection(name, initialIds: [item.id]),
+      ),
+    );
+  }
+
   void _showAudiobookActions(BuildContext context, ExternalAudiobookItem item) {
     final c = widget.controller;
     showNeoFloatingDialog(
@@ -502,6 +636,15 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
             )),
             NeoTile(child: ListTile(
               dense: true,
+              leading: const Icon(Icons.create_new_folder_rounded),
+              title: const Text('Thêm vào bộ sưu tập'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _pickCollectionsFor(context, item);
+              },
+            )),
+            NeoTile(child: ListTile(
+              dense: true,
               leading: const Icon(Icons.replay_rounded),
               title: const Text('Đặt lại tiến độ nghe từ đầu'),
               onTap: () {
@@ -520,18 +663,26 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
             )),
             const SizedBox(height: 8),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Đóng'),
+                Expanded(
+                  child: NeoSurfacePillButton(
+                    text: 'Đóng',
+                    height: 36,
+                    onTap: () => Navigator.of(ctx).pop(),
+                  ),
                 ),
-                TwoTapDeletePillButton(
-                  label: 'Xóa sách nói',
-                  onConfirmedDelete: () {
-                    Navigator.of(ctx).pop();
-                    c.deleteAudiobook(item.id);
-                  },
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: TwoTapDeletePillButton(
+                      label: 'Xóa sách nói',
+                      onConfirmedDelete: () {
+                        Navigator.of(ctx).pop();
+                        c.deleteAudiobook(item.id);
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),

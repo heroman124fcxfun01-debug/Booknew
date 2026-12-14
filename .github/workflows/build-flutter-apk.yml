@@ -53,6 +53,7 @@ jobs:
           DST=android/app/src/main/kotlin/com/booknew/booknew/MainActivity.kt
           test -f "$DST" || { echo "::error::Không thấy $DST"; exit 1; }
           cp android_native/MainActivity.kt "$DST"
+          cp android_native/MediaService.kt "$(dirname "$DST")/MediaService.kt"
 
       - name: Cấu hình AndroidManifest, quyền & minSdk >= 23
         run: |
@@ -99,6 +100,15 @@ jobs:
                   "</application>",
                   f'    <service android:name="{service}"\n'
                   '            android:foregroundServiceType="dataSync|mediaPlayback"\n'
+                  '            android:stopWithTask="true"\n'
+                  '            android:exported="false" />\n    </application>',
+                  1,
+              )
+          if 'android:name=".MediaService"' not in xml:
+              xml = xml.replace(
+                  "</application>",
+                  '    <service android:name=".MediaService"\n'
+                  '            android:foregroundServiceType="mediaPlayback"\n'
                   '            android:exported="false" />\n    </application>',
                   1,
               )
