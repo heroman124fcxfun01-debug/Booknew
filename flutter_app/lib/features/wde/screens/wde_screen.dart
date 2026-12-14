@@ -1,10 +1,12 @@
 import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
+import '../state/wde_ocr_session.dart';
 import '../widgets/wde_hidden_banner.dart';
 import '../widgets/wde_browser_widgets.dart';
 import 'wde_browser_screen.dart';
@@ -25,6 +27,7 @@ class WdeScreen extends StatefulWidget {
 }
 
 class _WdeScreenState extends State<WdeScreen> {
+  final TextEditingController _urlCtrl = TextEditingController();
   final TextEditingController _fromChapCtrl = TextEditingController(text: '1');
   final TextEditingController _toChapCtrl = TextEditingController(text: '50');
   bool _showCommunityView = false;
@@ -33,12 +36,16 @@ class _WdeScreenState extends State<WdeScreen> {
   @override
   void initState() {
     super.initState();
+    // Mở lại bản quét dở (nếu có) để thẻ Lưu hiện ngay.
+    final scan = WdeOcrSession.shared;
+    if (!scan.busy && scan.chapters.isEmpty) scan.loadCheckpoint();
     widget.controller.addListener(_onControllerEvent);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerEvent);
+    _urlCtrl.dispose();
     _fromChapCtrl.dispose();
     _toChapCtrl.dispose();
     super.dispose();
@@ -66,6 +73,71 @@ class _WdeScreenState extends State<WdeScreen> {
       _toChapCtrl.text =
           '${toc.chapters.length > 50 ? 50 : toc.chapters.length}';
     }
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isNotEmpty) {
+      _urlCtrl.text = text;
+    }
+  }
+
+  /// Thanh dán link truyện để quét thẳng bằng HTML, không cần mở trình duyệt.
+  Widget _buildHtmlLinkBar(BuildContext context, WdeController c) {
+    final neo = context.neo;
+    final busy = c.phase == WdeScrapePhase.scanningToc ||
+        c.phase == WdeScrapePhase.scrapingChapters;
+    return Container(
+            padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+            decoration: BoxDecoration(
+              color: neo.secondaryPaper,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: neo.inkBorder, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.code_rounded,
+                    size: 17, color: BooknewColors.emeraldGreen),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _urlCtrl,
+                    keyboardType: TextInputType.url,
+                    onSubmitted: c.scanTocFromUrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      hintText: 'Dán link truyện để tự quét HTML…',
+                    ),
+                  ),
+                ),
+                NeoCircleIconButton(
+                  size: 30,
+                  onTap: _pasteFromClipboard,
+                  child: const Icon(Icons.content_paste_rounded, size: 15),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: busy ? null : () => c.scanTocFromUrl(_urlCtrl.text),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: neoRaised(context,
+                        radius: 99, color: BooknewColors.emeraldGreen),
+                    child: Text(busy ? 'Đang quét' : 'Quét',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          );
   }
 
   void _openBrowser(WdeController c, {String? url}) {
@@ -390,6 +462,8 @@ class _WdeScreenState extends State<WdeScreen> {
                   WdeHiddenScanBanner(controller: c),
 
                   _buildBrowserCard(context, c, cs),
+                  const SizedBox(height: 12),
+                  _buildHtmlLinkBar(context, c),
                   const SizedBox(height: 14),
                   _buildCommunityEntry(context, cs),
                   const SizedBox(height: 14),

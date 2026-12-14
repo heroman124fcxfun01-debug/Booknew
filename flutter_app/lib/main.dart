@@ -302,8 +302,10 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                     Expanded(
                       child: FloatingBottomNavBar(
                         selectedTab: _selectedTab,
-                        onSelectTab: (tab) =>
-                            setState(() => _selectedTab = tab),
+                        onSelectTab: (tab) {
+                          widget.studioController.stopAmbientPreview();
+                          setState(() => _selectedTab = tab);
+                        },
                       ),
                     ),
                     if (book != null)

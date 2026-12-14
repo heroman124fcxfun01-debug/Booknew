@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -484,9 +485,10 @@ class StudioController extends ChangeNotifier {
     await stopAmbientPreview();
     try {
       await _ambientPreviewPlayer.setVolume(_settings.ambientVolume);
-      await _ambientPreviewPlayer.setReleaseMode(ReleaseMode.loop);
+      await _ambientPreviewPlayer.setReleaseMode(ReleaseMode.stop);
       await _ambientPreviewPlayer.play(DeviceFileSource(track.filePath));
       _previewingAmbientKey = track.id;
+      _armPreviewTimeout();
       notifyListeners();
     } catch (_) {
       _toast('Không thể phát tệp âm thanh nền này');
@@ -503,17 +505,32 @@ class StudioController extends ChangeNotifier {
     await stopAmbientPreview();
     try {
       await _ambientPreviewPlayer.setVolume(_settings.ambientVolume);
-      await _ambientPreviewPlayer.setReleaseMode(ReleaseMode.loop);
+      await _ambientPreviewPlayer.setReleaseMode(ReleaseMode.stop);
       await _ambientPreviewPlayer
           .play(AssetSource('ambient/ambient_$key.mp3'));
       _previewingAmbientKey = key;
+      _armPreviewTimeout();
       notifyListeners();
     } catch (_) {
       _toast('Không phát được âm nền này');
     }
   }
 
+  Timer? _previewTimeout;
+
+  /// Ẩn app thì dừng nghe thử.
+  late final AppLifecycleListener _lifecycle =
+      AppLifecycleListener(onHide: stopAmbientPreview);
+
+  /// Nghe thử chỉ 15 giây rồi tự tắt.
+  void _armPreviewTimeout() {
+    _lifecycle;
+    _previewTimeout?.cancel();
+    _previewTimeout = Timer(const Duration(seconds: 15), stopAmbientPreview);
+  }
+
   Future<void> stopAmbientPreview() async {
+    _previewTimeout?.cancel();
     _previewingAmbientKey = null;
     try {
       await _ambientPreviewPlayer.stop();
@@ -561,6 +578,7 @@ class StudioController extends ChangeNotifier {
   void dispose() {
     _vieNeuSub?.cancel();
     _tts.stop();
+    _previewTimeout?.cancel();
     _ambientPreviewPlayer.dispose();
     super.dispose();
   }

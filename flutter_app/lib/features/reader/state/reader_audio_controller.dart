@@ -107,6 +107,7 @@ class ReaderAudioController extends ChangeNotifier {
       _tts.setErrorHandler((_) {
         if (_disposed) return;
         _isPlaying = false;
+        _ambientPlayer.pause().ignore();
         notifyListeners();
       });
     } catch (_) {}
@@ -142,6 +143,7 @@ class ReaderAudioController extends ChangeNotifier {
         }
       case 'error':
         _isPlaying = false;
+        _ambientPlayer.pause().ignore();
         onError?.call((e['message'] as String?) ?? 'Lỗi giọng VieNeu');
         notifyListeners();
     }

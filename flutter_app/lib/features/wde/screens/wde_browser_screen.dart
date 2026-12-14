@@ -165,6 +165,71 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     await _session.saveToLibrary(widget.controller, title);
   }
 
+  /// Đang quét mà bấm Lưu: dừng, đợi ghi xong phần đang đọc rồi mới lưu.
+  Future<void> _stopAndSave() async {
+    if (_session.busy) {
+      _session.stop();
+      while (_session.busy && mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    if (mounted) await _save();
+  }
+
+  /// Bảng tiến độ nằm dưới trang web, không che nội dung đang quét.
+  Widget _scanPanel() {
+    final busy = _session.busy;
+    final count = _session.chapters.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 10),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: neoRaised(context, radius: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${busy ? 'Đang quét' : 'Đã quét'} · $count chương',
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            if (_session.status.isNotEmpty)
+              Text(_session.status,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: NeoBlockButton(
+                    text: busy ? 'Tạm dừng' : 'Quét tiếp',
+                    icon: busy
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    height: 40,
+                    fill: BooknewColors.amberGold,
+                    onTap: busy ? _session.stop : _scan,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: NeoBlockButton(
+                    text: 'Lưu',
+                    icon: Icons.save_rounded,
+                    height: 40,
+                    fill: BooknewColors.cobaltBlue,
+                    onTap: _stopAndSave,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _applyReading() async {
     await _web?.evaluateJavascript(source: await _reading.script());
   }
@@ -407,7 +472,9 @@ filled: false,
                         ],
                       ),
                     ),
-                    if (_session.status.isNotEmpty)
+                    if (_session.status.isNotEmpty &&
+                        !scanningHere &&
+                        _session.chapters.isEmpty)
                       Positioned(
                         left: 16,
                         right: 16,
@@ -426,6 +493,9 @@ filled: false,
                   ],
                 ),
               ),
+              if (scanningHere ||
+                  (!_session.busy && _session.chapters.isNotEmpty))
+                _scanPanel(),
             ],
           ),
         ),

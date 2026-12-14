@@ -114,19 +114,52 @@ class WdeOcrSession extends ChangeNotifier {
     } catch (_) {}
   }
 
+  static const _partialMark = ' (quét dở)';
+
+  /// Chương đang quét giữa chừng, ghi kèm vào bản tạm sau mỗi màn hình.
+  WdeScrapedChapter? _partial;
+
+  List<String> _paragraphsOf(List<List<ScanLine>> pages) {
+    final lines = <String>[];
+    for (final screen in stripRepeatedEdges(pages)) {
+      appendScreen(lines, screen);
+    }
+    return linesToParagraphs(lines);
+  }
+
+  Future<void> _keepPartial(List<List<ScanLine>> pages) async {
+    final paragraphs = _paragraphsOf(pages);
+    if (paragraphs.isEmpty) return;
+    if (bookTitle.isEmpty) bookTitle = (await web?.getTitle()) ?? '';
+    lastUrl = (await web?.getUrl())?.toString() ?? lastUrl;
+    final title = isChapterHeading(paragraphs.first)
+        ? paragraphs.first
+        : 'Chương ${chapters.length + 1}';
+    _partial = WdeScrapedChapter(
+      index: chapters.length,
+      title: '$title$_partialMark',
+      paragraphs: paragraphs,
+    );
+    await _saveCheckpoint();
+  }
+
   Future<void> _saveCheckpoint() async {
     final tmp = await _file('wde_ocr_checkpoint.tmp');
     await tmp.writeAsString(jsonEncode({
       'title': bookTitle,
       'url': lastUrl,
       'book': appendBookId,
-      'chapters': [for (final c in chapters) c.toJson()],
+      'chapters': [
+        for (final c in chapters) c.toJson(),
+        if (_partial != null) _partial!.toJson(),
+      ],
     }));
     await tmp.rename((await _file('wde_ocr_checkpoint.json')).path);
   }
 
   Future<void> clear() async {
     chapters.clear();
+    _partial = null;
     bookTitle = '';
     lastUrl = '';
     appendBookId = null;
@@ -204,6 +237,7 @@ class WdeOcrSession extends ChangeNotifier {
     for (var i = 0; i < 120 && !_halted; i++) {
       await Future<void>.delayed(Duration(milliseconds: o.delayMs));
       pages.add(await _readScreen());
+      await _keepPartial(pages);
       say('Chương ${chapters.length + 1} · màn ${pages.length}');
       if (_pageUsedUp()) break;
       final before = await _js('window.scrollY');
@@ -231,6 +265,7 @@ class WdeOcrSession extends ChangeNotifier {
         return (pages, true);
       }
       pages.add(page);
+      await _keepPartial(pages);
       if (key.isEmpty) {
         for (final l in page) {
           if (isChapterHeading(l.text)) {
@@ -372,7 +407,8 @@ class WdeOcrSession extends ChangeNotifier {
         paragraphs: chapter.paragraphs,
       ));
       added++;
-      if (added % 5 == 0) await _saveCheckpoint();
+      await _saveCheckpoint();
+      say('Đã tải $added chương');
       await Future<void>.delayed(Duration(milliseconds: o.delayMs));
     }
     if (added > 0) await _saveCheckpoint();
@@ -394,6 +430,7 @@ class WdeOcrSession extends ChangeNotifier {
     var added = 0;
     var duplicates = 0;
     var end = 'Đã dừng';
+    say('Đang quét…');
     try {
       if (o.mode == WdeTurnMode.html) {
         await _runHtml(o, pageUrl ?? (await web?.getUrl())?.toString() ?? '');
@@ -407,14 +444,15 @@ class WdeOcrSession extends ChangeNotifier {
         } else {
           (pages, atNext) = await _readSwipe(o);
         }
-        // Đang đọc dở thì dừng: bỏ chương thiếu để lần sau quét lại từ đầu
-        if (_halted) break;
-
-        final lines = <String>[];
-        for (final screen in stripRepeatedEdges(pages)) {
-          appendScreen(lines, screen);
+        // Đang đọc dở thì dừng: vẫn giữ phần đã đọc được
+        if (_halted) {
+          if (_partial != null) chapters.add(_partial!);
+          _partial = null;
+          break;
         }
-        final paragraphs = linesToParagraphs(lines);
+
+        _partial = null;
+        final paragraphs = _paragraphsOf(pages);
         if (paragraphs.isEmpty) {
           end = 'Không đọc được chữ trên trang này';
           break;
@@ -436,6 +474,12 @@ class WdeOcrSession extends ChangeNotifier {
                 .trim();
           }
           lastUrl = (await web?.getUrl())?.toString() ?? lastUrl;
+          // Quét lại đúng chương đang dở thì thay bản dở.
+          if (chapters.isNotEmpty &&
+              chapters.last.title.endsWith(_partialMark) &&
+              chapters.last.paragraphs.first == paragraphs.first) {
+            chapters.removeLast();
+          }
           chapters.add(WdeScrapedChapter(
             index: chapters.length,
             title: isChapterHeading(paragraphs.first)
@@ -469,6 +513,14 @@ class WdeOcrSession extends ChangeNotifier {
     } catch (e) {
       end = 'Lỗi quét: $e';
     } finally {
+      // Lỗi giữa chừng cũng giữ lại phần đang đọc.
+      if (_partial != null) chapters.add(_partial!);
+      _partial = null;
+      if (chapters.isNotEmpty) {
+        try {
+          await _saveCheckpoint();
+        } catch (_) {}
+      }
       busy = false;
       BackgroundKeeper.set('wde_ocr', false);
       say('$end · đã có ${chapters.length} chương');
