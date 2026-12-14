@@ -62,6 +62,18 @@ class LibraryRepository {
     return File('${root.path}/library_index.json');
   }
 
+  /// Chuyển một tệp đã tải vào thư mục của sách để xóa sách là xóa luôn.
+  Future<File> adoptBookFile(String bookId, File source, String name) async {
+    final target = '${(await _bookDir(bookId)).path}/$name';
+    try {
+      return await source.rename(target);
+    } on FileSystemException {
+      final copy = await source.copy(target);
+      await source.delete();
+      return copy;
+    }
+  }
+
   Future<Directory> _bookDir(String bookId) async {
     final root = await _rootDir();
     final dir = Directory('${root.path}/books/$bookId');

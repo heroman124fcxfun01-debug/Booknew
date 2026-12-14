@@ -305,6 +305,54 @@ class LibraryController extends ChangeNotifier {
     return book;
   }
 
+  /// Đưa truyện tranh tải từ Thư viện mở rộng (tệp CBZ) vào Thư viện.
+  Future<LibraryBook> importDownloadedComic({
+    required String title,
+    required String author,
+    required String genre,
+    required BookReadingStatus status,
+    required File file,
+    required List<String> chapterTitles,
+    String? coverPath,
+    String? coverTemplateKey,
+    int? coverAccentArgb,
+  }) async {
+    final id = _uuid.v4();
+    String? savedCover;
+    if (coverPath != null && coverPath.isNotEmpty) {
+      savedCover = await _repo.copyCoverImageForBook(id, coverPath);
+    }
+    final stored = await _repo.adoptBookFile(id, file, 'source.cbz');
+    await _repo.saveBookChapters(id, [
+      for (final (i, name) in chapterTitles.indexed)
+        LibraryChapterContent(
+            index: i, title: name, paragraphs: const ['Trang truyện tranh.']),
+    ]);
+    final book = LibraryBook(
+      id: id,
+      title: title,
+      author: author.trim().isEmpty ? 'Chưa rõ tác giả' : author.trim(),
+      sourceType: 'CBZ',
+      readingMode: LibraryBook.readingModeComic,
+      readingStatus: status,
+      genre: genre.trim(),
+      coverPath: savedCover,
+      coverTemplateKey: coverTemplateKey ??
+          (savedCover == null
+              ? BookCoverTemplate.forTitle(title).keyName
+              : null),
+      coverAccentArgb: coverAccentArgb,
+      chapterCount: chapterTitles.length.clamp(1, 99999).toInt(),
+      addedAtMillis: DateTime.now().millisecondsSinceEpoch,
+      fileSizeBytes: await stored.length(),
+      sourceFilePath: stored.path,
+    );
+    _books = [book, ..._books];
+    await _persistIndex();
+    _setMessage('Đã lưu "${book.title}" vào Thư viện sách');
+    return book;
+  }
+
   /// Persists edited chapters directly back into an existing Library book (from ManualEditor).
   Future<void> saveEditedChaptersForBook({
     required String bookId,

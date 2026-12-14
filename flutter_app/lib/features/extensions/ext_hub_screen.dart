@@ -491,7 +491,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         i.online = !i.online;
         store.saveShelf();
       }),
-      if (ext != null && !ext.isComic)
+      if (ext != null)
         NeoMenuItem('Tải truyện', Icons.download_rounded, () {
           try {
             store.startScan(ext, i, widget.library);

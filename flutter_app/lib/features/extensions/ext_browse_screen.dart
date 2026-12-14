@@ -324,10 +324,6 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   }
 
   void _download() {
-    if (widget.ext.isComic) {
-      extToast(context, 'Chưa hỗ trợ tải truyện tranh.');
-      return;
-    }
     try {
       store.startScan(widget.ext, item, widget.library, known: _chapters);
       showExtJobDialog(context, widget.library);

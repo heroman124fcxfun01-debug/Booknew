@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -21,8 +22,12 @@ String _naturalKey(String name) => name
 
 /// Mở tệp truyện tranh, trả về các trang ảnh đúng thứ tự. Nhớ đóng [input].
 /// Đọc theo luồng để tệp vài trăm MB không phải nạp hết vào bộ nhớ.
-Future<({InputFileStream input, List<ArchiveFile> pages})> openComic(
-    String path) async {
+Future<
+    ({
+      InputFileStream input,
+      List<ArchiveFile> pages,
+      List<({String title, int page})> toc,
+    })> openComic(String path) async {
   final head = await File(path).openRead(0, 4).expand((b) => b).toList();
   if (String.fromCharCodes(head) == 'Rar!') {
     throw const FormatException(
@@ -30,8 +35,8 @@ Future<({InputFileStream input, List<ArchiveFile> pages})> openComic(
   }
   final input = InputFileStream(path);
   try {
-    final pages = ZipDecoder()
-        .decodeStream(input)
+    final archive = ZipDecoder().decodeStream(input);
+    final pages = archive
         .where((f) =>
             f.isFile &&
             RegExp(r'\.(jpe?g|png|webp|gif|bmp)$', caseSensitive: false)
@@ -42,10 +47,26 @@ Future<({InputFileStream input, List<ArchiveFile> pages})> openComic(
     if (pages.isEmpty) {
       throw const FormatException('Không thấy trang ảnh nào trong tệp.');
     }
-    return (input: input, pages: pages);
+    return (input: input, pages: pages, toc: _toc(archive, pages.length));
   } catch (_) {
     await input.close();
     rethrow;
+  }
+}
+
+/// Mục lục do app ghi vào CBZ khi tải truyện tranh; tệp ngoài thì không có.
+List<({String title, int page})> _toc(Archive archive, int pages) {
+  try {
+    final file = archive.findFile('chapters.json');
+    if (file == null) return const [];
+    final list = jsonDecode(utf8.decode(file.content as List<int>)) as List;
+    return [
+      for (final c in list.whereType<Map>())
+        if ((c['page'] as num).toInt() < pages)
+          (title: '${c['title']}', page: (c['page'] as num).toInt()),
+    ];
+  } catch (_) {
+    return const [];
   }
 }
 

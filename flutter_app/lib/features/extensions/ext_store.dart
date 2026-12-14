@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -195,6 +196,9 @@ class ExtJob {
   int done = 0;
   int total = 0;
   int failed = 0;
+  /// Truyện tranh: số trang ảnh không tải được, và thư mục chứa ảnh.
+  int missing = 0;
+  String dir = '';
   bool cancelled = false;
   bool saving = false;
   String message = 'Đang quét mục lục…';
@@ -756,6 +760,7 @@ class ExtStore extends ChangeNotifier {
       ..cancelled = false
       ..done = 0
       ..failed = 0
+      ..missing = 0
       ..total = list.length
       ..message = 'Đang tải 0/${list.length}';
     j.chapters.clear();
@@ -764,16 +769,30 @@ class ExtStore extends ChangeNotifier {
     final delay = int.tryParse('${j.ext.config['delay'] ?? ''}') ?? 300;
     String? problem;
     var streak = 0;
-    for (final chapter in list) {
+    if (j.ext.isComic) {
+      // Mỗi lúc chỉ có một lượt tải nên dọn sạch ảnh cũ.
+      final pages = Directory('${(await _root()).path}/job_pages');
+      if (await pages.exists()) await pages.delete(recursive: true);
+      final dir = Directory(
+          '${pages.path}/${DateTime.now().millisecondsSinceEpoch}');
+      await dir.create(recursive: true);
+      j.dir = dir.path;
+    }
+    for (final (number, chapter) in list.indexed) {
       if (j.cancelled || job != j) break;
       j.message = 'Đang tải ${j.done + 1}/${j.total}';
       notifyListeners();
       try {
-        final lines = await chapterText(j.ext, chapter);
-        j.chapters.add(LibraryChapterContent(
-            index: j.chapters.length, title: chapter.title, paragraphs: lines));
+        j.chapters.add(j.ext.isComic
+            // Truyện tranh: "đoạn văn" của chương là tên các tệp ảnh.
+            ? await _comicChapter(j, chapter, number)
+            : LibraryChapterContent(
+                index: j.chapters.length,
+                title: chapter.title,
+                paragraphs: await chapterText(j.ext, chapter)));
         streak = 0;
       } catch (e) {
+        if (j.cancelled || job != j) break;
         problem = '$e';
         j.failed++;
         // Lỗi liên tiếp thì dừng, không cố gọi tiếp trang đang từ chối.
@@ -801,6 +820,7 @@ class ExtStore extends ChangeNotifier {
         ..message = [
           'Đã tải ${j.chapters.length}/${j.total} chương',
           if (j.failed > 0) '${j.failed} chương lỗi',
+          if (j.missing > 0) 'thiếu ${j.missing} trang ảnh',
           if (streak >= 3) 'dừng vì lỗi: $problem',
         ].join(' · ');
       try {
@@ -809,6 +829,74 @@ class ExtStore extends ChangeNotifier {
     }
     _release();
     notifyListeners();
+  }
+
+  Future<LibraryChapterContent> _comicChapter(
+      ExtJob j, ExtChapter chapter, int number) async {
+    final urls = await chapterImages(j.ext, chapter);
+    final names = <String>[];
+    var missing = 0;
+    // Tải ba trang một lượt cho đỡ lâu.
+    for (var start = 0; start < urls.length; start += 3) {
+      if (j.cancelled || job != j) throw const ExtError('Đã dừng.');
+      j.message =
+          'Đang tải ${j.done + 1}/${j.total} · trang ${start + 1}/${urls.length}';
+      notifyListeners();
+      final batch = await Future.wait([
+        for (var p = start; p < math.min(start + 3, urls.length); p++)
+          _comicPage(
+              j,
+              urls[p],
+              '${'$number'.padLeft(5, '0')}_${'$p'.padLeft(4, '0')}'),
+      ]);
+      for (final name in batch) {
+        if (name == null) {
+          missing++;
+        } else {
+          names.add(name);
+        }
+      }
+    }
+    if (names.isEmpty) throw const ExtError('Không tải được trang ảnh nào.');
+    j.missing += missing;
+    return LibraryChapterContent(
+        index: j.chapters.length, title: chapter.title, paragraphs: names);
+  }
+
+  /// Tải một trang (thử hai lần), trả về tên tệp hoặc null.
+  Future<String?> _comicPage(ExtJob j, String url, String stem) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final bytes = await _download(url,
+            referer: j.ext.source, limit: 20 * 1024 * 1024);
+        final type = _imageType(bytes);
+        if (type == null || job != j) continue;
+        await File('${j.dir}/$stem.$type').writeAsBytes(bytes);
+        return '$stem.$type';
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// Nhận ra ảnh qua mấy byte đầu; trang báo lỗi dạng HTML sẽ bị loại.
+  String? _imageType(Uint8List b) {
+    if (b.length < 12) return null;
+    if (b[0] == 0xFF && b[1] == 0xD8) return 'jpg';
+    if (b[0] == 0x89 && b[1] == 0x50) return 'png';
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return 'gif';
+    if (b[0] == 0x52 && b[1] == 0x49 && b[8] == 0x57 && b[9] == 0x45) {
+      return 'webp';
+    }
+    if (b[0] == 0x42 && b[1] == 0x4D) return 'bmp';
+    return null;
+  }
+
+  Future<void> _dropPages(ExtJob? j) async {
+    if (j == null || j.dir.isEmpty) return;
+    try {
+      final dir = Directory(j.dir);
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
   }
 
   /// Dừng tải nhưng giữ các chương đã có để lưu.
@@ -823,10 +911,12 @@ class ExtStore extends ChangeNotifier {
 
   /// Bỏ hẳn lượt tải (hủy quét, hủy tải hoặc không lưu).
   Future<void> discardJob() async {
+    final old = job;
     job = null;
     _release();
     notifyListeners();
     await _deletePending();
+    await _dropPages(old);
   }
 
   Future<File> _pendingFile() async =>
@@ -838,6 +928,8 @@ class ExtStore extends ChangeNotifier {
       'ext': j.ext.toJson(),
       'item': j.item.toJson(),
       'total': j.total,
+      // Chỉ lưu tên thư mục vì đường dẫn gốc của app có thể đổi.
+      if (j.dir.isNotEmpty) 'dir': j.dir.split('/').last,
       'chapters': [for (final c in j.chapters) c.toJson()],
     }));
   }
@@ -858,6 +950,7 @@ class ExtStore extends ChangeNotifier {
         for (final c in m['chapters'] as List)
           LibraryChapterContent.fromJson(c as Map<String, dynamic>),
       ]);
+      if (m['dir'] != null) j.dir = '${root.path}/job_pages/${m['dir']}';
       j
         ..phase = ExtJobPhase.done
         ..total = (m['total'] as num?)?.toInt() ?? j.chapters.length
@@ -866,7 +959,31 @@ class ExtStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Đóng EPUB và đưa truyện đã tải vào Thư viện chính.
+  /// Gói ảnh đã tải thành CBZ, kèm mục lục để trình đọc nhảy chương.
+  Future<File> _packComic(ExtJob j) async {
+    final toc = <Map<String, Object>>[];
+    var page = 0;
+    for (final c in j.chapters) {
+      toc.add({'title': c.title, 'page': page});
+      page += c.paragraphs.length;
+    }
+    final index = File('${j.dir}/chapters.json');
+    await index.writeAsString(jsonEncode(toc));
+    final cbz = File(
+        '${(await _root()).path}/ext_${DateTime.now().millisecondsSinceEpoch}.cbz');
+    // Ảnh đã nén sẵn nên chỉ gom lại, không nén thêm.
+    final zip = ZipFileEncoder()..create(cbz.path, level: 0);
+    await zip.addFile(index);
+    for (final c in j.chapters) {
+      for (final file in c.paragraphs) {
+        await zip.addFile(File('${j.dir}/$file'));
+      }
+    }
+    await zip.close();
+    return cbz;
+  }
+
+  /// Đóng EPUB hoặc CBZ và đưa truyện đã tải vào Thư viện chính.
   Future<void> saveJob(
     LibraryController library, {
     required String title,
@@ -885,9 +1002,28 @@ class ExtStore extends ChangeNotifier {
     notifyListeners();
     try {
       final root = await _root();
+      final name = title.trim().isEmpty ? j.item.title : title.trim();
+      if (j.ext.isComic) {
+        final cbz = await _packComic(j);
+        await library.importDownloadedComic(
+          title: name,
+          author: author,
+          genre: genre,
+          status: status,
+          file: cbz,
+          chapterTitles: [for (final c in j.chapters) c.title],
+          coverPath: coverPath ??
+              (template == null
+                  ? '${j.dir}/${j.chapters.first.paragraphs.first}'
+                  : null),
+          coverTemplateKey: template?.keyName,
+          coverAccentArgb: accentArgb,
+        );
+        await discardJob();
+        return;
+      }
       final epub =
           File('${root.path}/ext_${DateTime.now().millisecondsSinceEpoch}.epub');
-      final name = title.trim().isEmpty ? j.item.title : title.trim();
       await CleanbookPipeline().buildCleanEpubFile(
         targetFile: epub,
         metadata: CleanbookMetadata(title: name, author: author, genre: genre),

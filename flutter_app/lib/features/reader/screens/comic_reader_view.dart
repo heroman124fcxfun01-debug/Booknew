@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../extensions/ext_reader_options.dart';
+import '../../extensions/ext_store.dart';
 import '../../library/data/comic_archive.dart';
 
 /// Đọc truyện tranh nhập vào máy (CBZ / CBR kiểu ZIP / ZIP ảnh), tràn màn hình:
@@ -31,6 +33,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
 
   InputFileStream? _input;
   List<ArchiveFile> _pages = const [];
+  List<({String title, int page})> _toc = const [];
   PageController? _controller;
   String? _error;
   int _index = 0;
@@ -61,6 +64,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
       setState(() {
         _input = comic.input;
         _pages = comic.pages;
+        _toc = comic.toc;
         _horizontal = prefs.getBool(_modeKey) ?? false;
         _index = (prefs.getInt(_prefKey) ?? 0).clamp(0, _pages.length - 1).toInt();
         _start = _index;
@@ -113,6 +117,23 @@ class _ComicReaderViewState extends State<ComicReaderView> {
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_modeKey, _horizontal);
+  }
+
+  Future<void> _openToc() async {
+    var current = 0;
+    for (var i = 0; i < _toc.length; i++) {
+      if (_toc[i].page <= _index) current = i;
+    }
+    final picked = await showExtToc(
+        context, [for (final c in _toc) ExtChapter(c.title, '')], current);
+    if (picked == null || !mounted) return;
+    await _remember(_toc[picked].page);
+    setState(() {
+      _start = _index;
+      _keys.clear();
+      _controller?.dispose();
+      _controller = PageController(initialPage: _index);
+    });
   }
 
   Uint8List _bytes(int i) => _pages[i].content as Uint8List;
@@ -168,6 +189,8 @@ class _ComicReaderViewState extends State<ComicReaderView> {
       );
 
   Widget _sideways() => PageView.builder(
+        // Đổi bộ điều khiển khi nhảy chương thì dựng lại từ trang mới.
+        key: ObjectKey(_controller),
         controller: _controller,
         itemCount: _pages.length,
         onPageChanged: _remember,
@@ -232,6 +255,13 @@ class _ComicReaderViewState extends State<ComicReaderView> {
                         Text('${_index + 1}/${_pages.length}',
                             style: const TextStyle(
                                 color: Colors.white70, fontSize: 12)),
+                      if (_toc.length > 1)
+                        IconButton(
+                          tooltip: 'Mục lục',
+                          icon: const Icon(Icons.format_list_bulleted_rounded),
+                          color: Colors.white,
+                          onPressed: _openToc,
+                        ),
                       IconButton(
                         tooltip:
                             _horizontal ? 'Đổi sang cuộn dọc' : 'Đổi sang lật ngang',
