@@ -95,7 +95,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
+                                    decoration: BoxDecoration(boxShadow: neoDrop(context),
                                       color: cs.primaryContainer,
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
@@ -147,7 +147,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
+                                          decoration: BoxDecoration(boxShadow: neoDrop(context),
                                             color: neo.secondaryPaper,
                                             borderRadius:
                                                 BorderRadius.circular(999),
@@ -191,7 +191,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 11, vertical: 6),
-                                      decoration: BoxDecoration(
+                                      decoration: BoxDecoration(boxShadow: neoDrop(context),
                                         color: neo.secondaryPaper,
                                         borderRadius: BorderRadius.circular(999),
                                         border: Border.all(
@@ -453,7 +453,7 @@ class _LiveMetricCard extends StatelessWidget {
           Container(
             width: 28,
             height: 28,
-            decoration: BoxDecoration(
+            decoration: BoxDecoration(boxShadow: neoDrop(context),
               color: bg,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: neo.inkBorder, width: 1.2),

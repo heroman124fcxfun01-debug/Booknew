@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'neo_shapes.dart';
 
 /// Theme extension providing Swiss Neo-Brutalist 3D Paper & Bookbinder tokens.
 @immutable
@@ -100,16 +101,78 @@ extension NeoThemeContext on BuildContext {
 class BooknewTheme {
   BooknewTheme._();
 
-  static ChipThemeData _neoChips(ColorScheme scheme, Color ink) =>
-      ChipThemeData(
-        backgroundColor: scheme.surface,
-        selectedColor: scheme.surfaceContainerHighest,
-        elevation: 3,
-        pressElevation: 1,
-        shadowColor: ink,
-        side: BorderSide(color: ink, width: 1.4),
-        shape: const StadiumBorder(),
-      );
+  /// Áp kiểu nổi khối cho mọi nút, chip, ô nhập, hộp thoại và bảng.
+  static ThemeData _raised(ThemeData base, NeoBrutalistTokens neo) {
+    final cs = base.colorScheme;
+    final ink = neo.inkBorder;
+    final side = BorderSide(color: ink, width: 1.5);
+    NeoRaisedBorder shape(double radius) => NeoRaisedBorder(
+          shadow: ink,
+          radius: BorderRadius.circular(radius),
+          side: side,
+        );
+    ButtonStyle button({Color? fill, double radius = 999}) => ButtonStyle(
+          shape: WidgetStatePropertyAll(shape(radius)),
+          side: WidgetStatePropertyAll(side),
+          elevation: const WidgetStatePropertyAll(0),
+          backgroundColor:
+              fill == null ? null : WidgetStatePropertyAll(fill),
+        );
+    NeoInputBorder field(Color color, double width) => NeoInputBorder(
+          shadow: ink,
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return base.copyWith(
+      chipTheme: ChipThemeData(
+        backgroundColor: cs.surface,
+        selectedColor: neo.isDark ? const Color(0xFF6B4E00) : cs.tertiary,
+        elevation: 0,
+        pressElevation: 0,
+        side: side,
+        shape: shape(999),
+      ),
+      textButtonTheme: TextButtonThemeData(style: button(fill: cs.surface)),
+      outlinedButtonTheme:
+          OutlinedButtonThemeData(style: button(fill: cs.surface)),
+      filledButtonTheme: FilledButtonThemeData(style: button()),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: button()),
+      iconButtonTheme: IconButtonThemeData(style: button(fill: cs.surface)),
+      cardTheme: base.cardTheme.copyWith(
+          color: cs.surface, elevation: 0, shape: shape(14)),
+      dialogTheme: base.dialogTheme.copyWith(
+          backgroundColor: neo.paperSurface, elevation: 0, shape: shape(18)),
+      popupMenuTheme: PopupMenuThemeData(
+          color: neo.paperSurface, elevation: 0, shape: shape(16)),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: neo.paperSurface,
+        modalBackgroundColor: neo.paperSurface,
+        elevation: 0,
+        modalElevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(22)),
+          side: BorderSide(color: ink, width: 1.8),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: cs.surface,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: field(ink, 1.5),
+        enabledBorder: field(ink, 1.5),
+        focusedBorder: field(cs.primary, 2),
+        errorBorder: field(cs.error, 1.5),
+        focusedErrorBorder: field(cs.error, 2),
+        disabledBorder: field(ink.withValues(alpha: 0.3), 1.2),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: const CircleBorder(),
+        side: side,
+      ),
+    );
+  }
 
   static SwitchThemeData _neoSwitch(Color ink) => SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Color(0xFFF4F2EE)),
@@ -142,7 +205,7 @@ class BooknewTheme {
       outlineVariant: BooknewColors.lightSeparator,
     );
 
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       fontFamily: 'BeVietnamPro',
       brightness: Brightness.light,
@@ -150,13 +213,13 @@ class BooknewTheme {
       scaffoldBackgroundColor: BooknewColors.lightBackground,
       extensions: const [NeoBrutalistTokens.light],
       splashFactory: InkSparkle.splashFactory,
-      chipTheme: _neoChips(scheme, NeoBrutalistTokens.light.inkBorder),
       switchTheme: _neoSwitch(NeoBrutalistTokens.light.inkBorder),
       sliderTheme: const SliderThemeData(
         trackHeight: 8,
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
       ),
     );
+    return _raised(base, NeoBrutalistTokens.light);
   }
 
   static ThemeData dark() {
@@ -185,7 +248,7 @@ class BooknewTheme {
       outlineVariant: BooknewColors.darkSeparator,
     );
 
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       fontFamily: 'BeVietnamPro',
       brightness: Brightness.dark,
@@ -193,12 +256,12 @@ class BooknewTheme {
       scaffoldBackgroundColor: BooknewColors.darkBackground,
       extensions: const [NeoBrutalistTokens.dark],
       splashFactory: InkSparkle.splashFactory,
-      chipTheme: _neoChips(scheme, NeoBrutalistTokens.dark.inkBorder),
       switchTheme: _neoSwitch(NeoBrutalistTokens.dark.inkBorder),
       sliderTheme: const SliderThemeData(
         trackHeight: 8,
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
       ),
     );
+    return _raised(base, NeoBrutalistTokens.dark);
   }
 }

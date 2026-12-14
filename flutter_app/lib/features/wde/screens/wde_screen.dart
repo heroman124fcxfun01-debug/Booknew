@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../theme/app_colors.dart';
@@ -423,7 +424,7 @@ class _WdeScreenState extends State<WdeScreen> {
                                 Container(
                                   width: 40,
                                   height: 40,
-                                  decoration: BoxDecoration(
+                                  decoration: BoxDecoration(boxShadow: neoDrop(context),
                                     color: BooknewColors.cobaltBlueSoft,
                                     borderRadius: BorderRadius.circular(11),
                                     border: Border.all(
@@ -532,7 +533,6 @@ class _WdeScreenState extends State<WdeScreen> {
                     decoration: const InputDecoration(
                       isDense: true,
                       labelText: 'Từ chương',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -544,7 +544,6 @@ class _WdeScreenState extends State<WdeScreen> {
                     decoration: const InputDecoration(
                       isDense: true,
                       labelText: 'Đến chương',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),

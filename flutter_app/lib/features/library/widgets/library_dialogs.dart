@@ -35,7 +35,7 @@ void showLibraryInfoStatsDialog({
                   Container(
                     width: 30,
                     height: 30,
-                    decoration: BoxDecoration(
+                    decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                       color: BooknewColors.amberGold,
                       shape: BoxShape.circle,
                       border: Border.all(color: ctx.neo.inkBorder, width: 1.5),
@@ -70,14 +70,14 @@ void showLibraryInfoStatsDialog({
                 ],
               ),
               const SizedBox(height: 12),
-              SwitchListTile.adaptive(
+              NeoTile(child: SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Giao diện tối (Dark Mode)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                 value: controller.isDarkMode,
                 onChanged: controller.setDarkMode,
-              ),
-              const ExpansionTile(
+              )),
+              const NeoTile(child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 title: Text('Chính sách quyền riêng tư (Offline 100%)',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -90,7 +90,7 @@ void showLibraryInfoStatsDialog({
                     ),
                   ),
                 ],
-              ),
+              )),
               const SizedBox(height: 10),
               NeoSurfacePillButton(
                 text: 'Cài đặt đọc sách chung',
@@ -124,7 +124,7 @@ class _StatChip extends StatelessWidget {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
+        decoration: BoxDecoration(boxShadow: neoDrop(context),
           color: neo.secondaryPaper,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: neo.inkBorder, width: 1.2),
@@ -253,45 +253,23 @@ class _DropdownRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final neo = context.neo;
     return Row(
       children: [
         Expanded(
           flex: 4,
-          child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w700)),
         ),
         Expanded(
           flex: 6,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: neo.paperSurface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: neo.inkBorder, width: 1.4),
-              boxShadow: [
-                BoxShadow(color: neo.hardShadow, offset: const Offset(2, 2)),
-              ],
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: value,
-                isExpanded: true,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                items: items
-                    .map((item) => DropdownMenuItem<T>(
-                          value: item,
-                          child: Text(labelOf(item), overflow: TextOverflow.ellipsis),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) onChanged(v);
-                },
-              ),
-            ),
+          child: NeoDropdown<T>(
+            values: items,
+            selected: value,
+            labelOf: labelOf,
+            onChanged: onChanged,
+            title: label,
+            expand: true,
           ),
         ),
       ],
@@ -337,7 +315,7 @@ void showReaderGeneralSettingsSheet({
                           .updateReaderPreferences(rp.copyWith(paperTheme: theme)),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
+                        decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                           color: theme.backgroundColor,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
@@ -380,14 +358,14 @@ void showReaderGeneralSettingsSheet({
                   onChanged: (v) =>
                       controller.updateReaderPreferences(rp.copyWith(lineHeight: v)),
                 ),
-                SwitchListTile.adaptive(
+                NeoTile(child: SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Căn đều hai lề (Justify)',
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: rp.justifyText,
                   onChanged: (v) =>
                       controller.updateReaderPreferences(rp.copyWith(justifyText: v)),
-                ),
+                )),
                 _DropdownRow<ReaderScrollDirection>(
                   label: 'Kiểu đọc trang',
                   value: rp.scrollDirection,
@@ -592,7 +570,6 @@ void showEditLibraryBookDialog({
               onChanged: (_) => setStateDialog(() {}),
               decoration: const InputDecoration(
                 labelText: 'Tên sách',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -602,7 +579,6 @@ void showEditLibraryBookDialog({
               onChanged: (_) => setStateDialog(() {}),
               decoration: const InputDecoration(
                 labelText: 'Tác giả',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -611,7 +587,6 @@ void showEditLibraryBookDialog({
               controller: genreCtrl,
               decoration: const InputDecoration(
                 labelText: 'Thể loại',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -683,7 +658,6 @@ void showCreateCollectionDialog({
             autofocus: true,
             decoration: const InputDecoration(
               hintText: 'Nhập tên bộ sưu tập…',
-              border: OutlineInputBorder(),
               isDense: true,
             ),
           ),
@@ -737,7 +711,6 @@ void showRenameCollectionDialog({
             controller: ctrl,
             autofocus: true,
             decoration: const InputDecoration(
-              border: OutlineInputBorder(),
               isDense: true,
             ),
           ),
@@ -802,7 +775,7 @@ void showCollectionColorPickerDialog({
                 child: Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(
+                  decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                     color: color,
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -857,7 +830,7 @@ void showAddBooksToCollectionDialog({
                 itemBuilder: (_, idx) {
                   final b = allBooks[idx];
                   final checked = selected.contains(b.id);
-                  return CheckboxListTile(
+                  return NeoTile(child: CheckboxListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     value: checked,
@@ -872,7 +845,7 @@ void showAddBooksToCollectionDialog({
                         selected.add(b.id);
                       }
                     }),
-                  );
+                  ));
                 },
               ),
             ),
@@ -936,7 +909,7 @@ void showPickCollectionDialog({
                 itemCount: collections.length,
                 itemBuilder: (_, idx) {
                   final col = collections[idx];
-                  return ListTile(
+                  return NeoTile(child: ListTile(
                     dense: true,
                     leading: const Icon(Icons.folder_rounded,
                         color: BooknewColors.cloudAccent),
@@ -948,7 +921,7 @@ void showPickCollectionDialog({
                       Navigator.of(ctx).pop();
                       onSelectCollection(col);
                     },
-                  );
+                  ));
                 },
               ),
             ),

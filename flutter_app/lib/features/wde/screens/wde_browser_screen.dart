@@ -205,7 +205,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
           children: [
             const NeoSheetHeader(title: 'Các tab đang mở'),
             for (final t in c.tabs)
-              ListTile(
+              NeoTile(child: ListTile(
                 selected: t.id == c.activeTabId,
                 title: Text(t.title,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -222,8 +222,8 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                   Navigator.pop(ctx);
                   _open(t.url);
                 },
-              ),
-            ListTile(
+              )),
+            NeoTile(child: ListTile(
               leading: const Icon(Icons.add_rounded),
               title: const Text('Tab mới'),
               onTap: () {
@@ -231,7 +231,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                 Navigator.pop(ctx);
                 _open('https://www.google.com');
               },
-            ),
+            )),
           ],
         ),
       ),
@@ -278,6 +278,9 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                         decoration: const InputDecoration(
                           isCollapsed: true,
                           border: InputBorder.none,
+enabledBorder: InputBorder.none,
+focusedBorder: InputBorder.none,
+filled: false,
                           hintText: 'Nhập địa chỉ hoặc tìm kiếm',
                         ),
                       ),

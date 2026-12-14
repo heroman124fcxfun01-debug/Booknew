@@ -239,7 +239,7 @@ class _LibraryListView extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
+                          decoration: BoxDecoration(boxShadow: neoDrop(context),
                             color: neo.secondaryPaper,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: neo.inkBorder, width: 1),
@@ -414,7 +414,7 @@ class _LibraryCoverGridView extends StatelessWidget {
                           child: Container(
                             width: 22,
                             height: 22,
-                            decoration: BoxDecoration(
+                            decoration: BoxDecoration(boxShadow: neoDrop(context),
                               color: isSelected
                                   ? BooknewColors.coralRed
                                   : Colors.white.withValues(alpha: 0.9),
@@ -434,7 +434,7 @@ class _LibraryCoverGridView extends StatelessWidget {
                           child: Container(
                             width: 24,
                             height: 24,
-                            decoration: BoxDecoration(
+                            decoration: BoxDecoration(boxShadow: neoDrop(context),
                               color: neo.paperSurface.withValues(alpha: 0.92),
                               shape: BoxShape.circle,
                               border: Border.all(color: neo.inkBorder, width: 1.2),

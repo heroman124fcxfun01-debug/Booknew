@@ -54,7 +54,6 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
               controller: ctrl,
               maxLines: 4,
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),

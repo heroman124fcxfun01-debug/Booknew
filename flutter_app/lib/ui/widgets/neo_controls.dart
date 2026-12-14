@@ -21,6 +21,10 @@ BoxDecoration neoRaised(BuildContext context,
   );
 }
 
+/// Bóng cứng cho các ô tự vẽ.
+List<BoxShadow> neoDrop(BuildContext context) =>
+    [BoxShadow(color: context.neo.inkBorder, offset: const Offset(2, 3))];
+
 /// Nút tròn giọt nước.
 class NeoDropletButton extends StatelessWidget {
   const NeoDropletButton({
@@ -495,4 +499,27 @@ Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
     ),
   );
   picked?.onTap();
+}
+
+/// Bọc một dòng chọn (ListTile, công tắc, ô tích) thành khối nổi riêng.
+class NeoTile extends StatelessWidget {
+  const NeoTile({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 4, 6),
+      child: DecoratedBox(
+        decoration: neoRaised(context, radius: 14),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
 }

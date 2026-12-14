@@ -269,14 +269,14 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                 const SizedBox(height: 6),
                 Text('Khôi phục trạng thái trước thao tác: "${last.label}"?',
                     style: const TextStyle(fontSize: 12.5)),
-                CheckboxListTile(
+                NeoTile(child: CheckboxListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   value: dontAskAgain,
                   onChanged: (v) => setD(() => dontAskAgain = v ?? false),
                   title: const Text('Không hỏi lại lần sau',
                       style: TextStyle(fontSize: 12)),
-                ),
+                )),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -573,7 +573,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                               final item = items[i];
                               return NeoCard(
                                 padding: const EdgeInsets.all(8),
-                                child: CheckboxListTile(
+                                child: NeoTile(child: CheckboxListTile(
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
                                   value: item.accepted,
@@ -592,7 +592,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 11),
                                   ),
-                                ),
+                                )),
                               );
                             },
                           ),
@@ -716,7 +716,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                           itemBuilder: (_, i) {
                             final ch = _chapters[i];
                             final active = i == _chapterIndex;
-                            return ListTile(
+                            return NeoTile(child: ListTile(
                               dense: true,
                               selected: active,
                               selectedTileColor: _sepiaActivePara,
@@ -820,7 +820,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                     ),
                                 ],
                               ),
-                            );
+                            ));
                           },
                         )
                       : _bookmarks.isEmpty
@@ -839,7 +839,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                   height: 1, color: _sepiaDivider),
                               itemBuilder: (_, i) {
                                 final bm = _bookmarks[i];
-                                return ListTile(
+                                return NeoTile(child: ListTile(
                                   dense: true,
                                   title: Text(
                                     '${_chapters[bm.chapterIndex.clamp(0, _chapters.length - 1)].title} · Đoạn #${bm.paragraphIndex + 1}',
@@ -868,7 +868,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                     _jumpToChapter(bm.chapterIndex,
                                         paragraphIndex: bm.paragraphIndex);
                                   },
-                                );
+                                ));
                               },
                             ),
                 ),
@@ -1378,7 +1378,6 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                             decoration: const InputDecoration(
                               isDense: true,
                               hintText: 'Tìm từ / cụm từ…',
-                              border: OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1391,7 +1390,6 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                             decoration: const InputDecoration(
                               isDense: true,
                               hintText: 'Thay thế bằng…',
-                              border: OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -1563,7 +1561,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
+            decoration: BoxDecoration(boxShadow: neoDrop(context),
               color: _sepiaActivePara,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _sepiaAccent, width: 1.4),
@@ -1582,6 +1580,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   ),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
+enabledBorder: InputBorder.none,
+focusedBorder: InputBorder.none,
+filled: false,
                     isDense: true,
                   ),
                 ),
@@ -1672,7 +1673,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.edit_rounded, color: _sepiaAccent),
                 title: const Text('Sửa đoạn văn này'),
@@ -1681,8 +1682,8 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   setState(() => _isEditMode = true);
                   _startInlineEdit(pIdx);
                 },
-              ),
-              ListTile(
+              )),
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.bookmark_add_rounded,
                     color: _sepiaAccent),
@@ -1698,8 +1699,8 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   });
                   _showToast('Đã đánh dấu đoạn #${pIdx + 1}');
                 },
-              ),
-              ListTile(
+              )),
+              NeoTile(child: ListTile(
                 dense: true,
                 leading:
                     const Icon(Icons.volume_up_rounded, color: _sepiaAccent),
@@ -1709,9 +1710,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   setState(() => _activeParagraphIndex = pIdx);
                   _toggleSpeakActiveParagraph();
                 },
-              ),
+              )),
               if (pIdx > 0)
-                ListTile(
+                NeoTile(child: ListTile(
                   dense: true,
                   leading: const Icon(Icons.call_split_rounded,
                       color: _sepiaAccent),
@@ -1740,7 +1741,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                     });
                     _showToast('Đã tách thành chương mới');
                   },
-                ),
+                )),
             ],
           ),
         ),
@@ -1891,7 +1892,7 @@ class _SepiaToolChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(999),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
+        decoration: BoxDecoration(boxShadow: neoDrop(context),
           color: active ? const Color(0xFF8B5A2B) : const Color(0xFFE8D8B5),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: const Color(0xFF8B5A2B), width: 1),

@@ -349,7 +349,6 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
           autofocus: true,
           decoration: const InputDecoration(
             hintText: 'Viết cảm nhận hoặc ghi chú của bạn…',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -440,7 +439,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.play_circle_fill_rounded,
                     color: BooknewColors.coralRed),
@@ -449,8 +448,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   Navigator.of(ctx).pop();
                   _audioController.playFromParagraph(pIdx);
                 },
-              ),
-              ListTile(
+              )),
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.bookmark_add_rounded,
                     color: BooknewColors.amberGold),
@@ -459,8 +458,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   Navigator.of(ctx).pop();
                   _toggleBookmarkAt(pIdx);
                 },
-              ),
-              ListTile(
+              )),
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.sticky_note_2_rounded,
                     color: BooknewColors.emeraldGreen),
@@ -469,8 +468,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   Navigator.of(ctx).pop();
                   _addNoteAt(pIdx);
                 },
-              ),
-              ListTile(
+              )),
+              NeoTile(child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.copy_rounded),
                 title: const Text('Sao chép nội dung đoạn văn'),
@@ -479,9 +478,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   Clipboard.setData(ClipboardData(text: text));
                   _toast('Đã sao chép đoạn văn');
                 },
-              ),
+              )),
               if (widget.cleanbookController != null)
-                ListTile(
+                NeoTile(child: ListTile(
                   dense: true,
                   leading: const Icon(Icons.edit_note_rounded),
                   title: const Text('Chỉnh sửa sách trong trình Sepia'),
@@ -489,7 +488,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                     Navigator.of(ctx).pop();
                     _openInManualEditor();
                   },
-                ),
+                )),
             ],
           ),
         ),
@@ -994,7 +993,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               child: Container(
                 height: 40,
                 padding: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(
+                decoration: BoxDecoration(boxShadow: neoDrop(context),
                   color: hudSurface,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: hudInk.withValues(alpha: 0.35)),

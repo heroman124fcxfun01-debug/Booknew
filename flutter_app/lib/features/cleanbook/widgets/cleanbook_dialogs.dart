@@ -65,7 +65,7 @@ void showCleanbookSettingsDialog({
 
                 // 1. Auto-Save Draft
                 _CompactSettingCard(
-                  child: SwitchListTile.adaptive(
+                  child: NeoTile(child: SwitchListTile.adaptive(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Tự động lưu nháp',
@@ -78,7 +78,7 @@ void showCleanbookSettingsDialog({
                     ),
                     value: controller.autoSaveDraft,
                     onChanged: controller.setAutoSaveDraft,
-                  ),
+                  )),
                 ),
                 const SizedBox(height: 8),
 
@@ -87,7 +87,7 @@ void showCleanbookSettingsDialog({
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SwitchListTile.adaptive(
+                      NeoTile(child: SwitchListTile.adaptive(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(
@@ -101,7 +101,7 @@ void showCleanbookSettingsDialog({
                         ),
                         value: controller.errorMemoryAutoApply,
                         onChanged: controller.setErrorMemoryAutoApply,
-                      ),
+                      )),
                       const SizedBox(height: 4),
                       Row(
                         children: [
@@ -171,7 +171,6 @@ void showCleanbookSettingsDialog({
                           decoration: const InputDecoration(
                             hintText: 'Lọc theo từ lỗi hoặc từ đúng…',
                             isDense: true,
-                            border: OutlineInputBorder(),
                             contentPadding:
                                 EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           ),
@@ -187,7 +186,6 @@ void showCleanbookSettingsDialog({
                               decoration: const InputDecoration(
                                 hintText: 'Từ lỗi',
                                 isDense: true,
-                                border: OutlineInputBorder(),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                               ),
@@ -201,7 +199,6 @@ void showCleanbookSettingsDialog({
                               decoration: const InputDecoration(
                                 hintText: 'Từ đúng',
                                 isDense: true,
-                                border: OutlineInputBorder(),
                                 contentPadding:
                                     EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                               ),
@@ -230,7 +227,7 @@ void showCleanbookSettingsDialog({
                       const SizedBox(height: 8),
                       Container(
                         height: 155,
-                        decoration: BoxDecoration(
+                        decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                           color: neo.paperSurface,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
@@ -338,7 +335,7 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
                 final r = results[idx];
                 return Container(
                   padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
+                  decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                     color: r.passed
                         ? BooknewColors.emeraldGreenSoft
                         : BooknewColors.coralRedSoft,
@@ -429,7 +426,6 @@ void showCleanbookMetadataDialog({
               controller: titleCtrl,
               decoration: const InputDecoration(
                 labelText: 'Tên sách',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -438,7 +434,6 @@ void showCleanbookMetadataDialog({
               controller: authorCtrl,
               decoration: const InputDecoration(
                 labelText: 'Tác giả',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -447,7 +442,6 @@ void showCleanbookMetadataDialog({
               controller: genreCtrl,
               decoration: const InputDecoration(
                 labelText: 'Thể loại (tùy chọn)',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -569,7 +563,7 @@ class _CompactSettingCard extends StatelessWidget {
     final neo = context.neo;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: BoxDecoration(boxShadow: neoDrop(context),
         color: neo.secondaryPaper,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: neo.inkBorder, width: 1.3),

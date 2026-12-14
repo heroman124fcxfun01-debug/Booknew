@@ -171,7 +171,7 @@ class _StudioScreenState extends State<StudioScreen> {
         Container(
           width: 30,
           height: 30,
-          decoration: BoxDecoration(
+          decoration: BoxDecoration(boxShadow: neoDrop(context),
             color: BooknewColors.cobaltBlueSoft,
             shape: BoxShape.circle,
             border: Border.all(color: context.neo.inkBorder, width: 1.4),
@@ -614,7 +614,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
+                      decoration: BoxDecoration(boxShadow: neoDrop(context),
                         color: selected
                             ? BooknewColors.amberGoldSoft
                             : context.neo.secondaryPaper,
@@ -725,7 +725,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 decoration: const InputDecoration(
                   isDense: true,
                   labelText: 'Tên giọng nhân bản',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -736,7 +735,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 decoration: const InputDecoration(
                   isDense: true,
                   labelText: 'Mô tả ngắn (tùy chọn)',
-                  border: OutlineInputBorder(),
                 ),
               ),
               NeoSwitchRow(
@@ -914,7 +912,7 @@ class _StudioScreenState extends State<StudioScreen> {
             ...c.customAmbientTracks.map((t) {
               final selected = s.selectedCustomAmbientId == t.id;
               final playing = c.previewingAmbientKey == t.id;
-              return ListTile(
+              return NeoTile(child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: IconButton(
@@ -947,7 +945,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       selectedCustomAmbientId: t.id,
                       ambientSound: ReaderAmbientSound.custom),
                 ),
-              );
+              ));
             }),
           ],
           const SizedBox(height: 6),

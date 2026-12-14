@@ -853,6 +853,9 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
                       border: InputBorder.none,
+enabledBorder: InputBorder.none,
+focusedBorder: InputBorder.none,
+filled: false,
                       hintText: hintText,
                       hintStyle: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
                       isDense: true,
@@ -1009,7 +1012,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     top: -5,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
+                      decoration: BoxDecoration(boxShadow: neoDrop(context),
                         color: BooknewColors.coralRed,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: neo.inkBorder, width: 1.2),
@@ -1512,7 +1515,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                             Container(
                               width: 40,
                               height: 56,
-                              decoration: BoxDecoration(
+                              decoration: BoxDecoration(boxShadow: neoDrop(context),
                                 color: context.neo.secondaryPaper,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
@@ -1573,7 +1576,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             Text(col.name,
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
-            ListTile(
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.library_add_rounded),
               title: const Text('Thêm / chọn sách trong bộ sưu tập'),
@@ -1586,8 +1589,8 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   onSaveSelection: (ids) => c.setCollectionBooks(col.id, ids),
                 );
               },
-            ),
-            ListTile(
+            )),
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.edit_rounded),
               title: const Text('Đổi tên bộ sưu tập'),
@@ -1599,8 +1602,8 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   onConfirm: (name) => c.renameCollection(col.id, name),
                 );
               },
-            ),
-            ListTile(
+            )),
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.palette_rounded),
               title: const Text('Đổi màu thẻ bộ sưu tập'),
@@ -1612,7 +1615,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   onSelectColor: (argb) => c.updateCollectionColor(col.id, argb),
                 );
               },
-            ),
+            )),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1751,7 +1754,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                           const Divider(height: 10),
                           ...group.books.map((b) {
                             final checked = _selectedDuplicateIds.contains(b.id);
-                            return CheckboxListTile(
+                            return NeoTile(child: CheckboxListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               activeColor: BooknewColors.coralRed,
@@ -1772,7 +1775,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                                   _selectedDuplicateIds.add(b.id);
                                 }
                               }),
-                            );
+                            ));
                           }),
                         ],
                       ),
@@ -1822,7 +1825,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               autofocus: true,
               decoration: const InputDecoration(
                 hintText: 'Ví dụ: Tiên hiệp, Trinh thám…',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
             ),

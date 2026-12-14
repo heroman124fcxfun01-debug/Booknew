@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
@@ -180,7 +181,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
+                              decoration: BoxDecoration(boxShadow: neoDrop(context),
                                 color: connected
                                     ? BooknewColors.emeraldGreenSoft
                                     : neo.secondaryPaper,
@@ -278,7 +279,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                   Container(
                                     width: 40,
                                     height: 40,
-                                    decoration: BoxDecoration(
+                                    decoration: BoxDecoration(boxShadow: neoDrop(context),
                                       color: BooknewColors.amberGoldSoft,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
@@ -412,7 +413,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
+                decoration: BoxDecoration(boxShadow: neoDrop(context),
                   color: BooknewColors.cobaltBlueSoft,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: neo.inkBorder, width: 1.3),
@@ -479,7 +480,6 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   isDense: true,
                   labelText: 'Dropbox Access Token',
                   hintText: 'Chỉ lưu tạm trong RAM phiên làm việc',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -519,7 +519,6 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   isDense: true,
                   labelText: 'URL máy chủ WebDAV (https://...)',
                   hintText: 'vd: https://dav.koofr.net/content/Booknew',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
@@ -531,7 +530,6 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                       decoration: const InputDecoration(
                         isDense: true,
                         labelText: 'Tài khoản',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -543,7 +541,6 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                       decoration: const InputDecoration(
                         isDense: true,
                         labelText: 'Mật khẩu ứng dụng',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -583,14 +580,14 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           ],
 
           const Divider(height: 18),
-          SwitchListTile.adaptive(
+          NeoTile(child: SwitchListTile.adaptive(
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: const Text('Tự động đồng bộ vị trí trang đọc',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
             value: c.autoSyncPosition,
             onChanged: c.setAutoSyncPosition,
-          ),
+          )),
           const SizedBox(height: 6),
           NeoPrimaryButton(
             text: 'Đồng bộ file sách & dữ liệu',
@@ -678,7 +675,7 @@ class _SelectiveSyncOverlay extends StatelessWidget {
                         itemCount: items.length,
                         itemBuilder: (_, i) {
                           final it = items[i];
-                          return CheckboxListTile(
+                          return NeoTile(child: CheckboxListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             value: it.selected,
@@ -693,7 +690,7 @@ class _SelectiveSyncOverlay extends StatelessWidget {
                               '${it.subtitle} · ${formatCloudBytes(it.sizeBytes)}',
                               style: const TextStyle(fontSize: 11),
                             ),
-                          );
+                          ));
                         },
                       ),
                     ),

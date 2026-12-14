@@ -234,7 +234,7 @@ Future<void> showReaderSearchSheet({
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (_, i) {
                           final m = results[i];
-                          return ListTile(
+                          return NeoTile(child: ListTile(
                             dense: true,
                             title: Text(
                               '${m.chapterTitle} · Đoạn #${m.paragraphIndex + 1}',
@@ -253,7 +253,7 @@ Future<void> showReaderSearchSheet({
                               Navigator.of(ctx).pop();
                               onJumpTo(m.chapterIndex, m.paragraphIndex);
                             },
-                          );
+                          ));
                         },
                       ),
               ),
@@ -318,7 +318,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                     itemBuilder: (_, i) {
                       final ch = chapters[i];
                       final active = i == currentChapterIndex;
-                      return ListTile(
+                      return NeoTile(child: ListTile(
                         dense: true,
                         leading: CircleAvatar(
                           radius: 13,
@@ -353,7 +353,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                           Navigator.of(ctx).pop();
                           onJumpTo(i, 0);
                         },
-                      );
+                      ));
                     },
                   ),
 
@@ -371,7 +371,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (_, i) {
                             final bm = bookmarks[i];
-                            return ListTile(
+                            return NeoTile(child: ListTile(
                               dense: true,
                               leading: const Icon(Icons.bookmark_rounded,
                                   color: BooknewColors.amberGold),
@@ -399,7 +399,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                                 Navigator.of(ctx).pop();
                                 onJumpTo(bm.chapterIndex, bm.paragraphIndex);
                               },
-                            );
+                            ));
                           },
                         ),
 
@@ -417,7 +417,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (_, i) {
                             final n = notes[i];
-                            return ListTile(
+                            return NeoTile(child: ListTile(
                               dense: true,
                               leading: const Icon(Icons.sticky_note_2_rounded,
                                   color: BooknewColors.emeraldGreen),
@@ -444,7 +444,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                                 Navigator.of(ctx).pop();
                                 onJumpTo(n.chapterIndex, n.paragraphIndex);
                               },
-                            );
+                            ));
                           },
                         ),
                 ],
@@ -669,7 +669,7 @@ Future<void> showReaderAppearanceSheet({
                         child: Container(
                           width: 72,
                           padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
+                          decoration: BoxDecoration(boxShadow: neoDrop(context),
                             color: t.background,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
@@ -967,7 +967,7 @@ Future<void> showReaderAudioSettingsSheet({
                       style: TextStyle(fontSize: 11.5),
                     )
                   else
-                    ...audioController.characters.map((ch) => ListTile(
+                    ...audioController.characters.map((ch) => NeoTile(child: ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           title: Text('${ch.name} (${ch.dialogueCount} thoại)',
@@ -988,7 +988,7 @@ Future<void> showReaderAudioSettingsSheet({
                                   .assignVoiceToCharacter(ch.name, v),
                             ),
                           ),
-                        )),
+                        ))),
 
                   const Divider(height: 20),
                   // 5. Pronunciation Dictionary
@@ -1004,7 +1004,6 @@ Future<void> showReaderAudioSettingsSheet({
                           decoration: const InputDecoration(
                             isDense: true,
                             hintText: 'Từ gốc (vd: Harry)',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -1015,7 +1014,6 @@ Future<void> showReaderAudioSettingsSheet({
                           decoration: const InputDecoration(
                             isDense: true,
                             hintText: 'Đọc là (vd: Ha-ri)',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -1051,7 +1049,7 @@ Future<void> showReaderAudioSettingsSheet({
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ...audioController.pronunciationRules.map((r) => ListTile(
+                  ...audioController.pronunciationRules.map((r) => NeoTile(child: ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(
@@ -1069,7 +1067,7 @@ Future<void> showReaderAudioSettingsSheet({
                           onPressed: () =>
                               audioController.deletePronunciationRule(r.id),
                         ),
-                      )),
+                      ))),
                       ],
                     ),
                   ),

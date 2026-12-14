@@ -254,6 +254,9 @@ Future<WdeScanRequest?> showWdeScanConfig(
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 decoration: InputDecoration(
                   border: InputBorder.none,
+enabledBorder: InputBorder.none,
+focusedBorder: InputBorder.none,
+filled: false,
                   icon: Icon(icon, color: BooknewColors.cobaltBlue),
                   suffixText: suffix,
                 ),
@@ -596,7 +599,7 @@ Future<void> showWdeReadingSheet(
                               child: Container(
                                 width: 46,
                                 height: 46,
-                                decoration: BoxDecoration(
+                                decoration: BoxDecoration(boxShadow: neoDrop(ctx),
                                   color: t.background,
                                   shape: BoxShape.circle,
                                   image: t.textureAsset == null

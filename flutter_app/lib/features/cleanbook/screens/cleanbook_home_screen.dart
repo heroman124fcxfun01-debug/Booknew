@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
@@ -406,7 +407,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   trailing: Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
+                                    decoration: BoxDecoration(boxShadow: neoDrop(context),
                                       color: BooknewColors.amberGold,
                                       borderRadius: BorderRadius.circular(99),
                                       border: Border.all(color: neo.inkBorder),
@@ -644,7 +645,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       Container(
                                         width: 42,
                                         height: 42,
-                                        decoration: BoxDecoration(
+                                        decoration: BoxDecoration(boxShadow: neoDrop(context),
                                           color: isDraft
                                               ? BooknewColors.amberGoldSoft
                                               : BooknewColors.emeraldGreenSoft,
@@ -746,7 +747,7 @@ class _FeaturePill extends StatelessWidget {
           width: size,
           height: size,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: BoxDecoration(boxShadow: neoDrop(context),
             color: fill,
             shape: BoxShape.circle,
             border: Border.all(color: neo.inkBorder, width: 1.1),

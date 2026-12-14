@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
@@ -460,7 +461,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
-            ListTile(
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.edit_rounded),
               title: const Text('Sửa thông tin & bìa sách nói'),
@@ -498,8 +499,8 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                   },
                 );
               },
-            ),
-            ListTile(
+            )),
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.replay_rounded),
               title: const Text('Đặt lại tiến độ nghe từ đầu'),
@@ -507,8 +508,8 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                 Navigator.of(ctx).pop();
                 c.resetAudiobookProgress(item.id);
               },
-            ),
-            ListTile(
+            )),
+            NeoTile(child: ListTile(
               dense: true,
               leading: const Icon(Icons.file_upload_rounded),
               title: const Text('Xuất / Chia sẻ tệp âm thanh'),
@@ -516,7 +517,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                 Navigator.of(ctx).pop();
                 c.exportAudiobook(item);
               },
-            ),
+            )),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
