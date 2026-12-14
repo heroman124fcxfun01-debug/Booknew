@@ -14,35 +14,22 @@ class VieNeuVoiceInfo {
   final bool isCustom;
 }
 
-/// Gọi bộ máy giọng VieNeu v3 Turbo viết bằng Kotlin (hiện chỉ có trên Android).
+/// Cổng gọi giọng VieNeu v3 Turbo. Bộ máy đang được viết lại bằng Dart
+/// (chạy chung Android và iOS) nên hiện chưa đọc được.
 class VieNeuBridge {
   VieNeuBridge._();
 
   static const String prefVoiceKey = 'booknew_vieneu_voice';
   static const String defaultVoice = 'Hải Đăng';
+  static const String notReady =
+      'Giọng VieNeu đang được viết lại bằng Dart, chưa dùng được';
 
-  static const MethodChannel _channel = MethodChannel('booknew/vieneu');
-  static const EventChannel _eventChannel =
-      EventChannel('booknew/vieneu/events');
+  static const Stream<Map<Object?, Object?>> events = Stream.empty();
 
-  static final Stream<Map<Object?, Object?>> events = _eventChannel
-      .receiveBroadcastStream()
-      .map((e) => e as Map<Object?, Object?>)
-      .asBroadcastStream();
-
-  static Future<T?> call<T>(String method, [Map<String, Object?>? args]) =>
-      _channel.invokeMethod<T>(method, args);
-
-  static Future<List<VieNeuVoiceInfo>> voices() async {
-    final raw = await _channel.invokeListMethod<Object?>('voices') ?? const [];
-    return raw.map((e) {
-      final m = e as Map<Object?, Object?>;
-      return VieNeuVoiceInfo(
-        name: m['name'] as String,
-        tag: (m['tag'] as String?) ?? '',
-        description: (m['description'] as String?) ?? '',
-        isCustom: (m['isCustom'] as bool?) ?? false,
-      );
-    }).toList();
+  static Future<T?> call<T>(String method, [Map<String, Object?>? args]) async {
+    if (method == 'stop') return null;
+    throw PlatformException(code: 'vieneu_not_ready', message: notReady);
   }
+
+  static Future<List<VieNeuVoiceInfo>> voices() async => const [];
 }

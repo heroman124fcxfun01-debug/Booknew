@@ -106,7 +106,7 @@ class StudioController extends ChangeNotifier {
     } catch (_) {
       _modelState = const VieNeuModelState(
         phase: VieNeuModelPhase.error,
-        statusText: 'Giọng VieNeu hiện chỉ chạy trên Android',
+        statusText: VieNeuBridge.notReady,
       );
     }
   }
@@ -290,7 +290,11 @@ class StudioController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> downloadVieNeuModels() async {
-    await VieNeuBridge.call<void>('download');
+    try {
+      await VieNeuBridge.call<void>('download');
+    } on PlatformException catch (e) {
+      _toast(e.message ?? VieNeuBridge.notReady);
+    }
   }
 
   Future<void> cancelVieNeuDownload() async {
