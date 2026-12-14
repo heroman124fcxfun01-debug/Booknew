@@ -1,15 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:path_provider/path_provider.dart';
-
-import '../../../services/background_keeper.dart';
 import '../../../theme/app_theme.dart';
 import '../data/wde_scan_text.dart';
-import '../models/wde_models.dart';
+import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../state/wde_controller.dart';
+import '../state/wde_ocr_session.dart';
 
 /// Trình duyệt trong app + nút home ảo: Quét, Quét tiếp, Lưu, Đọc web, Thoát.
 /// Chữ được lấy bằng OCR trên ảnh chụp trang (không đọc HTML).
@@ -31,122 +26,143 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
   InAppWebViewController? _web;
   late final TextEditingController _url =
       TextEditingController(text: widget.initialUrl);
-  final _recognizer = TextRecognizer(script: TextRecognitionScript.latin);
-  final List<WdeScrapedChapter> _chapters = [];
-  String _bookTitle = '';
+  final _session = WdeOcrSession();
+  WdeScanOptions _options = const WdeScanOptions();
   bool _menuOpen = false;
-  bool _busy = false;
-  bool _stop = false;
   bool _readerMode = false;
-  String _status = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _session.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerResume());
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
-    _stop = true;
-    _recognizer.close();
+    _session.removeListener(_refresh);
+    _session.dispose();
     _url.dispose();
     super.dispose();
   }
 
-  void _say(String message) {
-    if (mounted) setState(() => _status = message);
+  Future<void> _offerResume() async {
+    await _session.loadCheckpoint();
+    if (!mounted || _session.chapters.isEmpty) return;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Có bản quét dở'),
+        content: Text(
+            '${_session.bookTitle}: đã có ${_session.chapters.length} chương.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'drop'),
+              child: const Text('Bỏ')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'save'),
+              child: const Text('Lưu luôn')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'more'),
+              child: const Text('Quét tiếp')),
+        ],
+      ),
+    );
+    if (choice == 'drop') await _session.clear();
+    if (choice == 'save') await _save();
+    // Mở lại chương cuối; bấm "Quét tiếp" sẽ tự bỏ qua chương đã có
+    if (choice == 'more') _open(_session.lastUrl);
   }
 
-  Future<int> _js(String source) async {
-    final value = await _web?.evaluateJavascript(source: source);
-    return value is num ? value.round() : 0;
+  Future<void> _startScan({required bool continuous}) async {
+    setState(() => _menuOpen = false);
+    final chosen = await _askOptions(continuous);
+    if (chosen == null || !mounted) return;
+    _options = chosen;
+    await _session.run(chosen, continuous: continuous);
   }
 
-  Future<List<String>> _ocrScreen() async {
-    final bytes = await _web?.takeScreenshot();
-    if (bytes == null) return const [];
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/wde_ocr.png');
-    await file.writeAsBytes(bytes, flush: true);
-    final result =
-        await _recognizer.processImage(InputImage.fromFilePath(file.path));
-    final lines = [for (final b in result.blocks) ...b.lines]
-      ..sort((a, b) => a.boundingBox.top.compareTo(b.boundingBox.top));
-    return [for (final l in lines) l.text];
+  Future<WdeScanOptions?> _askOptions(bool continuous) {
+    var mode = _options.mode;
+    var count = _options.chapters;
+    var minutes = _options.maxMinutes;
+    var delay = _options.delayMs;
+    Widget row<T>(String title, List<T> values, T selected,
+            String Function(T) label, ValueChanged<T> onChanged) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 4),
+              NeoDropletSegmented<T>(
+                values: values,
+                selected: selected,
+                labelOf: label,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        );
+    return showModalBottomSheet<WdeScanOptions>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row<WdeTurnMode>('Kiểu trang', WdeTurnMode.values, mode,
+                  (v) => v.label, (v) => set(() => mode = v)),
+              if (continuous) ...[
+                row<int>('Số chương', const [10, 50, 200, 0], count,
+                    (v) => v == 0 ? 'Hết' : '$v', (v) => set(() => count = v)),
+                row<int>('Hẹn giờ dừng', const [10, 20, 30, 60, 0], minutes,
+                    (v) => v == 0 ? 'Không' : "$v'",
+                    (v) => set(() => minutes = v)),
+              ],
+              row<int>('Nghỉ giữa mỗi màn', const [300, 500, 1000, 2000],
+                  delay, (v) => '${v / 1000}s', (v) => set(() => delay = v)),
+              FilledButton(
+                onPressed: () => Navigator.pop(
+                    ctx,
+                    WdeScanOptions(
+                        mode: mode,
+                        chapters: count,
+                        maxMinutes: minutes,
+                        delayMs: delay)),
+                child: const Text('Bắt đầu quét'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  /// Cuộn từ đầu đến cuối trang, mỗi màn hình quét một lần.
-  Future<bool> _scanPage() async {
-    final lines = <String>[];
-    await _js('window.scrollTo(0,0); 0');
-    for (var i = 0; i < 80 && !_stop && mounted; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      appendScreen(lines, await _ocrScreen());
-      _say('Đang quét chương ${_chapters.length + 1} · màn ${i + 1}');
-      final before = await _js('window.scrollY');
-      // Cuộn 75% màn hình để còn phần chồng, không sót dòng
-      await _js('window.scrollBy(0, window.innerHeight * 0.75); 0');
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-      if (await _js('window.scrollY') <= before + 2) break;
-    }
-    final paragraphs = linesToParagraphs(lines);
-    if (paragraphs.isEmpty) return false;
-    final title = (await _web?.getTitle())?.trim() ?? '';
-    if (_bookTitle.isEmpty) _bookTitle = title.split(RegExp(r'[-–|]')).first.trim();
-    _chapters.add(WdeScrapedChapter(
-      index: _chapters.length,
-      title: paragraphs.first.length < 90
-          ? paragraphs.first
-          : 'Chương ${_chapters.length + 1}',
-      paragraphs: paragraphs,
-    ));
-    return true;
-  }
-
-  Future<void> _scan({required bool continuous}) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _stop = false;
-      _menuOpen = false;
-    });
-    BackgroundKeeper.set('wde_ocr', true);
-    try {
-      while (!_stop && mounted) {
-        if (!await _scanPage()) {
-          _say('Không đọc được chữ trên trang này');
-          break;
-        }
-        _say('Đã quét ${_chapters.length} chương');
-        if (!continuous || _stop) break;
-        final before = (await _web?.getUrl())?.toString();
-        final found = await _web?.evaluateJavascript(source: kClickNextChapterJs);
-        if (found != true) {
-          _say('Đã quét ${_chapters.length} chương · không thấy nút sang chương');
-          break;
-        }
-        await Future<void>.delayed(const Duration(seconds: 2));
-        for (var i = 0; i < 30 && (await _web?.isLoading() ?? false); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-        }
-        if ((await _web?.getUrl())?.toString() == before) {
-          _say('Đã quét ${_chapters.length} chương · trang không đổi');
-          break;
-        }
-      }
-    } catch (e) {
-      _say('Lỗi quét: $e');
-    } finally {
-      BackgroundKeeper.set('wde_ocr', false);
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _pickNextButton() async {
+    setState(() => _menuOpen = false);
+    await _web?.evaluateJavascript(source: kPickNextButtonJs);
+    _session.say('Chạm vào nút "chương sau" trên trang');
   }
 
   Future<void> _save() async {
-    if (_chapters.isEmpty) {
-      _say('Chưa quét được chương nào');
+    if (_session.chapters.isEmpty) {
+      _session.say('Chưa quét được chương nào');
       return;
     }
-    final name = TextEditingController(text: _bookTitle);
+    final name = TextEditingController(text: _session.bookTitle);
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Lưu ${_chapters.length} chương'),
+        title: Text('Lưu ${_session.chapters.length} chương'),
         content: TextField(
           controller: name,
           decoration: const InputDecoration(labelText: 'Tên sách'),
@@ -163,14 +179,11 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     if (title == null) return;
     final ok = await widget.controller.saveScannedBook(
       title.isEmpty ? 'Truyện quét web' : title,
-      _url.text,
-      List.of(_chapters),
+      _session.lastUrl,
+      List.of(_session.chapters),
     );
-    if (ok) {
-      _chapters.clear();
-      _bookTitle = '';
-    }
-    _say(ok ? 'Đã lưu vào Thư viện' : 'Lưu thất bại');
+    if (ok) await _session.clear();
+    _session.say(ok ? 'Đã lưu vào Thư viện' : 'Lưu thất bại');
   }
 
   /// Ẩn menu, quảng cáo và phóng chữ để đọc / quét dễ hơn.
@@ -240,7 +253,12 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_session.busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _session.say('Đang quét, bấm tạm dừng trước khi thoát');
+      },
+      child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -273,10 +291,12 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                 ),
               ],
             ),
-            if (_status.isNotEmpty)
+            if (_session.status.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.all(4),
-                child: Text(_status, style: const TextStyle(fontSize: 12)),
+                child: Text(_session.status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12)),
               ),
             // Nút nằm ngoài vùng chụp của WebView nên không lọt vào chữ quét
             Expanded(
@@ -285,7 +305,18 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                   InAppWebView(
                     initialUrlRequest:
                         URLRequest(url: WebUri(widget.initialUrl)),
-                    onWebViewCreated: (c) => _web = c,
+                    onWebViewCreated: (c) {
+                      _web = c;
+                      _session.web = c;
+                      c.addJavaScriptHandler(
+                        handlerName: 'pickNext',
+                        callback: (args) {
+                          if (args.isNotEmpty) {
+                            _session.rememberNextButton('${args.first}');
+                          }
+                        },
+                      );
+                    },
                     onLoadStop: (c, url) {
                       if (url == null) return;
                       _url.text = url.toString();
@@ -300,14 +331,18 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                       children: [
                         if (_menuOpen) ...[
                           _action('Quét', Icons.auto_awesome_rounded,
-                              Colors.blue, () => _scan(continuous: false)),
+                              Colors.blue,
+                              () => _startScan(continuous: false)),
                           _action('Quét tiếp', Icons.library_add_rounded,
-                              Colors.amber, () => _scan(continuous: true)),
-                          _action('Lưu (${_chapters.length})',
+                              Colors.amber,
+                              () => _startScan(continuous: true)),
+                          _action('Lưu (${_session.chapters.length})',
                               Icons.save_rounded, Colors.black87, () {
                             setState(() => _menuOpen = false);
                             _save();
                           }),
+                          _action('Chọn nút', Icons.ads_click_rounded,
+                              Colors.green, _pickNextButton),
                           _action('Đọc web', Icons.menu_book_rounded,
                               Colors.blue, _toggleReaderMode),
                           _action('Thoát', Icons.close_rounded, Colors.red,
@@ -315,14 +350,13 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                         ],
                         FloatingActionButton(
                           onPressed: () {
-                            if (_busy) {
-                              _stop = true;
-                              _say('Đang dừng…');
+                            if (_session.busy) {
+                              _session.stop();
                             } else {
                               setState(() => _menuOpen = !_menuOpen);
                             }
                           },
-                          child: Icon(_busy
+                          child: Icon(_session.busy
                               ? Icons.pause_rounded
                               : Icons.adjust_rounded),
                         ),
@@ -335,6 +369,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
