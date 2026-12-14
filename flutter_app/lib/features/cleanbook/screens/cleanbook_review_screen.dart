@@ -10,6 +10,7 @@ import '../widgets/cleanbook_save_flow.dart';
 import '../../../services/source_names.dart';
 import '../widgets/suspicious_review_section.dart';
 import 'manual_editor_screen.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 enum _ReviewTab { all, spelling, suspicious, diffs }
 
@@ -141,7 +142,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
           author: 'Chưa rõ tác giả',
         );
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ReadingPageRoute<void>(
         builder: (_) => ManualEditorScreen(
           cleanbookController: c,
           initialMetadata: meta,

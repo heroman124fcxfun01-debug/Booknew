@@ -10,6 +10,7 @@ import '../features/extensions/ext_store.dart';
 import '../features/wde/screens/wde_browser_screen.dart';
 import '../features/wde/state/wde_controller.dart';
 import '../features/wde/state/wde_ocr_session.dart';
+import '../features/settings/widgets/reading_surface.dart';
 
 const _portName = 'booknew_wde_actions';
 
@@ -73,7 +74,7 @@ class WdeNotice {
           await session.saveToLibrary(controller, session.bookTitle);
         case 'open':
           if (WdeBrowserScreen.openCount > 0) return;
-          navigator.currentState?.push(MaterialPageRoute<void>(
+          navigator.currentState?.push(ReadingPageRoute<void>(
             builder: (_) => WdeBrowserScreen(
               controller: controller,
               initialUrl: session.lastUrl.isEmpty

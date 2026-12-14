@@ -641,7 +641,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.neo.secondaryPaper,
+      backgroundColor: context.neo.solidSecondary,
       body: SafeArea(
         child: AnimatedBuilder(
           animation: store,

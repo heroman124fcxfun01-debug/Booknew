@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import '../features/settings/data/app_appearance.dart';
+import '../features/settings/widgets/app_background.dart';
 import 'app_colors.dart';
 import 'neo_shapes.dart';
 
@@ -51,6 +52,25 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
     subtleBorder: Color(0xFF2C2C2E),
     dividerColor: Color(0xFF262629),
   );
+
+  /// Nền đặc cho hộp thoại và bảng trượt, kể cả khi người dùng để bảng trong.
+  Color get solidPaper => paperSurface.withValues(alpha: 1);
+  Color get solidSecondary => secondaryPaper.withValues(alpha: 1);
+
+  /// Màu bóng đổ: bảng càng trong thì bóng càng nhạt để không lộ qua mặt bảng.
+  Color get dropInk => inkBorder.withValues(
+      alpha: inkBorder.a * paperSurface.a * paperSurface.a * paperSurface.a);
+
+  /// Bản trong suốt của các bảng theo mức người dùng chọn.
+  NeoBrutalistTokens translucent(double opacity) => opacity >= 1
+      ? this
+      : copyWith(
+          paperSurface: paperSurface.withValues(alpha: opacity),
+          secondaryPaper: secondaryPaper.withValues(alpha: opacity),
+          lowerSheetEdge: lowerSheetEdge.withValues(alpha: opacity),
+          hardShadow:
+              hardShadow.withValues(alpha: opacity * opacity * opacity),
+        );
 
   @override
   NeoBrutalistTokens copyWith({
@@ -125,10 +145,10 @@ class BooknewTheme {
         );
 
     return base.copyWith(
-      // Trang mới trượt ngang vào, trang cũ lùi ra.
+      // Trang mới trượt ngang vào, trang cũ lùi ra; mỗi trang mang nền riêng.
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: BackdropTransitionsBuilder(),
+        TargetPlatform.iOS: BackdropTransitionsBuilder(),
       }),
       // Icon không ghi cỡ riêng sẽ nhỏ gọn, không lấn vào góc bo.
       iconTheme: base.iconTheme.copyWith(size: 20),
@@ -161,12 +181,12 @@ class BooknewTheme {
       cardTheme: base.cardTheme.copyWith(
           color: cs.surface, elevation: 0, shape: shape(14)),
       dialogTheme: base.dialogTheme.copyWith(
-          backgroundColor: neo.paperSurface, elevation: 0, shape: shape(18)),
+          backgroundColor: neo.solidPaper, elevation: 0, shape: shape(18)),
       popupMenuTheme: PopupMenuThemeData(
-          color: neo.paperSurface, elevation: 0, shape: shape(16)),
+          color: neo.solidPaper, elevation: 0, shape: shape(16)),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: neo.paperSurface,
-        modalBackgroundColor: neo.paperSurface,
+        backgroundColor: neo.solidPaper,
+        modalBackgroundColor: neo.solidPaper,
         elevation: 0,
         modalElevation: 0,
         shape: RoundedRectangleBorder(
@@ -194,20 +214,49 @@ class BooknewTheme {
     );
   }
 
+  static ColorScheme _translucent(ColorScheme scheme, double opacity) =>
+      opacity >= 1
+          ? scheme
+          : scheme.copyWith(
+              surface: scheme.surface.withValues(alpha: opacity),
+              surfaceContainerHighest: scheme.surfaceContainerHighest
+                  .withValues(alpha: opacity),
+            );
+
   static SwitchThemeData _neoSwitch(Color ink) => SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Color(0xFFF4F2EE)),
         trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
       );
 
-  // Dựng một lần: tạo mới mỗi lần vẽ lại làm Flutter chạy lại hiệu ứng đổi
-  // theme cho toàn app, gây đơ giật.
-  static final ThemeData _lightTheme = _buildLight();
-  static final ThemeData _darkTheme = _buildDark();
-  static ThemeData light() => _lightTheme;
-  static ThemeData dark() => _darkTheme;
+  // Chỉ dựng lại khi tùy chỉnh đổi: tạo mới mỗi lần vẽ lại làm Flutter chạy
+  // lại hiệu ứng đổi theme cho toàn app, gây đơ giật.
+  static final Map<String, (String, ThemeData)> _cache = {};
 
-  static ThemeData _buildLight() {
-    const scheme = ColorScheme.light(
+  static ThemeData light() => of(Brightness.light);
+  static ThemeData dark() => of(Brightness.dark);
+
+  /// [solid]: bảng nền đặc, dùng cho trang đọc và sửa sách.
+  static ThemeData of(Brightness brightness, {bool solid = false}) {
+    final appearance = AppAppearance.instance;
+    final slot = '${brightness.name}$solid';
+    final key = appearance.themeKey;
+    final cached = _cache[slot];
+    if (cached != null && cached.$1 == key) return cached.$2;
+
+    final opacity = solid ? 1.0 : appearance.panelOpacity;
+    // Có ảnh nền thì trang để trong, nền do AppBackground vẽ phía sau.
+    final scaffold = appearance.hasImage && !solid
+        ? Colors.transparent
+        : appearance.baseColor(brightness);
+    final data = brightness == Brightness.dark
+        ? _buildDark(appearance.fontFamily, opacity, scaffold)
+        : _buildLight(appearance.fontFamily, opacity, scaffold);
+    _cache[slot] = (key, data);
+    return data;
+  }
+
+  static ThemeData _buildLight(String font, double opacity, Color scaffold) {
+    const colors = ColorScheme.light(
       primary: BooknewColors.cobaltBlue,
       onPrimary: Colors.white,
       primaryContainer: BooknewColors.cobaltBlueSoft,
@@ -232,13 +281,14 @@ class BooknewTheme {
       outlineVariant: BooknewColors.lightSeparator,
     );
 
+    final tokens = NeoBrutalistTokens.light.translucent(opacity);
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: 'BeVietnamPro',
+      fontFamily: font,
       brightness: Brightness.light,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: BooknewColors.lightBackground,
-      extensions: const [NeoBrutalistTokens.light],
+      colorScheme: _translucent(colors, opacity),
+      scaffoldBackgroundColor: scaffold,
+      extensions: [tokens],
       splashFactory: InkSparkle.splashFactory,
       switchTheme: _neoSwitch(NeoBrutalistTokens.light.inkBorder),
       sliderTheme: const SliderThemeData(
@@ -246,11 +296,11 @@ class BooknewTheme {
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
       ),
     );
-    return _raised(base, NeoBrutalistTokens.light);
+    return _raised(base, tokens);
   }
 
-  static ThemeData _buildDark() {
-    const scheme = ColorScheme.dark(
+  static ThemeData _buildDark(String font, double opacity, Color scaffold) {
+    const colors = ColorScheme.dark(
       primary: BooknewColors.darkBlue,
       onPrimary: Colors.white,
       primaryContainer: BooknewColors.darkBlueSoft,
@@ -275,13 +325,14 @@ class BooknewTheme {
       outlineVariant: BooknewColors.darkSeparator,
     );
 
+    final tokens = NeoBrutalistTokens.dark.translucent(opacity);
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: 'BeVietnamPro',
+      fontFamily: font,
       brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: BooknewColors.darkBackground,
-      extensions: const [NeoBrutalistTokens.dark],
+      colorScheme: _translucent(colors, opacity),
+      scaffoldBackgroundColor: scaffold,
+      extensions: [tokens],
       splashFactory: InkSparkle.splashFactory,
       switchTheme: _neoSwitch(NeoBrutalistTokens.dark.inkBorder),
       sliderTheme: const SliderThemeData(
@@ -289,6 +340,6 @@ class BooknewTheme {
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
       ),
     );
-    return _raised(base, NeoBrutalistTokens.dark);
+    return _raised(base, tokens);
   }
 }

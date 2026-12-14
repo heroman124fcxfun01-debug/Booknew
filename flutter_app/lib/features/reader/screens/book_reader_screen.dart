@@ -27,6 +27,7 @@ import '../widgets/reader_overlays.dart';
 import '../widgets/reader_page_turn_engine.dart';
 import '../services/translation_service.dart';
 import 'comic_reader_view.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Complete Advanced Book Reader Screen ported from `BookReaderScreen.kt`:
 /// - 11 Paper Themes + Custom Photo Background + Procedural Paper Grain
@@ -543,7 +544,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         .toList();
     if (!mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ReadingPageRoute<void>(
         builder: (_) => ManualEditorScreen(
           cleanbookController: cleanbook,
           initialMetadata: CleanbookMetadata(

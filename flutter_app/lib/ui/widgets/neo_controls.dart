@@ -16,14 +16,14 @@ BoxDecoration neoRaised(BuildContext context,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: ink, width: 1.5),
     boxShadow: enabled
-        ? [BoxShadow(color: neo.inkBorder, offset: const Offset(2, 3))]
+        ? [BoxShadow(color: neo.dropInk, offset: const Offset(2, 3))]
         : null,
   );
 }
 
 /// Bóng cứng cho các ô tự vẽ.
 List<BoxShadow> neoDrop(BuildContext context) =>
-    [BoxShadow(color: context.neo.inkBorder, offset: const Offset(2, 3))];
+    [BoxShadow(color: context.neo.dropInk, offset: const Offset(2, 3))];
 
 /// Nút tròn giọt nước.
 class NeoDropletButton extends StatelessWidget {

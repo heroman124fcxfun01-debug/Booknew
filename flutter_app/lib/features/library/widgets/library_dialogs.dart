@@ -3,141 +3,10 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../../../ui/widgets/neo_controls.dart';
+import '../../settings/data/app_appearance.dart';
 import '../models/library_models.dart';
 import '../state/library_controller.dart';
 import 'book_cover_studio.dart';
-
-/// 1. Library Info & Stats Dialog (books/collections count, Dark mode toggle, offline legal cards).
-void showLibraryInfoStatsDialog({
-  required BuildContext context,
-  required LibraryController controller,
-  required VoidCallback onOpenReaderSettings,
-}) {
-  showNeoFloatingDialog(
-    context: context,
-    builder: (ctx) => AnimatedBuilder(
-      animation: controller,
-      builder: (ctx, _) {
-        final totalChapters =
-            controller.books.fold<int>(0, (sum, b) => sum + b.chapterCount);
-        final completed = controller.books
-            .where((b) => b.readingStatus == BookReadingStatus.completed || b.progressPercent >= 100)
-            .length;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(boxShadow: neoDrop(ctx),
-                      color: BooknewColors.amberGold,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: ctx.neo.inkBorder, width: 1.5),
-                    ),
-                    child: const Icon(Icons.auto_stories_rounded,
-                        size: 16, color: BooknewColors.neoInkLight),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Booknew · Thư viện sách',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                        Text('Phiên bản 2.0 · Ngoại tuyến 100%',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF71717A))),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _StatChip(label: 'Sách', value: '${controller.books.length}'),
-                  const SizedBox(width: 8),
-                  _StatChip(label: 'Bộ sưu tập', value: '${controller.collections.length}'),
-                  const SizedBox(width: 8),
-                  _StatChip(label: 'Hoàn thành', value: '$completed'),
-                  const SizedBox(width: 8),
-                  _StatChip(label: 'Chương', value: '$totalChapters'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              NeoTile(child: SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                title: const Text('Giao diện tối (Dark Mode)',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                value: controller.isDarkMode,
-                onChanged: controller.setDarkMode,
-              )),
-              const NeoTile(child: ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text('Chính sách quyền riêng tư (Offline 100%)',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Booknew vận hành hoàn toàn ngoại tuyến ngay trên thiết bị. Toàn bộ sách, tiến độ đọc, bộ sưu tập và sách nói chỉ lưu cục bộ trong bộ nhớ máy.',
-                      style: TextStyle(fontSize: 11.5, height: 1.4),
-                    ),
-                  ),
-                ],
-              )),
-              const SizedBox(height: 10),
-              NeoSurfacePillButton(
-                text: 'Cài đặt đọc sách chung',
-                leadingIcon: const Icon(Icons.settings_rounded, size: 16),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  onOpenReaderSettings();
-                },
-              ),
-              const SizedBox(height: 8),
-              NeoPrimaryButton(
-                text: 'Đóng',
-                onTap: () => Navigator.of(ctx).pop(),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(boxShadow: neoDrop(context),
-          color: neo.secondaryPaper,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: neo.inkBorder, width: 1.2),
-        ),
-        child: Column(
-          children: [
-            Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-            Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// 2. Sort, Read Status Filter & 5-Mode View Selector Bottom Sheet.
 void showLibrarySortFilterSheet({
@@ -152,7 +21,8 @@ void showLibrarySortFilterSheet({
 }) {
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    backgroundColor:
+        AppAppearance.instance.baseColor(Theme.of(context).brightness),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -287,7 +157,8 @@ void showReaderGeneralSettingsSheet({
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    backgroundColor:
+        AppAppearance.instance.baseColor(Theme.of(context).brightness),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

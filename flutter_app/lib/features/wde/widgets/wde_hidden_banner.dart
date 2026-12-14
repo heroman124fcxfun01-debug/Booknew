@@ -5,6 +5,7 @@ import '../../../ui/widgets/neo_controls.dart';
 import '../screens/wde_browser_screen.dart';
 import '../state/wde_controller.dart';
 import '../state/wde_ocr_session.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Hiện ở tab WDE khi đang quét ẩn hoặc còn chương quét chưa lưu.
 class WdeHiddenScanBanner extends StatelessWidget {
@@ -47,7 +48,7 @@ class WdeHiddenScanBanner extends StatelessWidget {
               NeoPrimaryButton(
                 text: 'Xem trong trình duyệt',
                 height: 40,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                onTap: () => Navigator.of(context).push(ReadingPageRoute<void>(
                   builder: (_) => WdeBrowserScreen(
                     controller: controller,
                     initialUrl: session.lastUrl.isEmpty

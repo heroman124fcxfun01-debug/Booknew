@@ -13,6 +13,9 @@ import 'features/studio/state/studio_controller.dart';
 import 'features/sync/state/cloud_sync_controller.dart';
 import 'features/wde/screens/wde_screen.dart';
 import 'features/wde/state/wde_controller.dart';
+import 'features/settings/data/app_appearance.dart';
+import 'features/settings/widgets/app_scale.dart';
+import 'features/settings/widgets/reading_surface.dart';
 import 'theme/app_theme.dart';
 import 'ui/widgets/floating_bottom_nav_bar.dart';
 import 'ui/widgets/vinyl_disc.dart';
@@ -37,6 +40,8 @@ Future<void> main() async {
       options: const {AVAudioSessionOptions.mixWithOthers},
     ),
   ));
+
+  await AppAppearance.instance.load();
 
   final libraryController = LibraryController();
   await libraryController.initialize();
@@ -124,67 +129,74 @@ class BooknewApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DarkModeWatcher(
-      controller: libraryController,
+    final appearance = AppAppearance.instance;
+    final home = _Watch(
+      listenable: libraryController,
+      select: () => libraryController.isDarkMode,
+      builder: () => BooknewHomeShell(
+        libraryController: libraryController,
+        cleanbookController: cleanbookController,
+        studioController: studioController,
+        wdeController: wdeController,
+        cloudSyncController: cloudSyncController,
+      ),
+    );
+    return _Watch(
+      listenable: Listenable.merge([libraryController, appearance]),
+      select: () => (libraryController.isDarkMode, appearance.themeKey),
       builder: () => MaterialApp(
-          navigatorKey: appNavigator,
-          title: 'Booknew',
-          debugShowCheckedModeBanner: false,
-          // Khóa cỡ chữ hệ thống ở 1.0 như bản cũ để chữ không tràn khung.
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler:
-                  MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0),
-            ),
-            child: child!,
-          ),
-          theme: BooknewTheme.light(),
-          darkTheme: BooknewTheme.dark(),
-          themeMode:
-              libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: _DarkModeWatcher(
-            controller: libraryController,
-            builder: () => BooknewHomeShell(
-            libraryController: libraryController,
-            cleanbookController: cleanbookController,
-            studioController: studioController,
-            wdeController: wdeController,
-            cloudSyncController: cloudSyncController,
-          ),
-          ),
-        ),
+        navigatorKey: appNavigator,
+        title: 'Booknew',
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => AppScale(child: child!),
+        theme: BooknewTheme.light(),
+        darkTheme: BooknewTheme.dark(),
+        themeMode:
+            libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+        home: home,
+      ),
     );
   }
 }
 
-/// Chỉ dựng lại phần con khi đổi sáng/tối, không phải mỗi lần thư viện đổi.
-class _DarkModeWatcher extends StatefulWidget {
-  const _DarkModeWatcher({required this.controller, required this.builder});
+/// Chỉ dựng lại phần con khi giá trị được chọn đổi, không phải mỗi lần thư
+/// viện báo thay đổi.
+class _Watch extends StatefulWidget {
+  const _Watch({
+    required this.listenable,
+    required this.select,
+    required this.builder,
+  });
 
-  final LibraryController controller;
+  final Listenable listenable;
+  final Object Function() select;
   final Widget Function() builder;
 
   @override
-  State<_DarkModeWatcher> createState() => _DarkModeWatcherState();
+  State<_Watch> createState() => _WatchState();
 }
 
-class _DarkModeWatcherState extends State<_DarkModeWatcher> {
-  late bool _dark = widget.controller.isDarkMode;
+class _WatchState extends State<_Watch> {
+  // Phải đọc ngay trong initState: để 'late' tự đọc thì lần đổi đầu tiên
+  // đọc trúng giá trị mới và không dựng lại.
+  late Object _value;
 
   void _check() {
-    if (widget.controller.isDarkMode == _dark) return;
-    setState(() => _dark = widget.controller.isDarkMode);
+    final next = widget.select();
+    if (next == _value) return;
+    setState(() => _value = next);
   }
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_check);
+    _value = widget.select();
+    widget.listenable.addListener(_check);
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_check);
+    widget.listenable.removeListener(_check);
     super.dispose();
   }
 
@@ -232,7 +244,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        ReadingPageRoute<void>(
           builder: (_) => AdvancedBookReaderScreen(
             book: targetBook,
             libraryController: widget.libraryController,

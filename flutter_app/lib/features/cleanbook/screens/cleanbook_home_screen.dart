@@ -8,6 +8,7 @@ import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
 import 'cleanbook_processing_screen.dart';
 import 'manual_editor_screen.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Full Cleanbook Home Screen ported from `MainScreen.kt`:
 /// - Header: BOOKNEW brand, Info (!), Dark Mode toggle, Cleanbook Settings
@@ -217,7 +218,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                   return;
                 }
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  ReadingPageRoute<void>(
                     builder: (_) => ManualEditorScreen(
                       cleanbookController: c,
                       initialMetadata: draft.metadata,

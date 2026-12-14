@@ -587,12 +587,12 @@ Future<T?> showNeoFloatingDialog<T>({
                 padding: const EdgeInsets.only(right: 5, bottom: 5),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: neo.paperSurface,
+                    color: neo.solidPaper,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: neo.inkBorder, width: 1.8),
                     boxShadow: [
                       BoxShadow(
-                        color: neo.hardShadow,
+                        color: neo.inkBorder,
                         offset: const Offset(5, 5),
                         blurRadius: 0,
                       ),

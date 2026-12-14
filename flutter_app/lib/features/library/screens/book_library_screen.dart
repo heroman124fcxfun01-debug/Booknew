@@ -15,6 +15,8 @@ import '../widgets/library_audiobooks_section.dart';
 import '../widgets/library_book_cover.dart';
 import '../widgets/library_dialogs.dart';
 import '../widgets/library_view_modes.dart';
+import '../../settings/widgets/library_info_dialog.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Complete Book Library Screen ("Thư viện sách") ported from `BookLibraryScreen.kt`.
 /// Includes:
@@ -177,7 +179,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
   void _openBookReader(LibraryBook book) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ReadingPageRoute<void>(
         builder: (_) => AdvancedBookReaderScreen(
           book: book,
           libraryController: widget.controller,

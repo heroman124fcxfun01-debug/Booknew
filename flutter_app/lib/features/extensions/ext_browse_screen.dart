@@ -10,6 +10,7 @@ import 'ext_job_dialog.dart';
 import 'ext_reader_screen.dart';
 import 'ext_store.dart';
 import 'ext_widgets.dart';
+import '../settings/widgets/reading_surface.dart';
 
 /// Trang của một nguồn: các danh mục, tìm kiếm, lưới truyện.
 class ExtBrowseScreen extends StatefulWidget {
@@ -141,7 +142,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.neo.secondaryPaper,
+      backgroundColor: context.neo.solidSecondary,
       body: SafeArea(
         child: Column(
           children: [
@@ -313,7 +314,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   void _read(int index) {
     final chapters = _chapters;
     if (chapters == null || chapters.isEmpty) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(ReadingPageRoute<void>(
       builder: (_) => ExtReaderScreen(
         ext: widget.ext,
         item: item,
@@ -371,7 +372,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   Widget build(BuildContext context) {
     final chapters = _chapters;
     return Scaffold(
-      backgroundColor: context.neo.secondaryPaper,
+      backgroundColor: context.neo.solidSecondary,
       body: SafeArea(
         child: AnimatedBuilder(
           animation: store,

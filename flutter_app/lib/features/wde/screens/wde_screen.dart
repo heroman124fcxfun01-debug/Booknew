@@ -11,6 +11,7 @@ import '../state/wde_ocr_session.dart';
 import '../widgets/wde_hidden_banner.dart';
 import '../widgets/wde_browser_widgets.dart';
 import 'wde_browser_screen.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Complete Tab 4: Cộng đồng & WDE (Web Download EPUB) ported from `WdeScreen.kt`.
 class WdeScreen extends StatefulWidget {
@@ -145,7 +146,7 @@ class _WdeScreenState extends State<WdeScreen> {
   void _openBrowser(WdeController c, {String? url}) {
     final tab = c.tabs.firstWhere((t) => t.id == c.activeTabId,
         orElse: () => c.tabs.first);
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(ReadingPageRoute<void>(
       builder: (_) => WdeBrowserScreen(
         controller: c,
         initialUrl: url ?? tab.url,
