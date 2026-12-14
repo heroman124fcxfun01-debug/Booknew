@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
-import '../../library/models/library_models.dart';
+import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../studio/services/vieneu_bridge.dart';
 import '../models/reader_models.dart';
 import '../../../services/background_keeper.dart';
