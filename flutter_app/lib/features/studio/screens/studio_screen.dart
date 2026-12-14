@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
+import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
 import '../state/studio_controller.dart';
@@ -130,35 +131,15 @@ class _StudioScreenState extends State<StudioScreen> {
                   const SizedBox(height: 12),
 
                   // 2. Công tắc chọn bộ đọc (một viên thuốc hai nửa)
-                  Container(
-                    height: 44,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: neo.paperSurface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: neo.inkBorder, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                            color: neo.hardShadow,
-                            offset: const Offset(2.5, 2.5)),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        _engineSegment(
-                          'TTS hệ thống',
-                          !isVieNeu,
-                          () => c.updateSettings(s.copyWith(
-                              ttsEngine: ReaderTtsEngine.systemTts)),
-                        ),
-                        _engineSegment(
-                          'VieNeu V3 Turbo',
-                          isVieNeu,
-                          () => c.updateSettings(s.copyWith(
-                              ttsEngine: ReaderTtsEngine.vieNeuTurbo)),
-                        ),
-                      ],
-                    ),
+                  NeoDropletSegmented<bool>(
+                    height: 52,
+                    values: const [false, true],
+                    selected: isVieNeu,
+                    labelOf: (v) => v ? 'VieNeu V3 Turbo' : 'TTS hệ thống',
+                    onChanged: (v) => c.updateSettings(s.copyWith(
+                        ttsEngine: v
+                            ? ReaderTtsEngine.vieNeuTurbo
+                            : ReaderTtsEngine.systemTts)),
                   ),
                   const SizedBox(height: 12),
 
@@ -181,38 +162,6 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _engineSegment(String title, bool selected, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Builder(
-          builder: (context) {
-            final neo = context.neo;
-            return Container(
-              alignment: Alignment.center,
-              decoration: selected
-                  ? BoxDecoration(
-                      color: neo.secondaryPaper,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: neo.inkBorder, width: 1.3),
-                    )
-                  : null,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
 
   Widget _cardHeader(IconData icon, String title, String? subtitle,
       {Widget? trailing}) {

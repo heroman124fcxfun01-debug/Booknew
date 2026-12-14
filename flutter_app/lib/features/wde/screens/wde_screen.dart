@@ -5,6 +5,7 @@ import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
+import 'wde_browser_screen.dart';
 
 /// Complete Tab 4: Cộng đồng & WDE (Web Download EPUB) ported from `WdeScreen.kt`.
 class WdeScreen extends StatefulWidget {
@@ -220,6 +221,27 @@ class _WdeScreenState extends State<WdeScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
+
+                  NeoPrimaryButton(
+                    text: 'Duyệt web & quét OCR',
+                    height: 52,
+                    leadingIcon: const Icon(Icons.open_in_browser_rounded,
+                        size: 19, color: Colors.white),
+                    onTap: () {
+                      final tab = c.tabs.firstWhere(
+                          (t) => t.id == c.activeTabId,
+                          orElse: () => c.tabs.first);
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => WdeBrowserScreen(
+                          controller: c,
+                          initialUrl: _urlCtrl.text.trim().isEmpty
+                              ? tab.url
+                              : _urlCtrl.text.trim(),
+                        ),
+                      ));
+                    },
+                  ),
+                  const SizedBox(height: 12),
 
                   // 3. Pure-HTML Quick Novel Scraper Card
                   NeoFolderCard(

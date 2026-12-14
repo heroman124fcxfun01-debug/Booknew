@@ -376,6 +376,22 @@ class WdeController extends ChangeNotifier {
     await discardCheckpoint();
   }
 
+  /// Đóng gói các chương quét bằng trình duyệt (OCR) thành sách trong Thư viện.
+  Future<bool> saveScannedBook(
+    String title,
+    String sourceUrl,
+    List<WdeScrapedChapter> chapters,
+  ) async {
+    await _buildAndImportEpub(
+      bookTitle: title,
+      author: 'Sưu tầm',
+      genre: 'Truyện web',
+      sourceUrl: sourceUrl,
+      chapters: chapters,
+    );
+    return _phase == WdeScrapePhase.completed;
+  }
+
   Future<void> _buildAndImportEpub({
     required String bookTitle,
     required String author,

@@ -671,10 +671,23 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final titleStyle = _buildTitleStyle();
     final muted = _settings.resolvedMutedColor;
 
+    final texture = _settings.paperGrainEnabled
+        ? _settings.theme.textureAsset
+        : null;
     return Container(
-      color: _settings.theme == AdvancedReaderTheme.customImage
-          ? Colors.transparent
-          : _settings.resolvedBackground,
+      decoration: BoxDecoration(
+        color: _settings.theme == AdvancedReaderTheme.customImage
+            ? Colors.transparent
+            : _settings.resolvedBackground,
+        image: texture == null
+            ? null
+            : DecorationImage(
+                image: AssetImage(texture),
+                fit: BoxFit.cover,
+                // Làm nhạt ảnh giấy để chữ vẫn rõ
+                opacity: 0.6,
+              ),
+      ),
       padding: EdgeInsets.fromLTRB(
         _settings.horizontalMargin,
         _settings.verticalMargin,
@@ -1081,7 +1094,14 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                           : Colors.black)
                       .withValues(alpha: _settings.customBgOverlayAlpha),
                 ),
-              ] else if (_settings.paperGrainEnabled)
+              ] else if (_settings.paperGrainEnabled &&
+                  _settings.theme.textureAsset != null)
+                Image.asset(
+                  _settings.theme.textureAsset!,
+                  fit: BoxFit.cover,
+                  opacity: const AlwaysStoppedAnimation(0.6),
+                )
+              else if (_settings.paperGrainEnabled)
                 IgnorePointer(
                   child: CustomPaint(
                     painter: _PaperGrainPainter(isDark: isDark),

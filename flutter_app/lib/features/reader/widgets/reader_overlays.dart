@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_components.dart';
+import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
@@ -643,17 +644,11 @@ Future<void> showReaderAppearanceSheet({
                   }).toList(),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ReaderFontWeightOption.values.map((w) {
-                    return ChoiceChip(
-                      label: Text(w.label,
-                          style: TextStyle(fontWeight: w.weight)),
-                      selected: local.fontWeight == w,
-                      onSelected: (_) => emit(local.copyWith(fontWeight: w)),
-                    );
-                  }).toList(),
+                NeoDropletSegmented<ReaderFontWeightOption>(
+                  values: ReaderFontWeightOption.values,
+                  selected: local.fontWeight,
+                  labelOf: (w) => w.label,
+                  onChanged: (w) => emit(local.copyWith(fontWeight: w)),
                 ),
 
                 const SizedBox(height: 14),
@@ -721,27 +716,13 @@ Future<void> showReaderAppearanceSheet({
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        label: const Text('Lật trang ngang'),
-                        selected: local.isPaginatedMode,
-                        onSelected: (_) =>
-                            emit(local.copyWith(isPaginatedMode: true)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ChoiceChip(
-                        label: const Text('Cuộn dọc liên tục'),
-                        selected: !local.isPaginatedMode,
-                        onSelected: (_) =>
-                            emit(local.copyWith(isPaginatedMode: false)),
-                      ),
-                    ),
-                  ],
+                NeoDropletSegmented<bool>(
+                  values: const [false, true],
+                  selected: local.isPaginatedMode,
+                  labelOf: (paged) => paged ? 'Lật trang ngang' : 'Cuộn dọc',
+                  onChanged: (v) => emit(local.copyWith(isPaginatedMode: v)),
                 ),
+
                 if (local.isPaginatedMode) ...[
                   const SizedBox(height: 10),
                   Wrap(

@@ -110,6 +110,19 @@ enum AdvancedReaderTheme {
     this.isDark,
   );
 
+  /// Ảnh vân giấy thật (lấy từ app Kotlin cũ); null = nền trơn.
+  String? get textureAsset {
+    final name = switch (this) {
+      warmCream => 'yellowed',
+      classicSepia => 'old',
+      softIvory => 'mulberry',
+      antiqueParchment => 'parchment',
+      purePaper => 'aged',
+      _ => null,
+    };
+    return name == null ? null : 'assets/paper/$name.jpg';
+  }
+
   final String label;
   final Color background;
   final Color textColor;
@@ -120,10 +133,21 @@ enum AdvancedReaderTheme {
 
 enum ReaderFontOption {
   systemSans('Hệ thống Sans', null),
-  bookSerif('Book Serif', 'serif'),
-  classicGeorgia('Georgia Cổ Điển', 'Georgia'),
-  cleanRoboto('Roboto Sạch', 'Roboto'),
-  monoFocus('Mono Tập Trung', 'monospace');
+  bookSerif('Literata', 'Literata'),
+  classicGeorgia('Merriweather', 'Merriweather'),
+  cleanRoboto('Roboto', 'Roboto'),
+  monoFocus('Mono', 'monospace'),
+  lora('Lora', 'Lora'),
+  notoSerif('Noto Serif', 'NotoSerif'),
+  sourceSerif('Source Serif', 'SourceSerif'),
+  crimson('Crimson Pro', 'CrimsonPro'),
+  newsreader('Newsreader', 'Newsreader'),
+  garamond('EB Garamond', 'EBGaramond'),
+  baskerville('Baskerville', 'LibreBaskerville'),
+  bitter('Bitter', 'Bitter'),
+  alegreya('Alegreya', 'Alegreya'),
+  nunito('Nunito Sans', 'NunitoSans'),
+  beVietnam('Be Vietnam Pro', 'BeVietnamPro');
 
   const ReaderFontOption(this.label, this.fontFamily);
 

@@ -28,6 +28,8 @@ dependencies:
   google_sign_in: ^6.2.2
   google_mlkit_translation: '>=0.11.0 <2.0.0'
   google_mlkit_language_id: '>=0.11.0 <2.0.0'
+  flutter_inappwebview: ^6.1.5
+  google_mlkit_text_recognition: '>=0.13.0 <1.0.0'
   flutter_foreground_task: '>=8.0.0 <12.0.0'
 
 dev_dependencies:
@@ -42,6 +44,7 @@ flutter:
     - assets/vieneu_turbo/voices_v3_turbo.json
     - assets/vieneu_turbo/brands.tsv
     - assets/ambient/
+    - assets/paper/
   fonts:
     - family: BeVietnamPro
       fonts:
@@ -51,4 +54,73 @@ flutter:
         - asset: assets/fonts/be_vietnam_pro_semibold.ttf
           weight: 600
         - asset: assets/fonts/be_vietnam_pro_bold.ttf
+          weight: 700
+    - family: Literata
+      fonts:
+        - asset: assets/reader_fonts/literata.ttf
+        - asset: assets/reader_fonts/literata_medium.ttf
+          weight: 500
+        - asset: assets/reader_fonts/literata_semibold.ttf
+          weight: 600
+        - asset: assets/reader_fonts/literata_bold.ttf
+          weight: 700
+    - family: Merriweather
+      fonts:
+        - asset: assets/reader_fonts/merriweather.ttf
+        - asset: assets/reader_fonts/merriweather_medium.ttf
+          weight: 500
+        - asset: assets/reader_fonts/merriweather_semibold.ttf
+          weight: 600
+        - asset: assets/reader_fonts/merriweather_bold.ttf
+          weight: 700
+    - family: Lora
+      fonts:
+        - asset: assets/reader_fonts/lora.ttf
+        - asset: assets/reader_fonts/lora_medium.ttf
+          weight: 500
+        - asset: assets/reader_fonts/lora_semibold.ttf
+          weight: 600
+        - asset: assets/reader_fonts/lora_bold.ttf
+          weight: 700
+    - family: NotoSerif
+      fonts:
+        - asset: assets/reader_fonts/noto_serif.ttf
+        - asset: assets/reader_fonts/noto_serif_medium.ttf
+          weight: 500
+        - asset: assets/reader_fonts/noto_serif_semibold.ttf
+          weight: 600
+        - asset: assets/reader_fonts/noto_serif_bold.ttf
+          weight: 700
+    - family: SourceSerif
+      fonts:
+        - asset: assets/reader_fonts/source_serif_4.ttf
+    - family: CrimsonPro
+      fonts:
+        - asset: assets/reader_fonts/crimson_pro.ttf
+    - family: Newsreader
+      fonts:
+        - asset: assets/reader_fonts/newsreader.ttf
+    - family: EBGaramond
+      fonts:
+        - asset: assets/reader_fonts/eb_garamond.ttf
+    - family: LibreBaskerville
+      fonts:
+        - asset: assets/reader_fonts/libre_baskerville.ttf
+    - family: Bitter
+      fonts:
+        - asset: assets/reader_fonts/bitter.ttf
+    - family: Alegreya
+      fonts:
+        - asset: assets/reader_fonts/alegreya.ttf
+    - family: NunitoSans
+      fonts:
+        - asset: assets/reader_fonts/nunito_sans.ttf
+    - family: Roboto
+      fonts:
+        - asset: assets/reader_fonts/roboto.ttf
+        - asset: assets/reader_fonts/roboto_medium.ttf
+          weight: 500
+        - asset: assets/reader_fonts/roboto_semibold.ttf
+          weight: 600
+        - asset: assets/reader_fonts/roboto_bold.ttf
           weight: 700
