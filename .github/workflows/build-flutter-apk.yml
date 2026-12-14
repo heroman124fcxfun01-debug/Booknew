@@ -120,6 +120,8 @@ jobs:
               f.write("subprojects { p -> p.afterEvaluate {\n"
                       "  def a = p.extensions.findByName('android')\n"
                       "  if (a != null) a.compileSdk = 36\n"
+                      # Công cụ lint của Android tự crash trên plugin, không cần cho APK
+                      "  if (a != null) a.lint.checkReleaseBuilds = false\n"
                       "} }\n")
           root_gradle = "android/build.gradle.kts"
           with open(root_gradle, "r", encoding="utf-8") as f:
@@ -133,6 +135,7 @@ jobs:
               f.write("""
           android {
               defaultConfig { minSdk = 24 }
+              lint { checkReleaseBuilds = false }
               buildTypes {
                   getByName("release") {
                       isMinifyEnabled = false
