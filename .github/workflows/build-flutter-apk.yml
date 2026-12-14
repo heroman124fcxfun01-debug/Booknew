@@ -53,7 +53,6 @@ jobs:
           DST=android/app/src/main/kotlin/com/booknew/booknew/MainActivity.kt
           test -f "$DST" || { echo "::error::Không thấy $DST"; exit 1; }
           cp android_native/MainActivity.kt "$DST"
-          cp android_native/MediaService.kt "$(dirname "$DST")/MediaService.kt"
           cp android_native/VieNeuNative.kt "$(dirname "$DST")/VieNeuNative.kt"
           cp android_native/ExtRuntime.kt "$(dirname "$DST")/ExtRuntime.kt"
 
@@ -106,12 +105,26 @@ jobs:
                   '            android:exported="false" />\n    </application>',
                   1,
               )
-          if 'android:name=".MediaService"' not in xml:
+          # Thanh điều khiển nghe (audio_service) và nút trên thông báo quét
+          if "com.ryanheise.audioservice.AudioService" not in xml:
               xml = xml.replace(
                   "</application>",
-                  '    <service android:name=".MediaService"\n'
+                  '    <service android:name="com.ryanheise.audioservice.AudioService"\n'
                   '            android:foregroundServiceType="mediaPlayback"\n'
-                  '            android:exported="false" />\n    </application>',
+                  '            android:exported="true">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.media.browse.MediaBrowserService" />\n'
+                  '            </intent-filter>\n'
+                  '        </service>\n'
+                  '        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"\n'
+                  '            android:exported="true">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.MEDIA_BUTTON" />\n'
+                  '            </intent-filter>\n'
+                  '        </receiver>\n'
+                  '        <receiver android:exported="false"\n'
+                  '            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />\n'
+                  '    </application>',
                   1,
               )
 
@@ -132,6 +145,16 @@ jobs:
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
+
+          # Biểu tượng nhỏ của thông báo quét truyện
+          os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
+          with open("android/app/src/main/res/drawable/ic_stat_scan.xml", "w") as f:
+              f.write('<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+                      '    android:width="24dp" android:height="24dp"\n'
+                      '    android:viewportWidth="24" android:viewportHeight="24">\n'
+                      '  <path android:fillColor="#FFFFFFFF"\n'
+                      '      android:pathData="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z"/>\n'
+                      '</vector>\n')
 
           # Đảm bảo minSdk >= 23 cho audioplayers, flutter_tts, file_picker
           for gradle_path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
@@ -161,10 +184,13 @@ jobs:
           with open("android/app/build.gradle.kts", "a", encoding="utf-8") as f:
               f.write("""
           dependencies {
+              // flutter_local_notifications cần thư viện java.time bù cho máy cũ
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
               // VieNeuNative.kt gọi thẳng ONNX Runtime (cùng bản với gói Flutter).
               implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
           }
           android {
+              compileOptions { isCoreLibraryDesugaringEnabled = true }
               defaultConfig { minSdk = 24 }
               lint { checkReleaseBuilds = false }
               buildTypes {

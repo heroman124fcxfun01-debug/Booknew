@@ -28,6 +28,7 @@ final appNavigator = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
+  await MediaBridge.init();
   // Nhạc nền, giọng VieNeu và TTS phát chồng được, không giành nhau.
   await AudioPlayer.global.setAudioContext(AudioContext(
     android: const AudioContextAndroid(audioFocus: AndroidAudioFocus.none),
