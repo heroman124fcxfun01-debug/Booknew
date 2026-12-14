@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../ui/widgets/neo_controls.dart';
+import '../../../ui/widgets/neo_liquid_droplet.dart';
 import '../../../theme/app_colors.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../../cleanbook/screens/manual_editor_screen.dart';
@@ -1135,43 +1136,22 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                 ],
               ),
             ),
-            // Thanh tiến trình nằm giữa hai cột nút
+            // Thanh tua trang nằm giữa hai cột nút, giữa hàng với nút tròn.
             Positioned(
-              left: 52,
-              right: 52,
-              bottom: 0,
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.only(right: 10),
-                decoration: BoxDecoration(boxShadow: neoDrop(context),
-                  color: hudSurface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: hudInk.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Slider(
-                        value: value.toDouble(),
-                        max: maxValue.toDouble(),
-                        onChanged: (v) {
-                          if (paged) {
-                            setState(() => _pageIndex = v.round());
-                          } else {
-                            _goToChapter(v.round());
-                          }
-                        },
-                      ),
-                    ),
-                    Text(
-                      '${value + 1}/${paged ? _pages.length : _chapters.length}',
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: hudInk),
-                    ),
-                  ],
-                ),
+              left: 54,
+              right: 54,
+              bottom: 5,
+              child: _PageScrubber(
+                value: value.toInt(),
+                max: maxValue,
+                total: paged ? _pages.length : _chapters.length,
+                ink: hudInk,
+                // Lật trang thì theo ngón tay; đổi chương đợi thả tay mới tải.
+                onDrag:
+                    paged ? (v) => setState(() => _pageIndex = v) : null,
+                onRelease: (v) {
+                  if (!paged && v != _chapterIndex) _goToChapter(v);
+                },
               ),
             ),
           ],
@@ -1379,6 +1359,142 @@ class _RoundHudButton extends StatelessWidget {
       message: tooltip,
       child: NeoDropletButton(
           icon: icon, onTap: onTap, size: 46, iconColor: ink),
+    );
+  }
+}
+
+/// Thanh tua trang giọt nước. Phải nhấn giữ rồi mới kéo được để khỏi chạm nhầm.
+class _PageScrubber extends StatefulWidget {
+  const _PageScrubber({
+    required this.value,
+    required this.max,
+    required this.total,
+    required this.ink,
+    required this.onDrag,
+    required this.onRelease,
+  });
+
+  final int value;
+  final int max;
+  final int total;
+  final Color ink;
+  final ValueChanged<int>? onDrag;
+  final ValueChanged<int> onRelease;
+
+  @override
+  State<_PageScrubber> createState() => _PageScrubberState();
+}
+
+class _PageScrubberState extends State<_PageScrubber> {
+  static const double _thumb = 20;
+
+  /// Giá trị đang kéo; null khi không giữ.
+  int? _drag;
+  int _start = 0;
+
+  void _end() {
+    final v = _drag;
+    if (v == null) return;
+    setState(() => _drag = null);
+    widget.onRelease(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final held = _drag != null;
+    final shown = (_drag ?? widget.value).clamp(0, widget.max).toInt();
+    final frac = widget.max <= 0 ? 0.0 : shown / widget.max;
+
+    return SizedBox(
+      height: 36,
+      child: Center(
+        child: SizedBox(
+          height: 27,
+          child: NeoLiquidGlassDropletPill(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final span = math.max(1.0, box.maxWidth - _thumb);
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          // Chạm hay vuốt nhanh không làm gì cả.
+                          onTap: () {},
+                          onHorizontalDragStart: (_) {},
+                          onLongPressStart: (_) {
+                            HapticFeedback.mediumImpact();
+                            _start = widget.value;
+                            setState(() => _drag = _start);
+                          },
+                          onLongPressMoveUpdate: (d) {
+                            final next = (_start +
+                                    d.offsetFromOrigin.dx / span * widget.max)
+                                .round()
+                                .clamp(0, widget.max)
+                                .toInt();
+                            if (next == _drag) return;
+                            setState(() => _drag = next);
+                            widget.onDrag?.call(next);
+                          },
+                          onLongPressEnd: (_) => _end(),
+                          onLongPressCancel: _end,
+                          child: Stack(
+                            alignment: Alignment.centerLeft,
+                            children: [
+                              const SizedBox.expand(),
+                              Container(
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: widget.ink.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              ),
+                              Container(
+                                height: 4,
+                                width: _thumb / 2 + span * frac,
+                                decoration: BoxDecoration(
+                                  color: BooknewColors.cobaltBlue
+                                      .withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              ),
+                              Positioned(
+                                left: span * frac,
+                                child: AnimatedScale(
+                                  scale: held ? 1.3 : 1,
+                                  duration: const Duration(milliseconds: 160),
+                                  curve: Curves.easeOutBack,
+                                  child: const SizedBox(
+                                    width: _thumb,
+                                    height: _thumb,
+                                    child: NeoLiquidGlassDropletPill(
+                                        child: SizedBox.expand()),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${shown + 1}/${widget.total}',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: widget.ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
