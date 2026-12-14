@@ -135,9 +135,6 @@ class ReaderAudioController extends ChangeNotifier {
         _activeParagraphIndex = e['index'] as int;
         onParagraphChanged?.call(_activeParagraphIndex);
         notifyListeners();
-      case 'buffering':
-        onError?.call(
-            'Máy tạo giọng chậm hơn tốc độ đọc, đang tạo trước vài câu để đọc liền mạch…');
       case 'chapterDone':
         if (onRequestNextChapter != null) {
           onRequestNextChapter?.call();
