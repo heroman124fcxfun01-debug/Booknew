@@ -6,6 +6,15 @@ on:
       - "README.md"
       - "flutter_app/README.md"
   workflow_dispatch:
+    inputs:
+      abi:
+        description: "Loại APK (arm64 = điện thoại hiện nay; x86_64 = máy tính/máy ảo; armeabi-v7a = máy 32-bit cũ)"
+        type: choice
+        default: arm64-v8a
+        options:
+          - arm64-v8a
+          - x86_64
+          - armeabi-v7a
 
 permissions:
   contents: write
@@ -155,16 +164,24 @@ jobs:
       - name: Kiểm thử giọng VieNeu (đối chiếu bản gốc)
         run: flutter test
 
-      - name: Build & Ký APK Release (Đa kiến trúc, cài trực tiếp)
+      - name: Build & Ký APK Release (mặc định chỉ arm64)
         env:
+          ABI: ${{ inputs.abi || 'arm64-v8a' }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          flutter build apk --release --no-tree-shake-icons
-          SRC_APK="build/app/outputs/flutter-apk/app-release.apk"
-          DST_APK="build/app/outputs/flutter-apk/Booknew-v2.0.apk"
+          case "$ABI" in
+            arm64-v8a) TARGET=android-arm64; SUFFIX="" ;;
+            x86_64) TARGET=android-x64; SUFFIX="-x86_64" ;;
+            armeabi-v7a) TARGET=android-arm; SUFFIX="-32bit" ;;
+            *) echo "::error::ABI không hợp lệ: $ABI"; exit 1 ;;
+          esac
+          # --split-per-abi để thư viện của plugin cho loại máy khác cũng không bị nhét vào
+          flutter build apk --release --no-tree-shake-icons --split-per-abi --target-platform "$TARGET"
+          SRC_APK="build/app/outputs/flutter-apk/app-$ABI-release.apk"
+          DST_APK="build/app/outputs/flutter-apk/Booknew-v2.0$SUFFIX.apk"
           if [ ! -f "$SRC_APK" ]; then
             echo "::error::Không tìm thấy APK đầu ra tại $SRC_APK"
             exit 1
@@ -201,11 +218,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Booknew-v2.0-APK-${{ github.run_number }}
-          path: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0.apk
+          path: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0*.apk
           retention-days: 30
 
       - name: Tự động xuất bản APK lên GitHub Releases
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (inputs.abi || 'arm64-v8a') == 'arm64-v8a'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: booknew-v2.0.${{ github.run_number }}
