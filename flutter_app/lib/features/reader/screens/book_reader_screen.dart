@@ -1046,6 +1046,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                     'Mục lục',
                     () => showReaderTocBookmarksNotesSheet(
                       context: context,
+                      book: _book,
                       chapters: _chapters,
                       currentChapterIndex: _chapterIndex,
                       bookmarks: _bookmarks,

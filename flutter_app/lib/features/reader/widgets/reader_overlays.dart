@@ -10,6 +10,7 @@ import '../../../ui/widgets/neo_components.dart';
 import '../../../ui/widgets/neo_controls.dart';
 import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
+import '../data/book_images.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
 import 'translation_packs_dialog.dart';
@@ -105,6 +106,7 @@ Future<void> showReaderQuickTranslateDialog({
 /// In-Book Search Sheet (Current chapter or Whole book, Vietnamese diacritic-insensitive).
 Future<void> showReaderSearchSheet({
   required BuildContext context,
+  required LibraryBook book,
   required List<LibraryChapterContent> chapters,
   required int currentChapterIndex,
   required void Function(int chapterIndex, int paragraphIndex) onJumpTo,
@@ -279,40 +281,22 @@ Future<void> showReaderTocBookmarksNotesSheet({
   required ValueChanged<String> onDeleteBookmark,
   required ValueChanged<String> onDeleteNote,
 }) {
+  var tab = 0;
+  final images = loadBookImages(book, chapters);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (ctx) => DefaultTabController(
-      length: 3,
-      child: DraggableScrollableSheet(
-        initialChildSize: 0.76,
-        minChildSize: 0.45,
-        maxChildSize: 0.94,
-        expand: false,
-        builder: (_, scrollCtrl) => Column(
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade400,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-            TabBar(
-              tabs: [
-                Tab(text: 'Mục lục (${chapters.length})'),
-                Tab(text: 'Dấu trang (${bookmarks.length})'),
-                Tab(text: 'Ghi chú (${notes.length})'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
+    builder: (ctx) => DraggableScrollableSheet(
+      initialChildSize: 0.76,
+      minChildSize: 0.45,
+      maxChildSize: 0.94,
+      expand: false,
+      builder: (_, scrollCtrl) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final pages = <Widget>[
                   // Tab 1: TOC
                   ListView.separated(
                     controller: scrollCtrl,
@@ -450,14 +434,170 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             ));
                           },
                         ),
-                ],
+                  _BookImageGrid(
+                    images: images,
+                    controller: scrollCtrl,
+                    onJump: (chapter) {
+                      Navigator.of(ctx).pop();
+                      onJumpTo(chapter, 0);
+                    },
+                  ),
+          ];
+          final labels = [
+            'Mục lục',
+            'Dấu trang ${bookmarks.length}',
+            'Ghi chú ${notes.length}',
+          ];
+          return Column(
+            children: [
+              NeoSheetHeader(title: book.title),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 18, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: NeoDropletSegmented<int>(
+                        values: const [0, 1, 2],
+                        selected: tab,
+                        labelOf: (i) => labels[i],
+                        onChanged: (i) => setS(() => tab = i),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    NeoCircleIconButton(
+                      size: 44,
+                      highlighted: true,
+                      highlightBg: tab == 3
+                          ? BooknewColors.coralRed
+                          : BooknewColors.amberGold,
+                      onTap: () => setS(() => tab = 3),
+                      child: Icon(Icons.photo_library_rounded,
+                          size: 20,
+                          color: tab == 3 ? Colors.white : Colors.black87),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: pages[tab]),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// Lưới 2 cột mọi ảnh trong sách; chạm ảnh để tới chương, nút kính lúp để phóng to.
+class _BookImageGrid extends StatelessWidget {
+  const _BookImageGrid({
+    required this.images,
+    required this.controller,
+    required this.onJump,
+  });
+
+  final Future<List<BookImage>> images;
+  final ScrollController controller;
+  final ValueChanged<int> onJump;
+
+  void _zoom(BuildContext context, BookImage image) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: Image.memory(image.bytes, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 16,
+              child: NeoCircleIconButton(
+                size: 40,
+                onTap: () => Navigator.of(ctx).pop(),
+                child: const Icon(Icons.close_rounded, size: 20),
               ),
             ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<BookImage>>(
+      future: images,
+      builder: (context, snap) {
+        final list = snap.data;
+        if (list == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (list.isEmpty) {
+          return const Center(child: Text('Sách này không có ảnh.'));
+        }
+        return GridView.builder(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 4, 18, 24),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 14,
+            crossAxisSpacing: 14,
+            childAspectRatio: 0.82,
+          ),
+          itemCount: list.length,
+          itemBuilder: (context, i) {
+            final image = list[i];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => onJump(image.chapterIndex),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: neoRaised(context, radius: 14),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Image.memory(
+                              image.bytes,
+                              fit: BoxFit.contain,
+                              cacheWidth: 480,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.broken_image_rounded),
+                            ),
+                          ),
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: NeoCircleIconButton(
+                              size: 32,
+                              onTap: () => _zoom(context, image),
+                              child:
+                                  const Icon(Icons.zoom_in_rounded, size: 17),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(image.caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5)),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 /// Complete Appearance (`Aa`) Sheet: 11 Paper Themes + Custom Photo Background,
