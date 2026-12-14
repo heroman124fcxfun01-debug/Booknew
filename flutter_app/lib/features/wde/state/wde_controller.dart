@@ -1,0 +1,484 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+import '../../cleanbook/data/cleanbook_pipeline.dart';
+import '../../cleanbook/models/cleanbook_models.dart';
+import '../../library/models/library_models.dart';
+import '../../library/state/library_controller.dart';
+import '../data/wde_html_scraper.dart';
+import '../models/wde_models.dart';
+
+/// Complete WDE (Web Download EPUB) & Community Library Controller.
+class WdeController extends ChangeNotifier {
+  WdeController({
+    required this.libraryController,
+    WdeHtmlScraper? scraper,
+  }) : _scraper = scraper ?? WdeHtmlScraper();
+
+  static const _uuid = Uuid();
+  static const _keyTabs = 'wde_tabs_v1';
+  static const _keyRecentBooks = 'wde_recent_books_v1';
+  static const _checkpointFileName = 'wde_scan_checkpoint.json';
+
+  final LibraryController libraryController;
+  final WdeHtmlScraper _scraper;
+  final CleanbookPipeline _epubBuilder = CleanbookPipeline();
+
+  List<WdeBrowserTab> _tabs = [];
+  List<WdeBrowserTab> get tabs => List.unmodifiable(_tabs);
+
+  String _activeTabId = '';
+  String get activeTabId => _activeTabId;
+
+  List<WdeRecentBookRecord> _recentBooks = [];
+  List<WdeRecentBookRecord> get recentBooks => List.unmodifiable(_recentBooks);
+
+  WdeScanCheckpoint? _pendingCheckpoint;
+  WdeScanCheckpoint? get pendingCheckpoint => _pendingCheckpoint;
+
+  WdeScrapePhase _phase = WdeScrapePhase.idle;
+  WdeScrapePhase get phase => _phase;
+
+  WdeScannedToc? _scannedToc;
+  WdeScannedToc? get scannedToc => _scannedToc;
+
+  String _activeBookTitle = '';
+  String get activeBookTitle => _activeBookTitle;
+
+  int _scrapedCount = 0;
+  int get scrapedCount => _scrapedCount;
+
+  int _totalTargetCount = 0;
+  int get totalTargetCount => _totalTargetCount;
+
+  String _statusDetail = '';
+  String get statusDetail => _statusDetail;
+
+  String? _lastImportedBookId;
+  String? get lastImportedBookId => _lastImportedBookId;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  String? _toastMessage;
+  String? get toastMessage => _toastMessage;
+
+  bool _stopAndSaveRequested = false;
+  bool _cancelRequested = false;
+
+  Future<void> initialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tabsRaw = prefs.getString(_keyTabs);
+    if (tabsRaw != null) {
+      try {
+        _tabs = (jsonDecode(tabsRaw) as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(WdeBrowserTab.fromJson)
+            .toList();
+      } catch (_) {}
+    }
+    if (_tabs.isEmpty) {
+      _tabs = [
+        WdeBrowserTab(
+          id: _uuid.v4(),
+          title: 'Truyện Full',
+          url: kWdeQuickNovelSites.first.url,
+        ),
+      ];
+    }
+    _activeTabId = _tabs.first.id;
+
+    final recentRaw = prefs.getString(_keyRecentBooks);
+    if (recentRaw != null) {
+      try {
+        _recentBooks = (jsonDecode(recentRaw) as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(WdeRecentBookRecord.fromJson)
+            .toList();
+      } catch (_) {}
+    }
+
+    await _loadCheckpoint();
+    notifyListeners();
+  }
+
+  void clearToast() {
+    _toastMessage = null;
+    notifyListeners();
+  }
+
+  void _toast(String msg) {
+    _toastMessage = msg;
+    notifyListeners();
+  }
+
+  Future<File> _checkpointFile() async {
+    final docs = await getApplicationDocumentsDirectory();
+    return File('${docs.path}/$_checkpointFileName');
+  }
+
+  Future<void> _persistPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyTabs,
+      jsonEncode(_tabs.map((e) => e.toJson()).toList()),
+    );
+    await prefs.setString(
+      _keyRecentBooks,
+      jsonEncode(_recentBooks.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _loadCheckpoint() async {
+    try {
+      final f = await _checkpointFile();
+      if (await f.exists()) {
+        final raw =
+            jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        final cp = WdeScanCheckpoint.fromJson(raw);
+        if (cp.scrapedChapters.isNotEmpty) {
+          _pendingCheckpoint = cp;
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveCheckpoint(WdeScanCheckpoint cp) async {
+    try {
+      final f = await _checkpointFile();
+      await f.writeAsString(jsonEncode(cp.toJson()));
+      _pendingCheckpoint = cp;
+    } catch (_) {}
+  }
+
+  Future<void> discardCheckpoint() async {
+    try {
+      final f = await _checkpointFile();
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+    _pendingCheckpoint = null;
+    notifyListeners();
+    _toast('Đã bỏ điểm dừng quét cũ');
+  }
+
+  // ---------------------------------------------------------------------------
+  // MULTI-TAB WORKSPACE
+  // ---------------------------------------------------------------------------
+
+  void addTab({String? title, String? url}) {
+    final tab = WdeBrowserTab(
+      id: _uuid.v4(),
+      title: title ?? 'Tab ${_tabs.length + 1}',
+      url: url ?? kWdeQuickNovelSites.first.url,
+    );
+    _tabs = [..._tabs, tab];
+    _activeTabId = tab.id;
+    notifyListeners();
+    _persistPrefs();
+  }
+
+  void selectTab(String id) {
+    _activeTabId = id;
+    notifyListeners();
+  }
+
+  void updateActiveTabUrl(String url, {String? title}) {
+    _tabs = _tabs
+        .map((t) => t.id == _activeTabId
+            ? t.copyWith(url: url, title: title ?? t.title)
+            : t)
+        .toList();
+    notifyListeners();
+    _persistPrefs();
+  }
+
+  void closeTab(String id) {
+    if (_tabs.length <= 1) return;
+    _tabs = _tabs.where((t) => t.id != id).toList();
+    if (_activeTabId == id) {
+      _activeTabId = _tabs.first.id;
+    }
+    notifyListeners();
+    _persistPrefs();
+  }
+
+  // ---------------------------------------------------------------------------
+  // PURE-HTML TOC SCAN & CHAPTER SCRAPING
+  // ---------------------------------------------------------------------------
+
+  Future<void> scanTocFromUrl(String rawUrl) async {
+    _errorMessage = null;
+    _scannedToc = null;
+    _phase = WdeScrapePhase.scanningToc;
+    _statusDetail = 'Đang phân tích mục lục HTML an toàn…';
+    notifyListeners();
+
+    try {
+      final toc = await _scraper.scanToc(rawUrl);
+      updateActiveTabUrl(toc.sourceUrl, title: toc.title);
+      _scannedToc = toc;
+      _activeBookTitle = toc.title;
+      _phase = WdeScrapePhase.selectingRange;
+      _statusDetail = 'Đã tìm thấy ${toc.chapters.length} chương.';
+    } catch (e) {
+      _phase = WdeScrapePhase.error;
+      _errorMessage = e.toString().replaceFirst('FormatException: ', '').replaceFirst('Exception: ', '');
+    }
+    notifyListeners();
+  }
+
+  void dismissSession() {
+    _phase = WdeScrapePhase.idle;
+    _scannedToc = null;
+    _errorMessage = null;
+    _lastImportedBookId = null;
+    notifyListeners();
+  }
+
+  Future<void> startScrapingRange({
+    required int startIndex,
+    required int endIndex,
+  }) async {
+    final toc = _scannedToc;
+    if (toc == null || toc.chapters.isEmpty) return;
+    final from = startIndex.clamp(0, toc.chapters.length - 1);
+    final to = endIndex.clamp(from, toc.chapters.length - 1);
+    final slice = toc.chapters.sublist(from, to + 1);
+    await _runScrapeLoop(
+      bookTitle: toc.title,
+      author: toc.author,
+      genre: toc.genre,
+      sourceUrl: toc.sourceUrl,
+      existingChapters: const [],
+      linksToFetch: slice,
+    );
+  }
+
+  Future<void> resumeCheckpoint() async {
+    final cp = _pendingCheckpoint;
+    if (cp == null) return;
+    await _runScrapeLoop(
+      bookTitle: cp.bookTitle,
+      author: cp.author,
+      genre: 'Truyện Web',
+      sourceUrl: cp.sourceUrl,
+      existingChapters: cp.scrapedChapters,
+      linksToFetch: cp.remainingLinks,
+    );
+  }
+
+  Future<void> saveCheckpointNow() async {
+    final cp = _pendingCheckpoint;
+    if (cp == null || cp.scrapedChapters.isEmpty) return;
+    await _buildAndImportEpub(
+      bookTitle: cp.bookTitle,
+      author: cp.author,
+      genre: 'Truyện Web',
+      sourceUrl: cp.sourceUrl,
+      chapters: cp.scrapedChapters,
+    );
+    await discardCheckpoint();
+  }
+
+  void requestStopAndSave() {
+    _stopAndSaveRequested = true;
+    notifyListeners();
+  }
+
+  void requestCancel() {
+    _cancelRequested = true;
+    notifyListeners();
+  }
+
+  Future<void> _runScrapeLoop({
+    required String bookTitle,
+    required String author,
+    required String genre,
+    required String sourceUrl,
+    required List<WdeScrapedChapter> existingChapters,
+    required List<WdeChapterLink> linksToFetch,
+  }) async {
+    _stopAndSaveRequested = false;
+    _cancelRequested = false;
+    _errorMessage = null;
+    _activeBookTitle = bookTitle;
+    final collected = List<WdeScrapedChapter>.from(existingChapters);
+    _scrapedCount = collected.length;
+    _totalTargetCount = collected.length + linksToFetch.length;
+    _phase = WdeScrapePhase.scrapingChapters;
+    _statusDetail = 'Bắt đầu tải ${linksToFetch.length} chương…';
+    notifyListeners();
+
+    for (var i = 0; i < linksToFetch.length; i++) {
+      if (_cancelRequested) {
+        _phase = WdeScrapePhase.idle;
+        _statusDetail = '';
+        notifyListeners();
+        _toast('Đã hủy phiên tải truyện');
+        return;
+      }
+      if (_stopAndSaveRequested) {
+        break;
+      }
+
+      final link = linksToFetch[i];
+      _statusDetail =
+          'Đang tải (${collected.length + 1}/$_totalTargetCount): ${link.title}';
+      notifyListeners();
+
+      try {
+        final scraped = await _scraper.scrapeChapter(link);
+        collected.add(scraped);
+        _scrapedCount = collected.length;
+      } catch (_) {
+        collected.add(WdeScrapedChapter(
+          index: link.index,
+          title: link.title,
+          paragraphs: const ['(Không thể tải chương này do lỗi kết nối tạm thời.)'],
+        ));
+        _scrapedCount = collected.length;
+      }
+
+      // Save checkpoint every 5 chapters for crash/interruption safety
+      if ((i + 1) % 5 == 0 || _stopAndSaveRequested) {
+        await _saveCheckpoint(WdeScanCheckpoint(
+          bookTitle: bookTitle,
+          author: author,
+          sourceUrl: sourceUrl,
+          scrapedChapters: collected,
+          remainingLinks: linksToFetch.sublist(i + 1),
+          savedAtMillis: DateTime.now().millisecondsSinceEpoch,
+        ));
+      }
+
+      notifyListeners();
+      // Gentle rate-limit politeness
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+    }
+
+    if (collected.isEmpty) {
+      _phase = WdeScrapePhase.error;
+      _errorMessage = 'Chưa tải được chương nào để đóng gói EPUB.';
+      notifyListeners();
+      return;
+    }
+
+    await _buildAndImportEpub(
+      bookTitle: bookTitle,
+      author: author,
+      genre: genre,
+      sourceUrl: sourceUrl,
+      chapters: collected,
+    );
+    await discardCheckpoint();
+  }
+
+  Future<void> _buildAndImportEpub({
+    required String bookTitle,
+    required String author,
+    required String genre,
+    required String sourceUrl,
+    required List<WdeScrapedChapter> chapters,
+  }) async {
+    _phase = WdeScrapePhase.buildingEpub;
+    _statusDetail = 'Đang đóng gói ${chapters.length} chương thành EPUB…';
+    notifyListeners();
+
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final outDir = Directory('${docs.path}/wde_books');
+      if (!await outDir.exists()) await outDir.create(recursive: true);
+
+      final safeName = bookTitle
+          .replaceAll(RegExp(r'[^\w\sÀ-ỹĐđ-]'), '')
+          .trim()
+          .replaceAll(RegExp(r'\s+'), '_');
+      final epubFile = File(
+        '${outDir.path}/${safeName.isEmpty ? "WdeBook" : safeName}_${DateTime.now().millisecondsSinceEpoch % 10000}.epub',
+      );
+
+      final manualChapters = chapters
+          .asMap()
+          .entries
+          .map((e) => ManualChapterContent(
+                index: e.key,
+                title: e.value.title,
+                originalParagraphs: e.value.paragraphs,
+                currentParagraphs: e.value.paragraphs,
+              ))
+          .toList();
+
+      await _epubBuilder.buildCleanEpubFile(
+        targetFile: epubFile,
+        metadata: CleanbookMetadata(
+          title: bookTitle,
+          author: author,
+          genre: genre,
+        ),
+        chapters: manualChapters,
+      );
+
+      final libChapters = chapters
+          .asMap()
+          .entries
+          .map((e) => LibraryChapterContent(
+                index: e.key,
+                title: e.value.title,
+                paragraphs: e.value.paragraphs,
+              ))
+          .toList();
+
+      final imported = await libraryController.importCleanedBookFromCleanbook(
+        title: bookTitle,
+        author: author,
+        genre: genre,
+        chapters: libChapters,
+        sourceFilePath: epubFile.path,
+        fileSizeBytes: await epubFile.length(),
+      );
+
+      final rec = WdeRecentBookRecord(
+        id: _uuid.v4(),
+        title: bookTitle,
+        author: author,
+        sourceUrl: sourceUrl,
+        chapterCount: chapters.length,
+        libraryBookId: imported.id,
+        createdAtMillis: DateTime.now().millisecondsSinceEpoch,
+      );
+      _recentBooks = [rec, ..._recentBooks];
+      await _persistPrefs();
+
+      _lastImportedBookId = imported.id;
+      _phase = WdeScrapePhase.completed;
+      _statusDetail =
+          'Đã đóng gói & nhập "$bookTitle" (${chapters.length} chương) vào Thư viện!';
+    } catch (e) {
+      _phase = WdeScrapePhase.error;
+      _errorMessage = 'Lỗi đóng gói EPUB: $e';
+    }
+    notifyListeners();
+  }
+
+  /// Imports a curated Community Library book directly into the user's Library.
+  Future<String?> importCommunityBook(CommunityBookItem item) async {
+    await _buildAndImportEpub(
+      bookTitle: item.title,
+      author: item.author,
+      genre: item.genre,
+      sourceUrl: 'community://${item.id}',
+      chapters: item.chapters,
+    );
+    _toast('Đã thêm "${item.title}" từ Thư viện cộng đồng');
+    return _lastImportedBookId;
+  }
+
+  Future<void> deleteRecentBook(String id) async {
+    _recentBooks = _recentBooks.where((r) => r.id != id).toList();
+    await _persistPrefs();
+    notifyListeners();
+  }
+}

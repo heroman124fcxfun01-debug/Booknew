@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+import 'features/cleanbook/screens/cleanbook_home_screen.dart';
+import 'features/cleanbook/state/cleanbook_controller.dart';
+import 'features/library/models/library_models.dart';
+import 'features/library/screens/book_library_screen.dart';
+import 'features/library/state/library_controller.dart';
+import 'features/reader/screens/book_reader_screen.dart';
+import 'features/studio/screens/studio_screen.dart';
+import 'features/studio/state/studio_controller.dart';
+import 'features/sync/state/cloud_sync_controller.dart';
+import 'features/wde/screens/wde_screen.dart';
+import 'features/wde/state/wde_controller.dart';
+import 'theme/app_theme.dart';
+import 'ui/widgets/floating_bottom_nav_bar.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final libraryController = LibraryController();
+  await libraryController.initialize();
+
+  final cleanbookController =
+      CleanbookController(libraryController: libraryController);
+  await cleanbookController.initialize();
+
+  final studioController = StudioController();
+  await studioController.initialize();
+
+  final wdeController = WdeController(libraryController: libraryController);
+  await wdeController.initialize();
+
+  final cloudSyncController = CloudSyncController(
+    libraryController: libraryController,
+    cleanbookController: cleanbookController,
+    studioController: studioController,
+  );
+  await cloudSyncController.initialize();
+
+  runApp(BookTifloApp(
+    libraryController: libraryController,
+    cleanbookController: cleanbookController,
+    studioController: studioController,
+    wdeController: wdeController,
+    cloudSyncController: cloudSyncController,
+  ));
+}
+
+/// Root Application matching BookTiflo's Swiss Neo-Brutalist 3D Paper & Bookbinder design system.
+class BookTifloApp extends StatelessWidget {
+  const BookTifloApp({
+    super.key,
+    required this.libraryController,
+    required this.cleanbookController,
+    required this.studioController,
+    required this.wdeController,
+    required this.cloudSyncController,
+  });
+
+  final LibraryController libraryController;
+  final CleanbookController cleanbookController;
+  final StudioController studioController;
+  final WdeController wdeController;
+  final CloudSyncController cloudSyncController;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: libraryController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'BookTiflo',
+          debugShowCheckedModeBanner: false,
+          theme: BookTifloTheme.light(),
+          darkTheme: BookTifloTheme.dark(),
+          themeMode:
+              libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          home: BookTifloHomeShell(
+            libraryController: libraryController,
+            cleanbookController: cleanbookController,
+            studioController: studioController,
+            wdeController: wdeController,
+            cloudSyncController: cloudSyncController,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Complete 4-tab App Shell: Cleanbook · Thư viện · Studio · Cộng đồng/WDE
+/// + Cloud Sync reachable directly from Thư viện header.
+class BookTifloHomeShell extends StatefulWidget {
+  const BookTifloHomeShell({
+    super.key,
+    required this.libraryController,
+    required this.cleanbookController,
+    required this.studioController,
+    required this.wdeController,
+    required this.cloudSyncController,
+  });
+
+  final LibraryController libraryController;
+  final CleanbookController cleanbookController;
+  final StudioController studioController;
+  final WdeController wdeController;
+  final CloudSyncController cloudSyncController;
+
+  @override
+  State<BookTifloHomeShell> createState() => _BookTifloHomeShellState();
+}
+
+class _BookTifloHomeShellState extends State<BookTifloHomeShell> {
+  AppMainTab _selectedTab = AppMainTab.bookLibrary;
+
+  void _openLibraryBookById(String? bookId) {
+    setState(() => _selectedTab = AppMainTab.bookLibrary);
+    if (bookId == null) return;
+    LibraryBook? found;
+    for (final b in widget.libraryController.books) {
+      if (b.id == bookId) {
+        found = b;
+        break;
+      }
+    }
+    if (found == null) return;
+    final targetBook = found;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AdvancedBookReaderScreen(
+            book: targetBook,
+            libraryController: widget.libraryController,
+            cleanbookController: widget.cleanbookController,
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lib = widget.libraryController;
+    final cleanbook = widget.cleanbookController;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _selectedTab.index,
+            children: [
+              // Tab 1: Complete Cleanbook Module
+              CleanbookHomeScreen(
+                controller: cleanbook,
+                isDarkMode: lib.isDarkMode,
+                onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
+                onOpenLibraryTab: () =>
+                    setState(() => _selectedTab = AppMainTab.bookLibrary),
+                onOpenLibraryBook: _openLibraryBookById,
+              ),
+
+              // Tab 2: Complete Book Library + Advanced Reader + Cloud Sync
+              BookLibraryScreen(
+                controller: lib,
+                cleanbookController: cleanbook,
+                cloudSyncController: widget.cloudSyncController,
+              ),
+
+              // Tab 3: Complete Voice Studio Module
+              StudioScreen(controller: widget.studioController),
+
+              // Tab 4: Complete WDE & Community Library Module
+              WdeScreen(
+                controller: widget.wdeController,
+                onOpenLibraryBook: _openLibraryBookById,
+              ),
+            ],
+          ),
+
+          // Pinned Floating 3D Liquid-Glass Pill Bottom Navigation Bar
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: FloatingBottomNavBar(
+              selectedTab: _selectedTab,
+              onSelectTab: (tab) => setState(() => _selectedTab = tab),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

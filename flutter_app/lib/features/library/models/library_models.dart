@@ -1,0 +1,793 @@
+import 'package:flutter/material.dart';
+
+enum BookReadingStatus {
+  reading('reading', 'Đang đọc'),
+  completed('completed', 'Hoàn thành'),
+  readLater('read_later', 'Để sau');
+
+  const BookReadingStatus(this.storageKey, this.label);
+  final String storageKey;
+  final String label;
+
+  static BookReadingStatus fromKey(String? key) {
+    return BookReadingStatus.values.firstWhere(
+      (e) => e.storageKey == key,
+      orElse: () => BookReadingStatus.reading,
+    );
+  }
+}
+
+enum LibraryFilterMode {
+  bookVault('Kho sách'),
+  books('Sách'),
+  authors('Tác giả'),
+  audiobooks('Sách nói'),
+  genres('Thể loại'),
+  formats('Định dạng'),
+  collections('Sưu tập');
+
+  const LibraryFilterMode(this.label);
+  final String label;
+}
+
+enum LibrarySortOption {
+  recent('Đọc gần đây'),
+  newest('Mới thêm gần nhất'),
+  titleAz('Tên sách A–Z'),
+  authorAz('Tác giả A–Z'),
+  progressDesc('Tiến độ đọc cao nhất');
+
+  const LibrarySortOption(this.label);
+  final String label;
+}
+
+enum LibraryReadStatusFilter {
+  all('Tất cả'),
+  reading('Đang đọc'),
+  unread('Chưa đọc'),
+  completed('Đã đọc xong');
+
+  const LibraryReadStatusFilter(this.label);
+  final String label;
+}
+
+enum LibraryViewMode {
+  list('list', 'Danh sách', Icons.view_list_rounded),
+  grid3Col('grid_3_col', 'Bìa sách (3 cột)', Icons.view_module_rounded),
+  grid2Col('grid_2_col', 'Bìa lớn (2 cột)', Icons.grid_view_rounded),
+  bookshelf3D('bookshelf_3d', 'Kệ sách 3D', Icons.view_carousel_rounded),
+  cardDeck('card_deck', 'Thẻ bài', Icons.style_rounded);
+
+  const LibraryViewMode(this.storageKey, this.label, this.icon);
+  final String storageKey;
+  final String label;
+  final IconData icon;
+
+  bool get isGlideSearchMode =>
+      this == grid3Col ||
+      this == grid2Col ||
+      this == bookshelf3D ||
+      this == cardDeck;
+
+  static LibraryViewMode fromStorageKey(String? key) {
+    return LibraryViewMode.values.firstWhere(
+      (e) => e.storageKey == key,
+      orElse: () => LibraryViewMode.list,
+    );
+  }
+}
+
+enum BookCoverTemplate {
+  classicArchival('classic_archival', 'Cổ điển', Color(0xFF1B2845), Color(0xFF3E5C76)),
+  swissPoster('swiss_poster', 'Thụy Sĩ', Color(0xFF1D5CD6), Color(0xFF0E2C6E)),
+  editorialSepia('editorial_sepia', 'Giấy cổ', Color(0xFF8B5E34), Color(0xFF4A2E14)),
+  botanicalGreen('botanical_green', 'Rừng xanh', Color(0xFF1F6F54), Color(0xFF0D3B2C)),
+  crimsonCloth('crimson_cloth', 'Bìa vải đỏ', Color(0xFF991B1B), Color(0xFF450A0A)),
+  midnightInk('midnight_ink', 'Đêm mực', Color(0xFF27272A), Color(0xFF09090B));
+
+  const BookCoverTemplate(this.keyName, this.label, this.topColor, this.bottomColor);
+  final String keyName;
+  final String label;
+  final Color topColor;
+  final Color bottomColor;
+
+  static BookCoverTemplate? fromKey(String? key) {
+    if (key == null || key.isEmpty) return null;
+    for (final t in values) {
+      if (t.keyName == key) return t;
+    }
+    return null;
+  }
+}
+
+enum ReaderPaperTheme {
+  bookBrown('book_brown', 'Giấy cổ điển', Color(0xFFEBDDC0), Color(0xFF1A140E), false),
+  warmCream('warm_cream', 'Giấy vàng ấm', Color(0xFFE5D5B5), Color(0xFF1A140E), false),
+  pureWhite('pure_white', 'Giấy ngà sáng', Color(0xFFE8E2D2), Color(0xFF1A140E), false),
+  einkWhite('eink_white', 'Giấy trắng', Color(0xFFFAFAFA), Color(0xFF18181B), false),
+  matchaCeladon('matcha_celadon', 'Trà xanh ngọc', Color(0xFFE3ECE1), Color(0xFF18241A), false),
+  sakuraSilk('sakura_silk', 'Lụa hồng đào', Color(0xFFF6E7E8), Color(0xFF2A181A), false),
+  mistSlateBlue('mist_slate_blue', 'Sương lam mịn', Color(0xFFE2EBF2), Color(0xFF16202A), false),
+  darkNight('dark_night', 'Nền tối', Color(0xFF141416), Color(0xFFF4F1EA), true),
+  midnightIndigo('midnight_indigo', 'Đêm xanh mực', Color(0xFF121826), Color(0xFFE2E8F0), true);
+
+  const ReaderPaperTheme(
+    this.storageKey,
+    this.label,
+    this.backgroundColor,
+    this.textColor,
+    this.isDarkPaper,
+  );
+  final String storageKey;
+  final String label;
+  final Color backgroundColor;
+  final Color textColor;
+  final bool isDarkPaper;
+
+  static ReaderPaperTheme fromKey(String? key) {
+    return values.firstWhere((e) => e.storageKey == key, orElse: () => bookBrown);
+  }
+}
+
+enum ReaderScrollDirection {
+  vertical('vertical', 'Cuộn dọc'),
+  horizontal('horizontal', 'Chạm lật trang');
+
+  const ReaderScrollDirection(this.storageKey, this.label);
+  final String storageKey;
+  final String label;
+
+  static ReaderScrollDirection fromKey(String? key) {
+    return values.firstWhere((e) => e.storageKey == key, orElse: () => vertical);
+  }
+}
+
+enum HorizontalPageEffect {
+  pageCurl('page_curl', 'Lật trang giấy 3D'),
+  slide('slide', 'Đẩy ngang'),
+  cover('cover', 'Chồng trang'),
+  flip3D('flip_3d', 'Gập trang 3D'),
+  fade('fade', 'Mờ dần'),
+  none('none', 'Không hiệu ứng');
+
+  const HorizontalPageEffect(this.storageKey, this.label);
+  final String storageKey;
+  final String label;
+
+  static HorizontalPageEffect fromKey(String? key) {
+    return values.firstWhere((e) => e.storageKey == key, orElse: () => pageCurl);
+  }
+}
+
+enum TtsEngineType {
+  systemTts('system_tts', 'TTS Hệ thống'),
+  vieneuTurbo('vieneu_turbo', 'VieNeu v3 Turbo');
+
+  const TtsEngineType(this.storageKey, this.label);
+  final String storageKey;
+  final String label;
+
+  static TtsEngineType fromKey(String? key) {
+    return values.firstWhere((e) => e.storageKey == key, orElse: () => systemTts);
+  }
+}
+
+enum ReaderTranslationMode {
+  off('off', 'Tắt (Văn bản gốc)'),
+  bilingual('bilingual', 'Dịch song ngữ'),
+  replace('replace', 'Dịch đè');
+
+  const ReaderTranslationMode(this.storageKey, this.label);
+  final String storageKey;
+  final String label;
+
+  static ReaderTranslationMode fromKey(String? key) {
+    return values.firstWhere((e) => e.storageKey == key, orElse: () => off);
+  }
+}
+
+class LibraryBook {
+  const LibraryBook({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.sourceType,
+    this.coverPath,
+    this.coverTemplateKey,
+    this.coverAccentArgb,
+    required this.chapterCount,
+    required this.addedAtMillis,
+    this.lastOpenedAtMillis = 0,
+    this.lastChapterIndex = 0,
+    this.lastParagraphIndex = 0,
+    this.readingMode = readingModeText,
+    this.genre = '',
+    this.readingStatus = BookReadingStatus.reading,
+    this.fileSizeBytes = 0,
+    this.sourceFilePath,
+  });
+
+  static const String readingModeText = 'text';
+  static const String readingModeComic = 'comic_image';
+  static const String readingModeNativePdf = 'native_pdf';
+
+  final String id;
+  final String title;
+  final String author;
+  final String sourceType; // EPUB, PDF, TXT, MOBI, AZW3, FB2, CBZ, CBR
+  final String? coverPath;
+  final String? coverTemplateKey;
+  final int? coverAccentArgb;
+  final int chapterCount;
+  final int addedAtMillis;
+  final int lastOpenedAtMillis;
+  final int lastChapterIndex;
+  final int lastParagraphIndex;
+  final String readingMode;
+  final String genre;
+  final BookReadingStatus readingStatus;
+  final int fileSizeBytes;
+  final String? sourceFilePath;
+
+  bool get isComic =>
+      readingMode == readingModeComic ||
+      sourceType.toUpperCase() == 'CBZ' ||
+      sourceType.toUpperCase() == 'CBR';
+
+  bool get isNativePdf => readingMode == readingModeNativePdf;
+
+  int get progressPercent {
+    if (readingStatus == BookReadingStatus.completed) return 100;
+    if (lastOpenedAtMillis <= 0 && lastChapterIndex <= 0 && lastParagraphIndex <= 0) {
+      return 0;
+    }
+    if (chapterCount <= 1) {
+      return lastParagraphIndex > 0 ? 50 : (lastOpenedAtMillis > 0 ? 15 : 0);
+    }
+    final pct = (((lastChapterIndex + 1) / chapterCount) * 100).round();
+    return pct.clamp(1, 99);
+  }
+
+  LibraryBook copyWith({
+    String? title,
+    String? author,
+    String? sourceType,
+    String? coverPath,
+    bool clearCoverPath = false,
+    String? coverTemplateKey,
+    bool clearCoverTemplate = false,
+    int? coverAccentArgb,
+    bool clearCoverAccent = false,
+    int? chapterCount,
+    int? lastOpenedAtMillis,
+    int? lastChapterIndex,
+    int? lastParagraphIndex,
+    String? readingMode,
+    String? genre,
+    BookReadingStatus? readingStatus,
+    int? fileSizeBytes,
+    String? sourceFilePath,
+  }) {
+    return LibraryBook(
+      id: id,
+      title: title ?? this.title,
+      author: author ?? this.author,
+      sourceType: sourceType ?? this.sourceType,
+      coverPath: clearCoverPath ? null : (coverPath ?? this.coverPath),
+      coverTemplateKey:
+          clearCoverTemplate ? null : (coverTemplateKey ?? this.coverTemplateKey),
+      coverAccentArgb:
+          clearCoverAccent ? null : (coverAccentArgb ?? this.coverAccentArgb),
+      chapterCount: chapterCount ?? this.chapterCount,
+      addedAtMillis: addedAtMillis,
+      lastOpenedAtMillis: lastOpenedAtMillis ?? this.lastOpenedAtMillis,
+      lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
+      lastParagraphIndex: lastParagraphIndex ?? this.lastParagraphIndex,
+      readingMode: readingMode ?? this.readingMode,
+      genre: genre ?? this.genre,
+      readingStatus: readingStatus ?? this.readingStatus,
+      fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+      sourceFilePath: sourceFilePath ?? this.sourceFilePath,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'author': author,
+        'sourceType': sourceType,
+        'coverPath': coverPath ?? '',
+        'coverTemplateKey': coverTemplateKey ?? '',
+        'coverAccentArgb': coverAccentArgb,
+        'chapterCount': chapterCount,
+        'addedAtMillis': addedAtMillis,
+        'lastOpenedAtMillis': lastOpenedAtMillis,
+        'lastChapterIndex': lastChapterIndex,
+        'lastParagraphIndex': lastParagraphIndex,
+        'readingMode': readingMode,
+        'genre': genre,
+        'readingStatus': readingStatus.storageKey,
+        'fileSizeBytes': fileSizeBytes,
+        'sourceFilePath': sourceFilePath ?? '',
+      };
+
+  factory LibraryBook.fromJson(Map<String, dynamic> json) {
+    final cover = (json['coverPath'] as String?)?.trim();
+    final template = (json['coverTemplateKey'] as String?)?.trim();
+    final srcPath = (json['sourceFilePath'] as String?)?.trim();
+    return LibraryBook(
+      id: json['id'] as String,
+      title: (json['title'] as String?)?.trim().isNotEmpty == true
+          ? json['title'] as String
+          : 'Sách chưa đặt tên',
+      author: (json['author'] as String?)?.trim().isNotEmpty == true
+          ? json['author'] as String
+          : 'Không rõ tác giả',
+      sourceType: (json['sourceType'] as String?) ?? 'EPUB',
+      coverPath: cover != null && cover.isNotEmpty ? cover : null,
+      coverTemplateKey: template != null && template.isNotEmpty ? template : null,
+      coverAccentArgb: json['coverAccentArgb'] as int?,
+      chapterCount: ((json['chapterCount'] as num?)?.toInt() ?? 1).clamp(1, 99999),
+      addedAtMillis: (json['addedAtMillis'] as num?)?.toInt() ?? 0,
+      lastOpenedAtMillis: (json['lastOpenedAtMillis'] as num?)?.toInt() ?? 0,
+      lastChapterIndex: (json['lastChapterIndex'] as num?)?.toInt() ?? 0,
+      lastParagraphIndex: (json['lastParagraphIndex'] as num?)?.toInt() ?? 0,
+      readingMode: (json['readingMode'] as String?) ?? readingModeText,
+      genre: (json['genre'] as String?) ?? '',
+      readingStatus: BookReadingStatus.fromKey(json['readingStatus'] as String?),
+      fileSizeBytes: (json['fileSizeBytes'] as num?)?.toInt() ?? 0,
+      sourceFilePath: srcPath != null && srcPath.isNotEmpty ? srcPath : null,
+    );
+  }
+}
+
+class BookCollection {
+  const BookCollection({
+    required this.id,
+    required this.name,
+    required this.createdAtMillis,
+    this.bookIds = const [],
+    this.colorArgb,
+  });
+
+  final String id;
+  final String name;
+  final int createdAtMillis;
+  final List<String> bookIds;
+  final int? colorArgb;
+
+  BookCollection copyWith({
+    String? name,
+    List<String>? bookIds,
+    int? colorArgb,
+    bool clearColor = false,
+  }) {
+    return BookCollection(
+      id: id,
+      name: name ?? this.name,
+      createdAtMillis: createdAtMillis,
+      bookIds: bookIds ?? this.bookIds,
+      colorArgb: clearColor ? null : (colorArgb ?? this.colorArgb),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'createdAtMillis': createdAtMillis,
+        'bookIds': bookIds,
+        if (colorArgb != null) 'colorArgb': colorArgb,
+      };
+
+  factory BookCollection.fromJson(Map<String, dynamic> json) {
+    return BookCollection(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? 'Bộ sưu tập',
+      createdAtMillis: (json['createdAtMillis'] as num?)?.toInt() ?? 0,
+      bookIds: (json['bookIds'] as List<dynamic>? ?? const []).cast<String>(),
+      colorArgb: (json['colorArgb'] as num?)?.toInt(),
+    );
+  }
+}
+
+class ExternalAudiobookItem {
+  const ExternalAudiobookItem({
+    required this.id,
+    required this.title,
+    required this.author,
+    this.genre = 'Sách nói',
+    this.coverPath,
+    this.coverTemplateKey,
+    this.coverAccentArgb,
+    this.readingStatus = BookReadingStatus.reading,
+    required this.filePath,
+    required this.durationMs,
+    this.positionMs = 0,
+    required this.addedAtMillis,
+  });
+
+  final String id;
+  final String title;
+  final String author;
+  final String genre;
+  final String? coverPath;
+  final String? coverTemplateKey;
+  final int? coverAccentArgb;
+  final BookReadingStatus readingStatus;
+  final String filePath;
+  final int durationMs;
+  final int positionMs;
+  final int addedAtMillis;
+
+  double get progressFraction =>
+      durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0) : 0.0;
+
+  ExternalAudiobookItem copyWith({
+    String? title,
+    String? author,
+    String? genre,
+    String? coverPath,
+    bool clearCoverPath = false,
+    String? coverTemplateKey,
+    bool clearCoverTemplate = false,
+    int? coverAccentArgb,
+    bool clearCoverAccent = false,
+    BookReadingStatus? readingStatus,
+    int? durationMs,
+    int? positionMs,
+  }) {
+    return ExternalAudiobookItem(
+      id: id,
+      title: title ?? this.title,
+      author: author ?? this.author,
+      genre: genre ?? this.genre,
+      coverPath: clearCoverPath ? null : (coverPath ?? this.coverPath),
+      coverTemplateKey:
+          clearCoverTemplate ? null : (coverTemplateKey ?? this.coverTemplateKey),
+      coverAccentArgb:
+          clearCoverAccent ? null : (coverAccentArgb ?? this.coverAccentArgb),
+      readingStatus: readingStatus ?? this.readingStatus,
+      filePath: filePath,
+      durationMs: durationMs ?? this.durationMs,
+      positionMs: positionMs ?? this.positionMs,
+      addedAtMillis: addedAtMillis,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'author': author,
+        'genre': genre,
+        'coverPath': coverPath ?? '',
+        'coverTemplateKey': coverTemplateKey ?? '',
+        'coverAccentArgb': coverAccentArgb,
+        'readingStatus': readingStatus.storageKey,
+        'filePath': filePath,
+        'durationMs': durationMs,
+        'positionMs': positionMs,
+        'addedAtMillis': addedAtMillis,
+      };
+
+  factory ExternalAudiobookItem.fromJson(Map<String, dynamic> json) {
+    final cover = (json['coverPath'] as String?)?.trim();
+    final tmpl = (json['coverTemplateKey'] as String?)?.trim();
+    return ExternalAudiobookItem(
+      id: json['id'] as String,
+      title: (json['title'] as String?) ?? 'Sách nói',
+      author: (json['author'] as String?) ?? 'Không rõ tác giả',
+      genre: (json['genre'] as String?) ?? 'Sách nói',
+      coverPath: cover != null && cover.isNotEmpty ? cover : null,
+      coverTemplateKey: tmpl != null && tmpl.isNotEmpty ? tmpl : null,
+      coverAccentArgb: (json['coverAccentArgb'] as num?)?.toInt(),
+      readingStatus: BookReadingStatus.fromKey(json['readingStatus'] as String?),
+      filePath: (json['filePath'] as String?) ?? '',
+      durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
+      addedAtMillis: (json['addedAtMillis'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class AudiobookCollection {
+  const AudiobookCollection({
+    required this.id,
+    required this.name,
+    required this.createdAtMillis,
+    this.audiobookIds = const [],
+    this.colorArgb,
+  });
+
+  final String id;
+  final String name;
+  final int createdAtMillis;
+  final List<String> audiobookIds;
+  final int? colorArgb;
+
+  AudiobookCollection copyWith({
+    String? name,
+    List<String>? audiobookIds,
+    int? colorArgb,
+  }) {
+    return AudiobookCollection(
+      id: id,
+      name: name ?? this.name,
+      createdAtMillis: createdAtMillis,
+      audiobookIds: audiobookIds ?? this.audiobookIds,
+      colorArgb: colorArgb ?? this.colorArgb,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'createdAtMillis': createdAtMillis,
+        'audiobookIds': audiobookIds,
+        if (colorArgb != null) 'colorArgb': colorArgb,
+      };
+
+  factory AudiobookCollection.fromJson(Map<String, dynamic> json) {
+    return AudiobookCollection(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? 'Bộ sưu tập sách nói',
+      createdAtMillis: (json['createdAtMillis'] as num?)?.toInt() ?? 0,
+      audiobookIds:
+          (json['audiobookIds'] as List<dynamic>? ?? const []).cast<String>(),
+      colorArgb: (json['colorArgb'] as num?)?.toInt(),
+    );
+  }
+}
+
+class LibraryChapterContent {
+  const LibraryChapterContent({
+    required this.index,
+    required this.title,
+    required this.paragraphs,
+  });
+
+  final int index;
+  final String title;
+  final List<String> paragraphs;
+
+  Map<String, dynamic> toJson() => {
+        'index': index,
+        'title': title,
+        'paragraphs': paragraphs,
+      };
+
+  factory LibraryChapterContent.fromJson(Map<String, dynamic> json) {
+    return LibraryChapterContent(
+      index: (json['index'] as num?)?.toInt() ?? 0,
+      title: (json['title'] as String?) ?? 'Chương',
+      paragraphs:
+          (json['paragraphs'] as List<dynamic>? ?? const []).cast<String>(),
+    );
+  }
+}
+
+class ReaderPreferences {
+  const ReaderPreferences({
+    this.fontSize = 18.0,
+    this.lineHeight = 1.65,
+    this.pageMargin = 20.0,
+    this.justifyText = true,
+    this.paperTheme = ReaderPaperTheme.bookBrown,
+    this.scrollDirection = ReaderScrollDirection.vertical,
+    this.pageEffect = HorizontalPageEffect.pageCurl,
+    this.ttsEngine = TtsEngineType.systemTts,
+    this.speechRate = 1.0,
+    this.translationMode = ReaderTranslationMode.off,
+  });
+
+  final double fontSize;
+  final double lineHeight;
+  final double pageMargin;
+  final bool justifyText;
+  final ReaderPaperTheme paperTheme;
+  final ReaderScrollDirection scrollDirection;
+  final HorizontalPageEffect pageEffect;
+  final TtsEngineType ttsEngine;
+  final double speechRate;
+  final ReaderTranslationMode translationMode;
+
+  ReaderPreferences copyWith({
+    double? fontSize,
+    double? lineHeight,
+    double? pageMargin,
+    bool? justifyText,
+    ReaderPaperTheme? paperTheme,
+    ReaderScrollDirection? scrollDirection,
+    HorizontalPageEffect? pageEffect,
+    TtsEngineType? ttsEngine,
+    double? speechRate,
+    ReaderTranslationMode? translationMode,
+  }) {
+    return ReaderPreferences(
+      fontSize: fontSize ?? this.fontSize,
+      lineHeight: lineHeight ?? this.lineHeight,
+      pageMargin: pageMargin ?? this.pageMargin,
+      justifyText: justifyText ?? this.justifyText,
+      paperTheme: paperTheme ?? this.paperTheme,
+      scrollDirection: scrollDirection ?? this.scrollDirection,
+      pageEffect: pageEffect ?? this.pageEffect,
+      ttsEngine: ttsEngine ?? this.ttsEngine,
+      speechRate: speechRate ?? this.speechRate,
+      translationMode: translationMode ?? this.translationMode,
+    );
+  }
+}
+
+class DuplicateBookGroup {
+  const DuplicateBookGroup({
+    required this.groupKey,
+    required this.displayTitle,
+    required this.books,
+  });
+
+  final String groupKey;
+  final String displayTitle;
+  final List<LibraryBook> books;
+}
+
+class PendingImportItem {
+  const PendingImportItem({
+    required this.filePath,
+    required this.fileName,
+    required this.extension,
+  });
+
+  final String filePath;
+  final String fileName;
+  final String extension;
+
+  String get baseName {
+    final idx = fileName.lastIndexOf('.');
+    return idx > 0 ? fileName.substring(0, idx) : fileName;
+  }
+
+  bool get isEpub => extension.toLowerCase() == 'epub';
+  bool get isComic =>
+      extension.toLowerCase() == 'cbz' || extension.toLowerCase() == 'cbr';
+}
+
+enum ImportFlowStep {
+  idle,
+  collectionNamePrompt,
+  textBookScanChoice,
+  nonEpubFormatChoice,
+  importingProgress,
+  completedSummary,
+  error,
+}
+
+class LibraryImportFlowState {
+  const LibraryImportFlowState({
+    this.step = ImportFlowStep.idle,
+    this.pendingItems = const [],
+    this.targetCollectionName,
+    this.progress = 0.0,
+    this.statusDetail = '',
+    this.summaryMessage = '',
+    this.importedBooks = const [],
+    this.errorMessage = '',
+  });
+
+  final ImportFlowStep step;
+  final List<PendingImportItem> pendingItems;
+  final String? targetCollectionName;
+  final double progress;
+  final String statusDetail;
+  final String summaryMessage;
+  final List<LibraryBook> importedBooks;
+  final String errorMessage;
+
+  static const idle = LibraryImportFlowState();
+}
+
+enum BookActionStep {
+  idle,
+  translateModeChoice,
+  translating,
+  translateCompleted,
+  cleaning,
+  cleanCompleted,
+  error,
+}
+
+class LibraryBookActionState {
+  const LibraryBookActionState({
+    this.step = BookActionStep.idle,
+    this.book,
+    this.translationMode = ReaderTranslationMode.bilingual,
+    this.progress = 0.0,
+    this.statusDetail = '',
+    this.summary = '',
+    this.errorMessage = '',
+  });
+
+  final BookActionStep step;
+  final LibraryBook? book;
+  final ReaderTranslationMode translationMode;
+  final double progress;
+  final String statusDetail;
+  final String summary;
+  final String errorMessage;
+
+  static const idle = LibraryBookActionState();
+}
+
+class AudiobookPlaybackState {
+  const AudiobookPlaybackState({
+    this.activeItem,
+    this.isPlaying = false,
+    this.positionMs = 0,
+    this.durationMs = 0,
+    this.speed = 1.0,
+  });
+
+  final ExternalAudiobookItem? activeItem;
+  final bool isPlaying;
+  final int positionMs;
+  final int durationMs;
+  final double speed;
+
+  AudiobookPlaybackState copyWith({
+    ExternalAudiobookItem? activeItem,
+    bool clearActive = false,
+    bool? isPlaying,
+    int? positionMs,
+    int? durationMs,
+    double? speed,
+  }) {
+    return AudiobookPlaybackState(
+      activeItem: clearActive ? null : (activeItem ?? this.activeItem),
+      isPlaying: isPlaying ?? this.isPlaying,
+      positionMs: positionMs ?? this.positionMs,
+      durationMs: durationMs ?? this.durationMs,
+      speed: speed ?? this.speed,
+    );
+  }
+}
+
+/// Vietnamese diacritic-insensitive search normalizer matching `BookLibraryScreen.kt`.
+String normalizeVietnameseQuery(String raw) {
+  final lower = raw.trim().toLowerCase();
+  if (lower.isEmpty) return '';
+  const map = {
+    'à': 'a', 'á': 'a', 'ả': 'a', 'ã': 'a', 'ạ': 'a',
+    'ă': 'a', 'ằ': 'a', 'ắ': 'a', 'ẳ': 'a', 'ẵ': 'a', 'ặ': 'a',
+    'â': 'a', 'ầ': 'a', 'ấ': 'a', 'ẩ': 'a', 'ẫ': 'a', 'ậ': 'a',
+    'đ': 'd',
+    'è': 'e', 'é': 'e', 'ẻ': 'e', 'ẽ': 'e', 'ẹ': 'e',
+    'ê': 'e', 'ề': 'e', 'ế': 'e', 'ể': 'e', 'ễ': 'e', 'ệ': 'e',
+    'ì': 'i', 'í': 'i', 'ỉ': 'i', 'ĩ': 'i', 'ị': 'i',
+    'ò': 'o', 'ó': 'o', 'ỏ': 'o', 'õ': 'o', 'ọ': 'o',
+    'ô': 'o', 'ồ': 'o', 'ố': 'o', 'ổ': 'o', 'ỗ': 'o', 'ộ': 'o',
+    'ơ': 'o', 'ờ': 'o', 'ớ': 'o', 'ở': 'o', 'ỡ': 'o', 'ợ': 'o',
+    'ù': 'u', 'ú': 'u', 'ủ': 'u', 'ũ': 'u', 'ụ': 'u',
+    'ư': 'u', 'ừ': 'u', 'ứ': 'u', 'ử': 'u', 'ữ': 'u', 'ự': 'u',
+    'ỳ': 'y', 'ý': 'y', 'ỷ': 'y', 'ỹ': 'y', 'ỵ': 'y',
+  };
+  final sb = StringBuffer();
+  for (final ch in lower.split('')) {
+    sb.write(map[ch] ?? ch);
+  }
+  return sb.toString().replaceAll(RegExp(r'\s+'), ' ');
+}
+
+String formatBytesCompact(int bytes) {
+  if (bytes <= 0) return '—';
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+}
+
+String formatDurationMs(int ms) {
+  final totalSec = (ms / 1000).floor().clamp(0, 999999);
+  final hours = totalSec ~/ 3600;
+  final minutes = (totalSec % 3600) ~/ 60;
+  final seconds = totalSec % 60;
+  final mm = minutes.toString().padLeft(2, '0');
+  final ss = seconds.toString().padLeft(2, '0');
+  return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
+}

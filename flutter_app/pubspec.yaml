@@ -1,0 +1,31 @@
+name: booktiflo_flutter
+description: BookTiflo — Ứng dụng thư viện sách, làm sạch EPUB/PDF, trình đọc sách, Studio giọng đọc, WDE và đồng bộ đám mây (Flutter).
+publish_to: 'none'
+version: 2.0.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
+  file_picker: ^8.1.2
+  archive: ^3.6.1
+  xml: ^6.5.0
+  http: ^1.2.2
+  html: ^0.15.4
+  audioplayers: ^6.1.0
+  flutter_tts: ^4.2.0
+  share_plus: ^10.0.2
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

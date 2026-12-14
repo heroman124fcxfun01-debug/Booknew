@@ -1,11 +1,16 @@
-<div align="center">
+# Văn Âm — Đọc Sách & Sách Nói Ngoại Tuyến (VieNeu-TTS v3 Turbo)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Ứng dụng Android (Kotlin + Jetpack Compose + Material 3) hỗ trợ nhập sách **EPUB, PDF, TXT**, đọc sách kèm **sáng chữ đồng bộ từng câu**, **Phòng thu nhân bản giọng nói tức thì** từ 3–8 giây ghi âm mẫu bằng **VieNeu-TTS v3 Turbo (48 kHz)**, trộn nhạc nền và xuất sách nói `.WAV`.
 
-  <h1>Built with AI Studio</h2>
+## Mô hình giọng đọc
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+App dùng **VieNeu-TTS v3 Turbo** (~420 MB) và bộ giải mã **MOSS Audio Tokenizer Nano** (tên gốc của codec đi kèm Turbo).
+Mô hình không đóng gói sẵn trong APK: tải trực tiếp trong app từ mục **Mô hình VieNeu-TTS v3**.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+APK được build tự động bằng `.github/workflows/build-apk-v2.yml` mỗi lần đẩy mã lên GitHub.
 
-</div>
+## Giấy phép mã nguồn mở
+
+- **VieNeu-TTS v3 Turbo** — Phạm Nguyễn Ngọc Bảo (Apache-2.0)
+- **MOSS Audio Tokenizer Nano** — OpenMOSS Team (Apache-2.0)
+- **sea-g2p** — Phạm Nguyễn Ngọc Bảo (Apache-2.0)

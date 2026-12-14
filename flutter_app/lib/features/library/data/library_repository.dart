@@ -1,0 +1,539 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:archive/archive.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+import 'package:xml/xml.dart';
+import '../models/library_models.dart';
+import 'sample_book_seeder.dart';
+
+class LibraryIndexData {
+  const LibraryIndexData({
+    required this.books,
+    required this.collections,
+    required this.audiobooks,
+    required this.audiobookCollections,
+  });
+
+  final List<LibraryBook> books;
+  final List<BookCollection> collections;
+  final List<ExternalAudiobookItem> audiobooks;
+  final List<AudiobookCollection> audiobookCollections;
+}
+
+/// 100% Offline local book library repository backed by JSON index + per-chapter JSON
+/// under `book_library/` and `SharedPreferences` for UI/Reader preferences.
+class LibraryRepository {
+  LibraryRepository();
+
+  static const _uuid = Uuid();
+  static const _keySampleSeeded = 'sample_book_seeded_v1';
+  static const _keyViewMode = 'library_view_mode';
+  static const _keyDarkMode = 'app_dark_mode';
+  static const _keyReaderFontSize = 'reader_font_size';
+  static const _keyReaderLineHeight = 'reader_line_height';
+  static const _keyReaderMargin = 'reader_page_margin';
+  static const _keyReaderJustify = 'reader_justify';
+  static const _keyReaderPaper = 'reader_paper_theme';
+  static const _keyReaderScrollDir = 'reader_scroll_dir';
+  static const _keyReaderPageEffect = 'reader_page_effect';
+  static const _keyReaderTtsEngine = 'reader_tts_engine';
+  static const _keyReaderSpeechRate = 'reader_speech_rate';
+  static const _keyReaderTranslation = 'reader_translation_mode';
+
+  Future<Directory> _rootDir() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/book_library');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<File> _indexFile() async {
+    final root = await _rootDir();
+    return File('${root.path}/library_index.json');
+  }
+
+  Future<Directory> _bookDir(String bookId) async {
+    final root = await _rootDir();
+    final dir = Directory('${root.path}/books/$bookId');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<Directory> _audiobooksDir() async {
+    final root = await _rootDir();
+    final dir = Directory('${root.path}/audiobooks');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<LibraryIndexData> loadAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final file = await _indexFile();
+    List<LibraryBook> books = [];
+    List<BookCollection> collections = [];
+    List<ExternalAudiobookItem> audiobooks = [];
+    List<AudiobookCollection> audiobookCollections = [];
+
+    if (await file.exists()) {
+      try {
+        final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        books = (raw['books'] as List<dynamic>? ?? const [])
+            .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
+            .toList();
+        collections = (raw['collections'] as List<dynamic>? ?? const [])
+            .map((e) => BookCollection.fromJson(e as Map<String, dynamic>))
+            .toList();
+        audiobooks = (raw['audiobooks'] as List<dynamic>? ?? const [])
+            .map((e) => ExternalAudiobookItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+        audiobookCollections =
+            (raw['audiobookCollections'] as List<dynamic>? ?? const [])
+                .map((e) => AudiobookCollection.fromJson(e as Map<String, dynamic>))
+                .toList();
+      } catch (_) {
+        // Recover cleanly if JSON is corrupted
+      }
+    }
+
+    final seeded = prefs.getBool(_keySampleSeeded) ?? false;
+    if (!seeded && !books.any((b) => b.id == SampleBookSeeder.sampleBookId)) {
+      final sampleBook = SampleBookSeeder.buildSampleBook();
+      await saveBookChapters(sampleBook.id, SampleBookSeeder.sampleChapters);
+      books = [sampleBook, ...books];
+      await saveAll(
+        LibraryIndexData(
+          books: books,
+          collections: collections,
+          audiobooks: audiobooks,
+          audiobookCollections: audiobookCollections,
+        ),
+      );
+      await prefs.setBool(_keySampleSeeded, true);
+    }
+
+    return LibraryIndexData(
+      books: books,
+      collections: collections,
+      audiobooks: audiobooks,
+      audiobookCollections: audiobookCollections,
+    );
+  }
+
+  Future<void> saveAll(LibraryIndexData data) async {
+    final file = await _indexFile();
+    final payload = {
+      'books': data.books.map((e) => e.toJson()).toList(),
+      'collections': data.collections.map((e) => e.toJson()).toList(),
+      'audiobooks': data.audiobooks.map((e) => e.toJson()).toList(),
+      'audiobookCollections':
+          data.audiobookCollections.map((e) => e.toJson()).toList(),
+    };
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode(payload));
+    await tmp.rename(file.path);
+  }
+
+  Future<void> saveBookChapters(
+    String bookId,
+    List<LibraryChapterContent> chapters,
+  ) async {
+    final dir = await _bookDir(bookId);
+    final chaptersDir = Directory('${dir.path}/chapters');
+    if (!await chaptersDir.exists()) {
+      await chaptersDir.create(recursive: true);
+    }
+    for (var i = 0; i < chapters.length; i++) {
+      final chapFile = File('${chaptersDir.path}/chap_${(i + 1).toString().padLeft(4, '0')}.json');
+      await chapFile.writeAsString(jsonEncode(chapters[i].toJson()));
+    }
+  }
+
+  Future<List<LibraryChapterContent>> loadBookChapters(String bookId) async {
+    final dir = await _bookDir(bookId);
+    final chaptersDir = Directory('${dir.path}/chapters');
+    if (!await chaptersDir.exists()) return const [];
+    final files = chaptersDir
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final result = <LibraryChapterContent>[];
+    for (final f in files) {
+      try {
+        final decoded = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+        result.add(LibraryChapterContent.fromJson(decoded));
+      } catch (_) {}
+    }
+    return result;
+  }
+
+  Future<void> deleteBookFiles(String bookId) async {
+    final root = await _rootDir();
+    final dir = Directory('${root.path}/books/$bookId');
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  /// Imports a book file (.epub, .txt, .pdf, .mobi, .azw3, .fb2, .cbz, .cbr)
+  /// into local offline storage and extracts chapters/metadata when available.
+  Future<LibraryBook> importBookFile({
+    required PendingImportItem item,
+    required bool runCleanFilter,
+    required bool convertToEpub,
+  }) async {
+    final bookId = _uuid.v4();
+    final bookDir = await _bookDir(bookId);
+    final sourceFile = File(item.filePath);
+    final ext = item.extension.toLowerCase();
+    final archivedFile = File('${bookDir.path}/source.$ext');
+    int sizeBytes = 0;
+
+    if (await sourceFile.exists()) {
+      await sourceFile.copy(archivedFile.path);
+      sizeBytes = await archivedFile.length();
+    }
+
+    String title = item.baseName.trim().isEmpty ? 'Sách mới' : item.baseName.trim();
+    String author = 'Chưa rõ tác giả';
+    String sourceType = convertToEpub && !item.isComic ? 'EPUB' : ext.toUpperCase();
+    String readingMode = LibraryBook.readingModeText;
+    List<LibraryChapterContent> chapters = [];
+
+    if (item.isComic) {
+      readingMode = LibraryBook.readingModeComic;
+      author = 'Truyện tranh ${ext.toUpperCase()}';
+      chapters = [
+        LibraryChapterContent(
+          index: 0,
+          title: title,
+          paragraphs: const ['Tệp truyện tranh ảnh đã được lưu vào thư viện ngoại tuyến.'],
+        ),
+      ];
+    } else if (ext == 'epub' && await archivedFile.exists()) {
+      final parsed = await _parseEpub(archivedFile, fallbackTitle: title);
+      title = parsed.title;
+      author = parsed.author;
+      chapters = parsed.chapters;
+    } else if (ext == 'txt' && await archivedFile.exists()) {
+      final rawText = await archivedFile.readAsString();
+      chapters = _splitPlainTextIntoChapters(rawText, fallbackTitle: title);
+    } else if (ext == 'pdf' && !convertToEpub) {
+      readingMode = LibraryBook.readingModeNativePdf;
+      author = 'Tài liệu PDF gốc';
+      chapters = [
+        LibraryChapterContent(
+          index: 0,
+          title: title,
+          paragraphs: const ['Tài liệu PDF gốc đã được lưu nguyên bản trong thư viện.'],
+        ),
+      ];
+    } else {
+      chapters = [
+        LibraryChapterContent(
+          index: 0,
+          title: title,
+          paragraphs: [
+            'Đã nhập sách "$title" (${ext.toUpperCase()}) vào thư viện ngoại tuyến.',
+          ],
+        ),
+      ];
+    }
+
+    if (runCleanFilter && readingMode == LibraryBook.readingModeText) {
+      chapters = cleanChaptersText(chapters).chapters;
+    }
+
+    if (chapters.isEmpty) {
+      chapters = [
+        LibraryChapterContent(
+          index: 0,
+          title: 'Chương 1',
+          paragraphs: ['Nội dung của "$title" đã sẵn sàng.'],
+        ),
+      ];
+    }
+
+    await saveBookChapters(bookId, chapters);
+
+    return LibraryBook(
+      id: bookId,
+      title: title,
+      author: author,
+      sourceType: sourceType,
+      chapterCount: chapters.length,
+      addedAtMillis: DateTime.now().millisecondsSinceEpoch,
+      readingMode: readingMode,
+      fileSizeBytes: sizeBytes,
+      sourceFilePath: archivedFile.path,
+      coverTemplateKey: BookCoverTemplate.values[title.hashCode.abs() % BookCoverTemplate.values.length].keyName,
+    );
+  }
+
+  /// Imports an external audio file into the local `audiobooks/` folder.
+  Future<ExternalAudiobookItem> importAudiobookFile({
+    required String sourcePath,
+    required String fileName,
+  }) async {
+    final id = _uuid.v4();
+    final dir = await _audiobooksDir();
+    final extIdx = fileName.lastIndexOf('.');
+    final ext = extIdx > 0 ? fileName.substring(extIdx + 1) : 'mp3';
+    final baseTitle = extIdx > 0 ? fileName.substring(0, extIdx) : fileName;
+    final dest = File('${dir.path}/$id.$ext');
+    final src = File(sourcePath);
+    if (await src.exists()) {
+      await src.copy(dest.path);
+    }
+
+    return ExternalAudiobookItem(
+      id: id,
+      title: baseTitle.trim().isEmpty ? 'Sách nói mới' : baseTitle.trim(),
+      author: 'Sách nói ngoại tuyến',
+      genre: 'Sách nói',
+      filePath: dest.path,
+      durationMs: 0,
+      positionMs: 0,
+      addedAtMillis: DateTime.now().millisecondsSinceEpoch,
+      coverTemplateKey: BookCoverTemplate.values[baseTitle.hashCode.abs() % BookCoverTemplate.values.length].keyName,
+    );
+  }
+
+  Future<String?> copyCoverImageForBook(String id, String sourceImagePath) async {
+    final src = File(sourceImagePath);
+    if (!await src.exists()) return null;
+    final root = await _rootDir();
+    final coversDir = Directory('${root.path}/covers');
+    if (!await coversDir.exists()) {
+      await coversDir.create(recursive: true);
+    }
+    final dest = File('${coversDir.path}/${id}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+    await src.copy(dest.path);
+    return dest.path;
+  }
+
+  /// Basic in-place text cleaner for Library CleanBook quick action.
+  ({List<LibraryChapterContent> chapters, int fixCount}) cleanChaptersText(
+    List<LibraryChapterContent> chapters,
+  ) {
+    int fixes = 0;
+    final urlRegex = RegExp(r'https?://\S+|www\.\S+', caseSensitive: false);
+    final multiSpaceRegex = RegExp(r'[ \t]{2,}');
+    final spaceBeforePunct = RegExp(r'\s+([,.;:!?])');
+
+    final cleaned = chapters.map((chap) {
+      final newParas = <String>[];
+      for (final p in chap.paragraphs) {
+        var cur = p.trim();
+        if (cur.isEmpty) continue;
+        final noLinks = cur.replaceAll(urlRegex, '').trim();
+        if (noLinks != cur) {
+          fixes++;
+          cur = noLinks;
+        }
+        final normSpace = cur.replaceAll(multiSpaceRegex, ' ');
+        if (normSpace != cur) {
+          fixes++;
+          cur = normSpace;
+        }
+        final normPunct = cur.replaceAll(spaceBeforePunct, r'$1');
+        if (normPunct != cur) {
+          fixes++;
+          cur = normPunct;
+        }
+        if (cur.isNotEmpty) {
+          newParas.add(cur);
+        }
+      }
+      return LibraryChapterContent(
+        index: chap.index,
+        title: chap.title,
+        paragraphs: newParas,
+      );
+    }).toList();
+
+    return (chapters: cleaned, fixCount: fixes);
+  }
+
+  Future<_ParsedEpub> _parseEpub(File epubFile, {required String fallbackTitle}) async {
+    try {
+      final bytes = await epubFile.readAsBytes();
+      final archive = ZipDecoder().decodeBytes(bytes);
+
+      String title = fallbackTitle;
+      String author = 'Chưa rõ tác giả';
+      final chapters = <LibraryChapterContent>[];
+
+      // Read metadata from OPF if available
+      for (final entry in archive) {
+        if (entry.isFile && entry.name.toLowerCase().endsWith('.opf')) {
+          try {
+            final opfXml = XmlDocument.parse(utf8.decode(entry.content as List<int>, allowMalformed: true));
+            final titleNodes = opfXml.findAllElements('dc:title');
+            if (titleNodes.isNotEmpty && titleNodes.first.innerText.trim().isNotEmpty) {
+              title = titleNodes.first.innerText.trim();
+            }
+            final creatorNodes = opfXml.findAllElements('dc:creator');
+            if (creatorNodes.isNotEmpty && creatorNodes.first.innerText.trim().isNotEmpty) {
+              author = creatorNodes.first.innerText.trim();
+            }
+          } catch (_) {}
+          break;
+        }
+      }
+
+      // Extract XHTML/HTML chapter files in sorted order
+      final htmlEntries = archive
+          .where((e) =>
+              e.isFile &&
+              (e.name.toLowerCase().endsWith('.xhtml') ||
+                  e.name.toLowerCase().endsWith('.html') ||
+                  e.name.toLowerCase().endsWith('.htm')))
+          .toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+
+      var idx = 0;
+      for (final entry in htmlEntries) {
+        final rawHtml = utf8.decode(entry.content as List<int>, allowMalformed: true);
+        final paragraphs = _extractParagraphsFromHtml(rawHtml);
+        if (paragraphs.isEmpty) continue;
+        final chapTitle = paragraphs.first.length <= 90
+            ? paragraphs.first
+            : 'Chương ${idx + 1}';
+        chapters.add(
+          LibraryChapterContent(
+            index: idx,
+            title: chapTitle,
+            paragraphs: paragraphs,
+          ),
+        );
+        idx++;
+      }
+
+      return _ParsedEpub(title: title, author: author, chapters: chapters);
+    } catch (_) {
+      return _ParsedEpub(title: fallbackTitle, author: 'Chưa rõ tác giả', chapters: const []);
+    }
+  }
+
+  List<String> _extractParagraphsFromHtml(String html) {
+    final cleaned = html
+        .replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), '')
+        .replaceAll(RegExp(r'<style[\s\S]*?</style>', caseSensitive: false), '')
+        .replaceAll(RegExp(r'</(p|div|h[1-6]|li|br\s*/?)>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]+>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>');
+
+    return cleaned
+        .split('\n')
+        .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+  }
+
+  List<LibraryChapterContent> _splitPlainTextIntoChapters(
+    String rawText, {
+    required String fallbackTitle,
+  }) {
+    final lines = rawText
+        .replaceAll('\r\n', '\n')
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return const [];
+
+    const chunkSize = 40;
+    final chapters = <LibraryChapterContent>[];
+    for (var i = 0; i < lines.length; i += chunkSize) {
+      final end = (i + chunkSize).clamp(0, lines.length);
+      final idx = chapters.length;
+      chapters.add(
+        LibraryChapterContent(
+          index: idx,
+          title: idx == 0 ? fallbackTitle : 'Phần ${idx + 1}',
+          paragraphs: lines.sublist(i, end),
+        ),
+      );
+    }
+    return chapters;
+  }
+
+  // Preferences persistence
+  Future<LibraryViewMode> loadViewMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return LibraryViewMode.fromStorageKey(prefs.getString(_keyViewMode));
+  }
+
+  Future<void> saveViewMode(LibraryViewMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyViewMode, mode.storageKey);
+  }
+
+  Future<bool> loadDarkMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyDarkMode) ?? false;
+  }
+
+  Future<void> saveDarkMode(bool isDark) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDarkMode, isDark);
+  }
+
+  Future<ReaderPreferences> loadReaderPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    return ReaderPreferences(
+      fontSize: prefs.getDouble(_keyReaderFontSize) ?? 18.0,
+      lineHeight: prefs.getDouble(_keyReaderLineHeight) ?? 1.65,
+      pageMargin: prefs.getDouble(_keyReaderMargin) ?? 20.0,
+      justifyText: prefs.getBool(_keyReaderJustify) ?? true,
+      paperTheme: ReaderPaperTheme.fromKey(prefs.getString(_keyReaderPaper)),
+      scrollDirection:
+          ReaderScrollDirection.fromKey(prefs.getString(_keyReaderScrollDir)),
+      pageEffect:
+          HorizontalPageEffect.fromKey(prefs.getString(_keyReaderPageEffect)),
+      ttsEngine: TtsEngineType.fromKey(prefs.getString(_keyReaderTtsEngine)),
+      speechRate: prefs.getDouble(_keyReaderSpeechRate) ?? 1.0,
+      translationMode:
+          ReaderTranslationMode.fromKey(prefs.getString(_keyReaderTranslation)),
+    );
+  }
+
+  Future<void> saveReaderPreferences(ReaderPreferences rp) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_keyReaderFontSize, rp.fontSize);
+    await prefs.setDouble(_keyReaderLineHeight, rp.lineHeight);
+    await prefs.setDouble(_keyReaderMargin, rp.pageMargin);
+    await prefs.setBool(_keyReaderJustify, rp.justifyText);
+    await prefs.setString(_keyReaderPaper, rp.paperTheme.storageKey);
+    await prefs.setString(_keyReaderScrollDir, rp.scrollDirection.storageKey);
+    await prefs.setString(_keyReaderPageEffect, rp.pageEffect.storageKey);
+    await prefs.setString(_keyReaderTtsEngine, rp.ttsEngine.storageKey);
+    await prefs.setDouble(_keyReaderSpeechRate, rp.speechRate);
+    await prefs.setString(_keyReaderTranslation, rp.translationMode.storageKey);
+  }
+}
+
+class _ParsedEpub {
+  const _ParsedEpub({
+    required this.title,
+    required this.author,
+    required this.chapters,
+  });
+  final String title;
+  final String author;
+  final List<LibraryChapterContent> chapters;
+}
