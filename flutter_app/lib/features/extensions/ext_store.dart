@@ -18,7 +18,7 @@ import '../../services/background_keeper.dart';
 import '../wde/data/wde_html_scraper.dart';
 import 'ext_health.dart';
 
-/// Hai kho tiện ích VBook có sẵn.
+/// Các kho tiện ích VBook công khai trên GitHub.
 const kExtRepos = <({String key, String name, String url})>[
   (
     key: 'datbi',
@@ -30,9 +30,40 @@ const kExtRepos = <({String key, String name, String url})>[
     name: 'Darkrai9x/vbook-extensions',
     url: 'https://raw.githubusercontent.com/Darkrai9x/vbook-extensions/master/plugin.json',
   ),
+  (
+    key: 'lethituyen',
+    name: 'lethituyen/vbooks-extension',
+    url: 'https://raw.githubusercontent.com/lethituyen/vbooks-extension/HEAD/plugin.json',
+  ),
+  (
+    key: 'moleys',
+    name: 'Moleys/vbook-ext',
+    url: 'https://raw.githubusercontent.com/Moleys/vbook-ext/HEAD/plugin.json',
+  ),
+  (
+    key: 'gold2k',
+    name: 'Gold2k2k2k/HTri-Vbook-Ext',
+    url: 'https://raw.githubusercontent.com/Gold2k2k2k/HTri-Vbook-Ext/HEAD/plugin.json',
+  ),
+  (
+    key: 'holozok',
+    name: 'Holozok/vbook-extensions',
+    url: 'https://raw.githubusercontent.com/Holozok/vbook-extensions/HEAD/plugin.json',
+  ),
+  (
+    key: 'ichickn',
+    name: 'iChickn/vbook-extensions',
+    url: 'https://raw.githubusercontent.com/iChickn/vbook-extensions/HEAD/plugin.json',
+  ),
 ];
 
 const _readableTypes = {'novel', 'chinese_novel', 'comic'};
+
+/// Nhiều kho không đánh dấu 18+, nên lọc thêm theo tên và địa chỉ nguồn.
+final _adultHint = RegExp(
+    r'hentai|porn|xxx|nsfw|18\+|18mh|men18|po18|r18|8xsk|alicesw|daomeoden|'
+    r'tranh 18|truyện 18|\bsex',
+    caseSensitive: false);
 
 class ExtError implements Exception {
   const ExtError(this.message);
@@ -417,7 +448,10 @@ class ExtStore extends ChangeNotifier {
       list.add(ExtInfo.fromJson({
         ...m,
         'id': '${key}_$folder',
-        'nsfw': m['tag'] == 'nsfw' || m['nsfw'] == true,
+        'nsfw': m['tag'] == 'nsfw' ||
+            m['nsfw'] == true ||
+            _adultHint.hasMatch(
+                '${m['name']} ${m['source']} ${m['description'] ?? ''}'),
         'zipUrl': path,
         'scripts': null,
         'config': null,
