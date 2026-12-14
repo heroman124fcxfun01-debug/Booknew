@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         VieNeuNative.register(flutterEngine.dartExecutor.binaryMessenger)
         registerWdeNotice(flutterEngine)
+        ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
         val media = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/media")
         MediaService.onAction = { action -> runOnUiThread { media.invokeMethod("action", action) } }
         media.setMethodCallHandler { call, result ->

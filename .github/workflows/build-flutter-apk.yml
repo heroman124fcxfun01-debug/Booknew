@@ -55,6 +55,7 @@ jobs:
           cp android_native/MainActivity.kt "$DST"
           cp android_native/MediaService.kt "$(dirname "$DST")/MediaService.kt"
           cp android_native/VieNeuNative.kt "$(dirname "$DST")/VieNeuNative.kt"
+          cp android_native/ExtRuntime.kt "$(dirname "$DST")/ExtRuntime.kt"
 
       - name: Cấu hình AndroidManifest, quyền & minSdk >= 23
         run: |

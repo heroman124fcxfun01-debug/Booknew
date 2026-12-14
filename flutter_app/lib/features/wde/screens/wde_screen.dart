@@ -1,3 +1,4 @@
+import '../../extensions/ext_hub_screen.dart';
 import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +32,6 @@ class _WdeScreenState extends State<WdeScreen> {
   final TextEditingController _fromChapCtrl = TextEditingController(text: '1');
   final TextEditingController _toChapCtrl = TextEditingController(text: '50');
   bool _showCommunityView = false;
-  bool _showExtendedView = false;
   String _selectedCommunityGenre = 'Tất cả';
 
   @override
@@ -332,7 +332,8 @@ class _WdeScreenState extends State<WdeScreen> {
 
   Widget _buildExtendedEntry(BuildContext context, ColorScheme cs) {
     return GestureDetector(
-      onTap: () => setState(() => _showExtendedView = true),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ExtHubScreen(library: widget.controller.libraryController))),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: neoRaised(context, radius: 18),
@@ -344,50 +345,13 @@ class _WdeScreenState extends State<WdeScreen> {
                 children: [
                   const Text('Thư viện mở rộng',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  Text('Đang phát triển',
+                  Text('Cài nguồn truyện, tải hoặc đọc online',
                       style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
                 ],
               ),
             ),
             const Icon(Icons.chevron_right_rounded),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExtendedLibraryView(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 114),
-            children: [
-              Row(
-                children: [
-                  NeoCircleIconButton(
-                    size: 36,
-                    onTap: () => setState(() => _showExtendedView = false),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text('Thư viện mở rộng',
-                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const NeoCard(
-                padding: EdgeInsets.all(18),
-                child: Text('Mục này đang được phát triển.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -432,10 +396,6 @@ class _WdeScreenState extends State<WdeScreen> {
         final c = widget.controller;
         final neo = context.neo;
         final cs = Theme.of(context).colorScheme;
-
-        if (_showExtendedView) {
-          return _buildExtendedLibraryView(context);
-        }
 
         if (_showCommunityView) {
           return _buildCommunityLibraryView(context, c, neo, cs);

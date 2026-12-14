@@ -1,0 +1,457 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
+import '../../ui/widgets/neo_components.dart';
+import '../../ui/widgets/neo_controls.dart';
+import '../library/state/library_controller.dart';
+import 'ext_reader_screen.dart';
+import 'ext_store.dart';
+import 'ext_widgets.dart';
+
+/// Trang của một nguồn: các danh mục, tìm kiếm, lưới truyện.
+class ExtBrowseScreen extends StatefulWidget {
+  const ExtBrowseScreen({super.key, required this.ext, required this.library});
+
+  final ExtInfo ext;
+  final LibraryController library;
+
+  @override
+  State<ExtBrowseScreen> createState() => _ExtBrowseScreenState();
+}
+
+class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
+  final store = ExtStore.instance;
+  final _search = TextEditingController();
+  List<ExtTab> _tabs = [];
+  ExtTab? _tab;
+  String _query = '';
+  final List<ExtItem> _items = [];
+  String _next = '';
+  bool _loading = true;
+  String? _error;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final home = widget.ext.scripts['home'] != null
+          ? await store.tabs(widget.ext, 'home')
+          : <ExtTab>[];
+      if (!mounted) return;
+      _tabs = home;
+      if (home.isNotEmpty) {
+        _select(home.first);
+      } else {
+        setState(() => _loading = false);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  void _select(ExtTab tab) {
+    _tab = tab;
+    _query = '';
+    _fetch(reset: true);
+  }
+
+  Future<void> _fetch({bool reset = false}) async {
+    final request = ++_request;
+    setState(() {
+      _loading = true;
+      _error = null;
+      if (reset) {
+        _items.clear();
+        _next = '';
+      }
+    });
+    try {
+      final page = _query.isNotEmpty
+          ? await store.search(widget.ext, _query, _next)
+          : await store.list(widget.ext, _tab!, _next);
+      if (!mounted || request != _request) return;
+      setState(() {
+        final seen = {for (final i in _items) i.url};
+        _items.addAll(page.items.where((i) => seen.add(i.url)));
+        _next = page.next;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _genres() async {
+    try {
+      final genres = await store.tabs(widget.ext, 'genre');
+      if (!mounted) return;
+      showNeoFloatingDialog<void>(
+        context: context,
+        builder: (ctx) => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: [
+              for (final g in genres)
+                ExtPill(
+                  label: g.title,
+                  selected: false,
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _select(g);
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) extToast(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.neo.secondaryPaper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            ExtHeader(title: widget.ext.name, actions: [
+              if (widget.ext.scripts['genre'] != null)
+                NeoCircleIconButton(
+                    onTap: _genres, child: const Icon(Icons.category_rounded, size: 18)),
+            ]),
+            if (widget.ext.scripts['search'] != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: TextField(
+                  controller: _search,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (v) {
+                    if (v.trim().isEmpty) return;
+                    _query = v.trim();
+                    _fetch(reset: true);
+                  },
+                  decoration: const InputDecoration(
+                      isDense: true,
+                      prefixIcon: Icon(Icons.search_rounded),
+                      hintText: 'Tìm truyện trong nguồn này'),
+                ),
+              ),
+            if (_tabs.isNotEmpty)
+              SizedBox(
+                height: 54,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                  itemCount: _tabs.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => ExtPill(
+                    label: _tabs[i].title,
+                    selected: _query.isEmpty && _tab == _tabs[i],
+                    onTap: () => _select(_tabs[i]),
+                  ),
+                ),
+              ),
+            const ExtDownloadBanner(),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(14),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 150,
+                        childAspectRatio: 0.54,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                      ),
+                      itemCount: _items.length,
+                      itemBuilder: (context, i) {
+                        final item = _items[i];
+                        return GestureDetector(
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => ExtDetailScreen(
+                                  ext: widget.ext, item: item, library: widget.library))),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: ExtImage(item.cover, referer: widget.ext.source)),
+                              const SizedBox(height: 4),
+                              Text(item.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+                      child: _loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : _error != null
+                              ? Column(
+                                  children: [
+                                    Text(_error!, textAlign: TextAlign.center),
+                                    const SizedBox(height: 10),
+                                    NeoBlockButton(
+                                        text: 'Thử lại',
+                                        onTap: () =>
+                                            _tab == null && _query.isEmpty ? _start() : _fetch()),
+                                  ],
+                                )
+                              : _next.isNotEmpty
+                                  ? NeoBlockButton(text: 'Xem thêm', onTap: _fetch)
+                                  : _items.isEmpty
+                                      ? const Text('Không có truyện.', textAlign: TextAlign.center)
+                                      : const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Trang truyện với ba nút chính: Tải truyện, Đọc online, Yêu thích.
+class ExtDetailScreen extends StatefulWidget {
+  const ExtDetailScreen(
+      {super.key, required this.ext, required this.item, required this.library});
+
+  final ExtInfo ext;
+  final ExtItem item;
+  final LibraryController library;
+
+  @override
+  State<ExtDetailScreen> createState() => _ExtDetailScreenState();
+}
+
+class _ExtDetailScreenState extends State<ExtDetailScreen> {
+  final store = ExtStore.instance;
+  List<ExtChapter>? _chapters;
+  String? _error;
+  bool _reversed = false;
+
+  ExtItem get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      await store.detail(widget.ext, item);
+      if (!mounted) return;
+      setState(() {});
+      final chapters = await store.toc(widget.ext, item);
+      if (!mounted) return;
+      item.chapterCount = chapters.length;
+      setState(() => _chapters = chapters);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  Future<void> _save({bool? favorite, bool? online}) async {
+    item.favorite = favorite ?? item.favorite;
+    item.online = online ?? item.online;
+    store.shelf[item.key] = item;
+    await store.saveShelf();
+  }
+
+  void _read(int index) {
+    final chapters = _chapters;
+    if (chapters == null || chapters.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ExtReaderScreen(
+        ext: widget.ext,
+        item: item,
+        chapters: chapters,
+        start: index.clamp(0, chapters.length - 1),
+      ),
+    ));
+  }
+
+  Future<void> _download() async {
+    try {
+      await store.downloadBook(widget.ext, item, widget.library);
+    } catch (e) {
+      if (mounted) extToast(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chapters = _chapters;
+    return Scaffold(
+      backgroundColor: context.neo.secondaryPaper,
+      body: SafeArea(
+        child: AnimatedBuilder(
+          animation: store,
+          builder: (context, _) => Column(
+            children: [
+              ExtHeader(title: widget.ext.name),
+              Expanded(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                      sliver: SliverList.list(children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ExtImage(item.cover,
+                                referer: widget.ext.source, width: 110, height: 156),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.title,
+                                      style: const TextStyle(
+                                          fontSize: 17, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 4),
+                                  Text(item.author, style: const TextStyle(fontSize: 12.5)),
+                                  if (chapters != null)
+                                    Text('${chapters.length} chương',
+                                        style: const TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        NeoBlockButton(
+                          text: widget.ext.isComic ? 'Tải truyện (chưa hỗ trợ tranh)' : 'Tải truyện',
+                          icon: Icons.download_rounded,
+                          fill: const Color(0xFFFFD66B),
+                          foreground: const Color(0xFF17130F),
+                          enabled: !widget.ext.isComic && store.download?.running != true,
+                          onTap: _download,
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: NeoBlockButton(
+                                text: item.online ? 'Đã lưu online' : 'Đọc online',
+                                icon: item.online
+                                    ? Icons.bookmark_added_rounded
+                                    : Icons.bookmark_add_outlined,
+                                onTap: () => _save(online: !item.online),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: NeoBlockButton(
+                                text: 'Yêu thích',
+                                icon: item.favorite
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                onTap: () => _save(favorite: !item.favorite),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const ExtDownloadBanner(),
+                        NeoBlockButton(
+                          text: item.chapterIndex > 0
+                              ? 'Đọc tiếp chương ${item.chapterIndex + 1}'
+                              : 'Đọc ngay',
+                          icon: Icons.menu_book_rounded,
+                          enabled: chapters?.isNotEmpty == true,
+                          onTap: () => _read(item.chapterIndex),
+                        ),
+                        if (item.description.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Text(item.description,
+                              maxLines: 8,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, height: 1.4)),
+                        ],
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('Mục lục',
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                            ),
+                            IconButton(
+                              tooltip: 'Đảo thứ tự',
+                              icon: const Icon(Icons.swap_vert_rounded),
+                              onPressed: () => setState(() => _reversed = !_reversed),
+                            ),
+                          ],
+                        ),
+                        if (_error != null) ...[
+                          Text(_error!),
+                          const SizedBox(height: 8),
+                          NeoBlockButton(text: 'Thử lại', onTap: _load),
+                        ] else if (chapters == null)
+                          const Center(child: CircularProgressIndicator()),
+                      ]),
+                    ),
+                    if (chapters != null)
+                      SliverList.builder(
+                        itemCount: chapters.length,
+                        itemBuilder: (context, i) {
+                          final index = _reversed ? chapters.length - 1 - i : i;
+                          return ListTile(
+                            dense: true,
+                            title: Text(chapters[index].title),
+                            trailing: index == item.chapterIndex
+                                ? const Icon(Icons.play_arrow_rounded, size: 18)
+                                : null,
+                            onTap: () => _read(index),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

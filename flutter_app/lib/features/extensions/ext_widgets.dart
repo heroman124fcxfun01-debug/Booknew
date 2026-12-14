@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
+import '../../ui/widgets/neo_components.dart';
+import '../../ui/widgets/neo_controls.dart';
+import 'ext_store.dart';
+
+/// Thanh tiêu đề có nút quay lại kiểu khối nổi.
+class ExtHeader extends StatelessWidget {
+  const ExtHeader({super.key, required this.title, this.actions = const []});
+
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      child: Row(
+        children: [
+          NeoCircleIconButton(
+            size: 36,
+            onTap: () => Navigator.of(context).pop(),
+            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          ),
+          for (final a in actions) ...[const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
+}
+
+/// Viên chọn (tab).
+class ExtPill extends StatelessWidget {
+  const ExtPill({super.key, required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: neoRaised(context,
+            radius: 99, color: selected ? const Color(0xFFFFD66B) : null),
+        child: Text(label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? const Color(0xFF17130F) : null,
+            )),
+      ),
+    );
+  }
+}
+
+/// Ảnh bìa/biểu tượng tải từ mạng, lỗi thì hiện biểu tượng sách.
+class ExtImage extends StatelessWidget {
+  const ExtImage(this.url, {super.key, this.referer = '', this.width, this.height, this.radius = 8});
+
+  final String url;
+  final String referer;
+  final double? width;
+  final double? height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = ColoredBox(
+      color: context.neo.secondaryPaper,
+      child: const Center(child: Icon(Icons.menu_book_rounded)),
+    );
+    return Container(
+      width: width,
+      height: height,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: context.neo.inkBorder, width: 1.3),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: url.startsWith('http')
+            ? Image.network(
+                url,
+                fit: BoxFit.cover,
+                headers: referer.isEmpty ? null : {'Referer': '$referer/'},
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : fallback,
+      ),
+    );
+  }
+}
+
+/// Dải tiến độ tải truyện.
+class ExtDownloadBanner extends StatelessWidget {
+  const ExtDownloadBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: ExtStore.instance,
+      builder: (context, _) {
+        final job = ExtStore.instance.download;
+        if (job == null) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          padding: const EdgeInsets.all(12),
+          decoration: neoRaised(context, radius: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(job.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    Text(job.message, style: const TextStyle(fontSize: 11.5)),
+                    if (job.running && job.total > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: LinearProgressIndicator(value: job.done / job.total),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: job.running ? 'Dừng và lưu phần đã tải' : 'Đóng',
+                icon: Icon(job.running ? Icons.stop_circle_rounded : Icons.close_rounded),
+                onPressed: job.running
+                    ? ExtStore.instance.cancelDownload
+                    : ExtStore.instance.dismissDownload,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+void extToast(BuildContext context, Object message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$message')));
+}
