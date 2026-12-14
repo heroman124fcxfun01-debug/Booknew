@@ -315,6 +315,20 @@ class ReaderAudioController extends ChangeNotifier {
     return out;
   }
 
+  /// Giọng offline đã chọn trong Studio, lưu dạng "tên (locale)".
+  Future<void> _applyDeviceVoice() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('booknew_studio_settings_v1');
+      if (raw == null) return;
+      final name = (jsonDecode(raw) as Map)['selectedDeviceVoiceName'];
+      if (name is! String) return;
+      final m = RegExp(r'^(.*) \((.*)\)$').firstMatch(name);
+      if (m == null) return;
+      await _tts.setVoice({'name': m.group(1)!, 'locale': m.group(2)!});
+    } catch (_) {}
+  }
+
   Future<void> playFromParagraph(int index) async {
     if (_paragraphs.isEmpty) return;
     final clamped = index.clamp(0, _paragraphs.length - 1);
@@ -355,6 +369,7 @@ class ReaderAudioController extends ChangeNotifier {
 
     try {
       await _tts.stop();
+      await _applyDeviceVoice();
       await _tts.setPitch(pitch);
       await _tts.speak(_applyPronunciationAndDialoguePrep(text));
     } catch (_) {

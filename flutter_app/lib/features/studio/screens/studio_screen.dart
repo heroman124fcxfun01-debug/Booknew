@@ -125,61 +125,42 @@ class _StudioScreenState extends State<StudioScreen> {
                         onTap: _showStudioInfoDialog,
                         child: const Icon(Icons.priority_high_rounded, size: 15),
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isVieNeu
-                              ? BooknewColors.amberGoldSoft
-                              : BooknewColors.cobaltBlueSoft,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: neo.inkBorder, width: 1.2),
-                        ),
-                        child: Text(
-                          isVieNeu ? 'VieNeu V3 Turbo' : 'TTS Hệ thống',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: BooknewColors.neoInkLight,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
 
-                  // 2. Engine Mode Selector
-                  NeoCard(
-                    padding: const EdgeInsets.all(10),
+                  // 2. Công tắc chọn bộ đọc (một viên thuốc hai nửa)
+                  Container(
+                    height: 44,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: neo.paperSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: neo.inkBorder, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                            color: neo.hardShadow,
+                            offset: const Offset(2.5, 2.5)),
+                      ],
+                    ),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: _EnginePillChoice(
-                            title: 'TTS Hệ thống',
-                            subtitle: 'Nhẹ · Offline 100%',
-                            selected: !isVieNeu,
-                            onTap: () => c.updateSettings(
-                              s.copyWith(ttsEngine: ReaderTtsEngine.systemTts),
-                            ),
-                          ),
+                        _engineSegment(
+                          'TTS hệ thống',
+                          !isVieNeu,
+                          () => c.updateSettings(s.copyWith(
+                              ttsEngine: ReaderTtsEngine.systemTts)),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _EnginePillChoice(
-                            title: 'VieNeu V3 Turbo',
-                            subtitle: 'AI 48 kHz · Nhân bản',
-                            selected: isVieNeu,
-                            onTap: () => c.updateSettings(
-                              s.copyWith(
-                                  ttsEngine: ReaderTtsEngine.vieNeuTurbo),
-                            ),
-                          ),
+                        _engineSegment(
+                          'VieNeu V3 Turbo',
+                          isVieNeu,
+                          () => c.updateSettings(s.copyWith(
+                              ttsEngine: ReaderTtsEngine.vieNeuTurbo)),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
                   // 3. Engine-Specific Configuration
                   if (isVieNeu)
@@ -200,206 +181,390 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  Widget _engineSegment(String title, bool selected, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Builder(
+          builder: (context) {
+            final neo = context.neo;
+            return Container(
+              alignment: Alignment.center,
+              decoration: selected
+                  ? BoxDecoration(
+                      color: neo.secondaryPaper,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: neo.inkBorder, width: 1.3),
+                    )
+                  : null,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _cardHeader(IconData icon, String title, String? subtitle,
+      {Widget? trailing}) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: BooknewColors.cobaltBlueSoft,
+            shape: BoxShape.circle,
+            border: Border.all(color: context.neo.inkBorder, width: 1.4),
+          ),
+          child: Icon(icon, size: 15, color: BooknewColors.cobaltBlue),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800)),
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing,
+      ],
+    );
+  }
+
+  Widget _stepper(
+    String label,
+    String value,
+    VoidCallback onMinus,
+    VoidCallback onPlus,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700))),
+          NeoCircleIconButton(
+              size: 28,
+              onTap: onMinus,
+              child: const Icon(Icons.remove_rounded, size: 15)),
+          SizedBox(
+            width: 66,
+            child: Text(value,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          NeoCircleIconButton(
+              size: 28,
+              onTap: onPlus,
+              child: const Icon(Icons.add_rounded, size: 15)),
+        ],
+      ),
+    );
+  }
+
+  Widget _voiceRow({
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onSelect,
+    Widget? trailing,
+  }) {
+    return InkWell(
+      onTap: onSelect,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? BooknewColors.cobaltBlue : null,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_rounded,
+                  size: 18, color: BooknewColors.cobaltBlue),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSystemTtsSection(
     BuildContext context,
     StudioController c,
     StudioSettings s,
   ) {
-    final cs = Theme.of(context).colorScheme;
     final isPreviewing = c.activePreviewTag == 'studio_system_narrator';
+    final advanced = s.advancedCustomEnabled;
+    void preview() => c.toggleVoicePreview(
+          tag: 'studio_system_narrator',
+          sampleText: _samplePreviewText,
+        );
 
-    return NeoCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _systemExpanded = !_systemExpanded),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: BooknewColors.cobaltBlue,
-                    shape: BoxShape.circle,
-                    border:
-                        Border.all(color: context.neo.inkBorder, width: 1.4),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Cài đặt Giọng Hệ thống
+        NeoCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: () =>
+                    setState(() => _systemExpanded = !_systemExpanded),
+                child: _cardHeader(
+                  Icons.record_voice_over_rounded,
+                  'Cài đặt Giọng Hệ thống',
+                  'Chọn giọng dẫn truyện, tinh chỉnh & giọng gốc offline',
+                  trailing: Icon(
+                    _systemExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
                   ),
-                  child: const Icon(Icons.record_voice_over_rounded,
-                      size: 16, color: Colors.white),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Cài đặt Giọng Hệ thống',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w900),
+              ),
+              if (_systemExpanded) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<StudioVoicePreset>(
+                        value: s.narratorPreset,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        items: StudioVoicePreset.values
+                            .map((p) => DropdownMenuItem(
+                                  value: p,
+                                  child: Text(
+                                    p.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v == null) return;
+                          c.updateSettings(s.copyWith(
+                            narratorPreset: v,
+                            pitch: advanced ? s.pitch : v.defaultPitch,
+                            speechRate: advanced ? s.speechRate : v.defaultRate,
+                          ));
+                        },
                       ),
-                      Text(
-                        'Chọn giọng dẫn truyện, tinh chỉnh & giọng gốc offline',
-                        style: TextStyle(
-                            fontSize: 11, color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 100,
+                      child: NeoSurfacePillButton(
+                        text: isPreviewing ? 'Dừng' : 'Nghe thử',
+                        height: 40,
+                        leadingIcon: Icon(
+                            isPreviewing
+                                ? Icons.stop_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 15),
+                        onTap: preview,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Tùy chỉnh nâng cao
+        NeoCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cardHeader(
+                Icons.tune_rounded,
+                'Tùy chỉnh nâng cao',
+                null,
+                trailing: Switch.adaptive(
+                  value: advanced,
+                  onChanged: (v) => c.updateSettings(
+                      s.copyWith(advancedCustomEnabled: v)),
+                ),
+              ),
+              IgnorePointer(
+                ignoring: !advanced,
+                child: Opacity(
+                  opacity: advanced ? 1 : 0.4,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _stepper(
+                        'Độ cao',
+                        '${s.pitch.toStringAsFixed(2)}x',
+                        () => c.updateSettings(s.copyWith(
+                            pitch: (s.pitch - 0.05).clamp(0.70, 1.45))),
+                        () => c.updateSettings(s.copyWith(
+                            pitch: (s.pitch + 0.05).clamp(0.70, 1.45))),
+                      ),
+                      _stepper(
+                        'Tốc độ',
+                        '${(s.speechRate * 2).toStringAsFixed(2)}x',
+                        () => c.updateSettings(s.copyWith(
+                            speechRate:
+                                (s.speechRate - 0.05).clamp(0.25, 0.95))),
+                        () => c.updateSettings(s.copyWith(
+                            speechRate:
+                                (s.speechRate + 0.05).clamp(0.25, 0.95))),
+                      ),
+                      _stepper(
+                        'Ngắt câu',
+                        '${s.sentencePauseMs}ms',
+                        () => c.updateSettings(s.copyWith(
+                            sentencePauseMs: (s.sentencePauseMs - 50)
+                                .clamp(0, 1200)
+                                .toInt())),
+                        () => c.updateSettings(s.copyWith(
+                            sentencePauseMs: (s.sentencePauseMs + 50)
+                                .clamp(0, 1200)
+                                .toInt())),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: NeoSurfacePillButton(
+                                text: 'Nghe thử', height: 34, onTap: preview),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: NeoSurfacePillButton(
+                              text: 'Mặc định',
+                              height: 34,
+                              onTap: c.resetAdvancedDefaults,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: NeoPrimaryButton(
+                              text: 'OK',
+                              height: 34,
+                              onTap: () => ScaffoldMessenger.of(context)
+                                  .showSnackBar(const SnackBar(
+                                      content: Text('Đã lưu tùy chỉnh'))),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                Icon(
-                  _systemExpanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                ),
-              ],
-            ),
-          ),
-          if (_systemExpanded) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<StudioVoicePreset>(
-                    value: s.narratorPreset,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      labelText: 'Giọng dẫn truyện mặc định',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    items: StudioVoicePreset.values
-                        .map((p) => DropdownMenuItem(
-                              value: p,
-                              child: Text(
-                                p.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12.5),
-                              ),
-                            ))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v == null) return;
-                      c.updateSettings(s.copyWith(
-                        narratorPreset: v,
-                        pitch: s.advancedCustomEnabled
-                            ? s.pitch
-                            : v.defaultPitch,
-                        speechRate: s.advancedCustomEnabled
-                            ? s.speechRate
-                            : v.defaultRate,
-                      ));
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 96,
-                  child: NeoPrimaryButton(
-                    text: isPreviewing ? 'Dừng' : 'Nghe thử',
-                    height: 44,
-                    color: isPreviewing
-                        ? BooknewColors.coralRed
-                        : BooknewColors.cobaltBlue,
-                    onTap: () => c.toggleVoicePreview(
-                      tag: 'studio_system_narrator',
-                      sampleText: _samplePreviewText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SwitchListTile.adaptive(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Tùy chỉnh nâng cao (Tốc độ / Cao độ / Nghỉ câu)',
-                  style:
-                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
-              value: s.advancedCustomEnabled,
-              onChanged: (v) =>
-                  c.updateSettings(s.copyWith(advancedCustomEnabled: v)),
-            ),
-            if (s.advancedCustomEnabled) ...[
-              _StudioSlider(
-                label: 'Tốc độ đọc (${(s.speechRate * 2).toStringAsFixed(2)}×)',
-                value: s.speechRate,
-                min: 0.25,
-                max: 0.95,
-                onChanged: (v) => c.updateSettings(s.copyWith(speechRate: v)),
-              ),
-              _StudioSlider(
-                label: 'Cao độ giọng (${s.pitch.toStringAsFixed(2)})',
-                value: s.pitch,
-                min: 0.70,
-                max: 1.45,
-                onChanged: (v) => c.updateSettings(s.copyWith(pitch: v)),
-              ),
-              _StudioSlider(
-                label: 'Nghỉ giữa câu (${s.sentencePauseMs} ms)',
-                value: s.sentencePauseMs.toDouble(),
-                min: 0,
-                max: 1200,
-                onChanged: (v) =>
-                    c.updateSettings(s.copyWith(sentencePauseMs: v.round())),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: c.resetAdvancedDefaults,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Đặt lại mặc định',
-                      style: TextStyle(fontSize: 12)),
-                ),
               ),
             ],
-            const Divider(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'GIỌNG GỐC OFFLINE TRÊN MÁY (${c.deviceVoices.length})',
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w900),
-                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Giọng gốc trên thiết bị
+        NeoCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cardHeader(
+                Icons.smartphone_rounded,
+                'Giọng gốc trên thiết bị (Offline)',
+                'Tìm thấy ${c.deviceVoices.length} giọng offline',
+                trailing: NeoCircleIconButton(
+                  size: 32,
+                  onTap: c.refreshDeviceVoices,
+                  child: const Icon(Icons.refresh_rounded, size: 16),
                 ),
-                TextButton(
-                  onPressed: c.refreshDeviceVoices,
-                  child: const Text('Quét lại', style: TextStyle(fontSize: 11.5)),
+              ),
+              const SizedBox(height: 6),
+              _voiceRow(
+                title: 'Tự động (Ưu tiên chất lượng cao)',
+                subtitle: 'Dùng giọng mặc định của máy',
+                selected: s.selectedDeviceVoiceName == null,
+                onSelect: () =>
+                    c.updateSettings(s.copyWith(clearDeviceVoice: true)),
+              ),
+              for (var i = 0; i < c.deviceVoices.length; i++) ...[
+                const Divider(height: 1),
+                _voiceRow(
+                  title: 'Giọng #${i + 1}',
+                  subtitle: c.deviceVoices[i],
+                  selected: s.selectedDeviceVoiceName == c.deviceVoices[i],
+                  onSelect: () => c.updateSettings(s.copyWith(
+                      selectedDeviceVoiceName: c.deviceVoices[i])),
+                  trailing: NeoCircleIconButton(
+                    size: 30,
+                    onTap: () => c.toggleVoicePreview(
+                      tag: 'device_$i',
+                      sampleText: _samplePreviewText,
+                      deviceVoice: c.deviceVoices[i],
+                    ),
+                    child: Icon(
+                        c.activePreviewTag == 'device_$i'
+                            ? Icons.stop_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 16),
+                  ),
                 ),
               ],
-            ),
-            if (c.deviceVoices.isEmpty)
-              Text(
-                'Sử dụng giọng Tiếng Việt mặc định của bộ máy TTS Android/iOS.',
-                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
-              )
-            else
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Mặc định hệ thống',
-                        style: TextStyle(fontSize: 11)),
-                    selected: s.selectedDeviceVoiceName == null,
-                    onSelected: (_) =>
-                        c.updateSettings(s.copyWith(clearDeviceVoice: true)),
-                  ),
-                  ...c.deviceVoices.take(8).map((v) => ChoiceChip(
-                        label: Text(v, style: const TextStyle(fontSize: 10.5)),
-                        selected: s.selectedDeviceVoiceName == v,
-                        onSelected: (_) => c.updateSettings(
-                            s.copyWith(selectedDeviceVoiceName: v)),
-                      )),
-                ],
-              ),
-          ],
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -813,59 +978,6 @@ class _StudioScreenState extends State<StudioScreen> {
             value: s.autoPlayAmbient,
             onChanged: (v) =>
                 c.updateSettings(s.copyWith(autoPlayAmbient: v)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EnginePillChoice extends StatelessWidget {
-  const _EnginePillChoice({
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    final cs = Theme.of(context).colorScheme;
-    return NeoBrutalistPressBox(
-      onTap: onTap,
-      cornerRadius: 12,
-      shadowOffset: selected ? 2.5 : 1.5,
-      containerColor:
-          selected ? BooknewColors.amberGold : neo.secondaryPaper,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      child: Column(
-        children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w900,
-              color: selected ? BooknewColors.neoInkLight : cs.onSurface,
-            ),
-          ),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              color: selected
-                  ? BooknewColors.neoInkLight.withValues(alpha: 0.78)
-                  : cs.onSurfaceVariant,
-            ),
           ),
         ],
       ),

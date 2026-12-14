@@ -256,6 +256,7 @@ class StudioController extends ChangeNotifier {
     double? overridePitch,
     double? overrideRate,
     String? locale,
+    String? deviceVoice,
   }) async {
     if (_activePreviewTag == tag) {
       await stopPreview();
@@ -266,6 +267,14 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
     try {
       await _tts.setLanguage(locale ?? _settings.narratorPreset.locale);
+      // Tên lưu dạng "tên (locale)".
+      final voice = deviceVoice ?? _settings.selectedDeviceVoiceName;
+      final m = voice == null
+          ? null
+          : RegExp(r'^(.*) \((.*)\)$').firstMatch(voice);
+      if (m != null) {
+        await _tts.setVoice({'name': m.group(1)!, 'locale': m.group(2)!});
+      }
       await _tts.setPitch((overridePitch ?? _settings.pitch).clamp(0.65, 1.55));
       await _tts.setSpeechRate(
           (overrideRate ?? _settings.speechRate).clamp(0.25, 0.95));

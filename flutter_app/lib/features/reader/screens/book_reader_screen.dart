@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -56,7 +57,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   int _chapterIndex = 0;
   int _pageIndex = 0;
-  bool _showHud = false;
+  bool _showHud = true;
+  bool _showToolColumn = true;
 
   // Bookmarks & Notes persisted per bookId
   List<ReaderBookmarkItem> _bookmarks = [];
@@ -772,8 +774,230 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
   }
 
+  Widget _buildFloatingHud(
+      BuildContext context, Color hudSurface, Color hudInk) {
+    Widget button(IconData icon, String tip, VoidCallback? onTap,
+            {Color? color, Color? background}) =>
+        _RoundHudButton(
+          icon: icon,
+          tooltip: tip,
+          onTap: onTap,
+          ink: color ?? hudInk,
+          surface: background ?? hudSurface,
+        );
+    const gap = SizedBox(height: 10);
+    final paged = _settings.isPaginatedMode && _pages.length > 1;
+    final maxValue =
+        paged ? _pages.length - 1 : (_chapters.length - 1).clamp(1, 9999).toInt();
+    final value = (paged ? _pageIndex : _chapterIndex).clamp(0, maxValue);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              child: button(
+                Icons.translate_rounded,
+                'Dịch nhanh',
+                () => showReaderQuickTranslateDialog(
+                  context: context,
+                  settings: _settings,
+                  onChanged: _updateSettings,
+                ),
+                color: _settings.translationMode != ReaderTranslationMode.off
+                    ? BooknewColors.coralRed
+                    : null,
+              ),
+            ),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Column(
+                children: [
+                  button(
+                    Icons.search_rounded,
+                    'Tìm trong sách',
+                    () => showReaderSearchSheet(
+                      context: context,
+                      chapters: _chapters,
+                      currentChapterIndex: _chapterIndex,
+                      onJumpTo: (ci, pi) =>
+                          _goToChapter(ci, paragraphIndex: pi),
+                    ),
+                  ),
+                  gap,
+                  button(Icons.bookmark_add_outlined, 'Đánh dấu trang', () {
+                    final pIdx =
+                        _settings.isPaginatedMode && _pages.isNotEmpty
+                            ? _pages[_pageIndex].firstParagraphIndex
+                            : 0;
+                    _toggleBookmarkAt(pIdx);
+                  }),
+                  if (widget.cleanbookController != null) ...[
+                    gap,
+                    button(Icons.edit_note_rounded, 'Sửa thủ công',
+                        _openInManualEditor),
+                  ],
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: Column(
+                children: [
+                  button(
+                    Icons.menu_rounded,
+                    'Mục lục',
+                    () => showReaderTocBookmarksNotesSheet(
+                      context: context,
+                      chapters: _chapters,
+                      currentChapterIndex: _chapterIndex,
+                      bookmarks: _bookmarks,
+                      notes: _notes,
+                      onJumpTo: (ci, pi) =>
+                          _goToChapter(ci, paragraphIndex: pi),
+                      onDeleteBookmark: (id) {
+                        setState(
+                            () => _bookmarks.removeWhere((b) => b.id == id));
+                        _persistBookAnnotations();
+                      },
+                      onDeleteNote: (id) {
+                        setState(() => _notes.removeWhere((n) => n.id == id));
+                        _persistBookAnnotations();
+                      },
+                    ),
+                  ),
+                  gap,
+                  button(Icons.arrow_back_ios_new_rounded, 'Quay lại',
+                      () => Navigator.of(context).pop()),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Column(
+                children: [
+                  if (_showToolColumn) ...[
+                    button(
+                      _audioController.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.headphones_rounded,
+                      'Nghe đọc',
+                      () {
+                        final startP =
+                            _settings.isPaginatedMode && _pages.isNotEmpty
+                                ? _pages[_pageIndex].firstParagraphIndex
+                                : 0;
+                        _audioController.togglePlayPause(
+                          fallbackStartParagraph: startP,
+                        );
+                      },
+                      color: _audioController.isPlaying
+                          ? BooknewColors.coralRed
+                          : null,
+                    ),
+                    gap,
+                    button(
+                      Icons.visibility_rounded,
+                      'Giao diện đọc',
+                      () => showReaderAppearanceSheet(
+                        context: context,
+                        settings: _settings,
+                        onChanged: _updateSettings,
+                      ),
+                    ),
+                    gap,
+                    button(
+                      Icons.record_voice_over_rounded,
+                      'Giọng đọc & âm thanh',
+                      () => showReaderAudioSettingsSheet(
+                        context: context,
+                        settings: _settings,
+                        audioController: _audioController,
+                        chapters: _chapters,
+                        onChanged: _updateSettings,
+                      ),
+                    ),
+                    gap,
+                  ],
+                  button(
+                    _showToolColumn
+                        ? Icons.close_rounded
+                        : Icons.settings_rounded,
+                    'Công cụ đọc',
+                    () => setState(() => _showToolColumn = !_showToolColumn),
+                    color: BooknewColors.neoInkLight,
+                    background: BooknewColors.amberGold,
+                  ),
+                ],
+              ),
+            ),
+            // Thanh tiến trình nằm giữa hai cột nút
+            Positioned(
+              left: 52,
+              right: 52,
+              bottom: 0,
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  color: hudSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: hudInk.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Slider(
+                        value: value.toDouble(),
+                        max: maxValue.toDouble(),
+                        onChanged: (v) {
+                          if (paged) {
+                            setState(() => _pageIndex = v.round());
+                          } else {
+                            _goToChapter(v.round());
+                          }
+                        },
+                      ),
+                    ),
+                    Text(
+                      '${value + 1}/${paged ? _pages.length : _chapters.length}',
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: hudInk),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // PDF giữ nguyên bản: hiển thị đúng từng trang của tệp.
+    final pdfPath = _book.sourceFilePath;
+    if (_book.isNativePdf && pdfPath != null && pdfPath.isNotEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(_book.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        ),
+        body: PdfViewer.file(pdfPath),
+      );
+    }
+
     final isDark = _settings.resolvedIsDark;
     final hudSurface = isDark
         ? const Color(0xEE181A1F)
@@ -863,7 +1087,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               if (showReturnToAudioPill)
                 Positioned(
                   right: 16,
-                  bottom: isAudioActive ? 94 : 26,
+                  bottom: _showHud ? 66 : (isAudioActive ? 94 : 26),
                   child: SafeArea(
                     child: Material(
                       color: BooknewColors.coralRed,
@@ -998,275 +1222,13 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   ),
                 ),
 
-              // 5. Animated Top HUD Bar
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                top: _showHud ? 0 : -110,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: hudSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: hudBorder, width: 1.3),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.arrow_back_ios_new_rounded,
-                                size: 17, color: hudInk),
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _book.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: hudInk,
-                                  ),
-                                ),
-                                Text(
-                                  _chapters.isEmpty
-                                      ? ''
-                                      : _currentChapter.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: hudInk.withValues(alpha: 0.72),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Dịch nhanh',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.translate_rounded,
-                              size: 19,
-                              color: _settings.translationMode !=
-                                      ReaderTranslationMode.off
-                                  ? BooknewColors.coralRed
-                                  : hudInk,
-                            ),
-                            onPressed: () => showReaderQuickTranslateDialog(
-                              context: context,
-                              settings: _settings,
-                              onChanged: _updateSettings,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Tìm trong sách',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.search_rounded,
-                                size: 20, color: hudInk),
-                            onPressed: () => showReaderSearchSheet(
-                              context: context,
-                              chapters: _chapters,
-                              currentChapterIndex: _chapterIndex,
-                              onJumpTo: (ci, pi) =>
-                                  _goToChapter(ci, paragraphIndex: pi),
-                            ),
-                          ),
-                          if (widget.cleanbookController != null)
-                            IconButton(
-                              tooltip: 'Sửa thủ công (Sepia)',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.edit_note_rounded,
-                                  size: 21, color: hudInk),
-                              onPressed: _openInManualEditor,
-                            ),
-                          IconButton(
-                            tooltip: 'Đánh dấu trang',
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.bookmark_add_outlined,
-                                size: 20, color: hudInk),
-                            onPressed: () {
-                              final pIdx = _settings.isPaginatedMode &&
-                                      _pages.isNotEmpty
-                                  ? _pages[_pageIndex].firstParagraphIndex
-                                  : 0;
-                              _toggleBookmarkAt(pIdx);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              // 6. Animated Bottom HUD Dock (Scrubber + 4 Primary Tools)
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                bottom: _showHud ? 0 : -190,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                      decoration: BoxDecoration(
-                        color: hudSurface,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: hudBorder, width: 1.3),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 16,
-                            offset: Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Scrubber row
-                          Row(
-                            children: [
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(Icons.skip_previous_rounded,
-                                    color: hudInk),
-                                onPressed: _chapterIndex > 0
-                                    ? () => _goToChapter(_chapterIndex - 1)
-                                    : null,
-                              ),
-                              Expanded(
-                                child: Slider(
-                                  value: _settings.isPaginatedMode &&
-                                          _pages.length > 1
-                                      ? _pageIndex.toDouble()
-                                      : _chapterIndex.toDouble(),
-                                  min: 0,
-                                  max: _settings.isPaginatedMode &&
-                                          _pages.length > 1
-                                      ? (_pages.length - 1).toDouble()
-                                      : (_chapters.length - 1)
-                                          .clamp(1, 9999)
-                                          .toDouble(),
-                                  onChanged: (v) {
-                                    if (_settings.isPaginatedMode &&
-                                        _pages.length > 1) {
-                                      setState(() => _pageIndex = v.round());
-                                    } else {
-                                      _goToChapter(v.round());
-                                    }
-                                  },
-                                ),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(Icons.skip_next_rounded,
-                                    color: hudInk),
-                                onPressed: _chapterIndex + 1 < _chapters.length
-                                    ? () => _goToChapter(_chapterIndex + 1)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                          // 4 Tool Buttons: Mục lục | Aa | Nghe đọc | Âm thanh
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              _HudToolButton(
-                                icon: Icons.menu_book_rounded,
-                                label: 'Mục lục',
-                                color: hudInk,
-                                onTap: () => showReaderTocBookmarksNotesSheet(
-                                  context: context,
-                                  chapters: _chapters,
-                                  currentChapterIndex: _chapterIndex,
-                                  bookmarks: _bookmarks,
-                                  notes: _notes,
-                                  onJumpTo: (ci, pi) =>
-                                      _goToChapter(ci, paragraphIndex: pi),
-                                  onDeleteBookmark: (id) {
-                                    setState(() => _bookmarks
-                                        .removeWhere((b) => b.id == id));
-                                    _persistBookAnnotations();
-                                  },
-                                  onDeleteNote: (id) {
-                                    setState(() =>
-                                        _notes.removeWhere((n) => n.id == id));
-                                    _persistBookAnnotations();
-                                  },
-                                ),
-                              ),
-                              _HudToolButton(
-                                icon: Icons.text_fields_rounded,
-                                label: 'Giao diện',
-                                color: hudInk,
-                                onTap: () => showReaderAppearanceSheet(
-                                  context: context,
-                                  settings: _settings,
-                                  onChanged: _updateSettings,
-                                ),
-                              ),
-                              _HudToolButton(
-                                icon: _audioController.isPlaying
-                                    ? Icons.pause_circle_filled_rounded
-                                    : Icons.headphones_rounded,
-                                label: _audioController.isPlaying
-                                    ? 'Tạm dừng'
-                                    : 'Nghe đọc',
-                                color: _audioController.isPlaying
-                                    ? BooknewColors.coralRed
-                                    : hudInk,
-                                onTap: () {
-                                  final startP = _settings.isPaginatedMode &&
-                                          _pages.isNotEmpty
-                                      ? _pages[_pageIndex].firstParagraphIndex
-                                      : 0;
-                                  _audioController.togglePlayPause(
-                                    fallbackStartParagraph: startP,
-                                  );
-                                },
-                              ),
-                              _HudToolButton(
-                                icon: Icons.graphic_eq_rounded,
-                                label: 'Âm thanh',
-                                color: hudInk,
-                                onTap: () => showReaderAudioSettingsSheet(
-                                  context: context,
-                                  settings: _settings,
-                                  audioController: _audioController,
-                                  chapters: _chapters,
-                                  onChanged: _updateSettings,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+              // 5. Các nút tròn nổi như giao diện cũ
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: !_showHud
+                      ? const SizedBox.shrink()
+                      : _buildFloatingHud(context, hudSurface, hudInk),
                 ),
               ),
             ],
@@ -1277,40 +1239,39 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   }
 }
 
-class _HudToolButton extends StatelessWidget {
-  const _HudToolButton({
+class _RoundHudButton extends StatelessWidget {
+  const _RoundHudButton({
     required this.icon,
-    required this.label,
-    required this.color,
+    required this.tooltip,
     required this.onTap,
+    required this.ink,
+    required this.surface,
   });
 
   final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final Color ink;
+  final Color surface;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 21, color: color),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-          ],
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: surface,
+        elevation: 3,
+        shape: CircleBorder(
+          side: BorderSide(color: ink.withValues(alpha: 0.3), width: 1.2),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, size: 20, color: ink),
+          ),
         ),
       ),
     );

@@ -128,6 +128,7 @@ class BooknewTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'BeVietnamPro',
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: BooknewColors.lightBackground,
@@ -164,6 +165,7 @@ class BooknewTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'BeVietnamPro',
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: BooknewColors.darkBackground,

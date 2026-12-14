@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'features/cleanbook/screens/cleanbook_home_screen.dart';
 import 'features/cleanbook/state/cleanbook_controller.dart';
 import 'features/library/models/library_models.dart';
@@ -15,6 +16,7 @@ import 'ui/widgets/floating_bottom_nav_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await pdfrxFlutterInitialize();
 
   final libraryController = LibraryController();
   await libraryController.initialize();
@@ -70,6 +72,14 @@ class BooknewApp extends StatelessWidget {
         return MaterialApp(
           title: 'Booknew',
           debugShowCheckedModeBanner: false,
+          // Khóa cỡ chữ hệ thống ở 1.0 như bản cũ để chữ không tràn khung.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler:
+                  MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0),
+            ),
+            child: child!,
+          ),
           theme: BooknewTheme.light(),
           darkTheme: BooknewTheme.dark(),
           themeMode:

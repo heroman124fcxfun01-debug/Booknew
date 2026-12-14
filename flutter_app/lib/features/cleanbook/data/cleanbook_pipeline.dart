@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 import '../models/cleanbook_models.dart';
+import '../../library/data/pdf_text.dart';
 
 /// 100% Offline 5-step Cleanbook Text & EPUB Cleaning Pipeline.
 /// Ported from `EpubCleanPipeline.kt`, `AdCleaner.kt`, `SpacingRepairEngine.kt`,
@@ -815,19 +816,26 @@ $spineBuf  </spine>
       }
     }
 
-    // Fallback for PDF/MOBI/AZW3 text extraction stub
-    final fallbackParas = [
-      'Nội dung văn bản của "$fallbackTitle" (${ext.toUpperCase()}) đã được nạp vào phiên làm sạch Cleanbook.',
-      'Bạn có thể chỉnh sửa trực tiếp từng đoạn văn trong trình biên tập Sepia hoặc xuất sang EPUB chuẩn hóa.',
-    ];
-    return [
-      ManualChapterContent(
-        index: 0,
-        title: fallbackTitle,
-        originalParagraphs: fallbackParas,
-        currentParagraphs: List<String>.from(fallbackParas),
-      ),
-    ];
+    if (ext == 'pdf') {
+      final parsed = await readPdfChapters(filePath, fallbackTitle);
+      if (parsed.isEmpty) {
+        throw const FormatException(
+            'PDF này là ảnh quét, không có lớp chữ để làm sạch.');
+      }
+      return [
+        for (var i = 0; i < parsed.length; i++)
+          ManualChapterContent(
+            index: i,
+            title: parsed[i].title,
+            originalParagraphs: parsed[i].paragraphs,
+            currentParagraphs: List<String>.from(parsed[i].paragraphs),
+          ),
+      ];
+    }
+
+    // Định dạng chưa hỗ trợ: báo lỗi thay vì tạo nội dung giả.
+    throw FormatException(
+        'Chưa đọc được nội dung tệp ${ext.toUpperCase()} này.');
   }
 
   List<String> _extractHtmlParagraphs(String html) {

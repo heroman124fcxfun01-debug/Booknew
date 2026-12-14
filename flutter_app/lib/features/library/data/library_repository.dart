@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 import '../models/library_models.dart';
 import 'sample_book_seeder.dart';
+import 'pdf_text.dart';
 
 class LibraryIndexData {
   const LibraryIndexData({
@@ -227,7 +228,35 @@ class LibraryRepository {
     } else if (ext == 'txt' && await archivedFile.exists()) {
       final rawText = await archivedFile.readAsString();
       chapters = _splitPlainTextIntoChapters(rawText, fallbackTitle: title);
-    } else if (ext == 'pdf' && !convertToEpub) {
+    } else if (ext == 'pdf' && convertToEpub && await archivedFile.exists()) {
+      List<PdfChapter> parsed;
+      try {
+        parsed = await readPdfChapters(archivedFile.path, title);
+      } catch (_) {
+        parsed = const []; // PDF khóa mật khẩu hoặc hỏng: giữ nguyên bản.
+      }
+      chapters = [
+        for (var i = 0; i < parsed.length; i++)
+          LibraryChapterContent(
+            index: i,
+            title: parsed[i].title,
+            paragraphs: parsed[i].paragraphs,
+          ),
+      ];
+      if (chapters.isEmpty) {
+        // Ảnh quét không có lớp chữ: giữ nguyên bản để vẫn xem được.
+        readingMode = LibraryBook.readingModeNativePdf;
+        sourceType = 'PDF';
+        author = 'PDF ảnh quét (không có lớp chữ)';
+        chapters = [
+          LibraryChapterContent(
+            index: 0,
+            title: title,
+            paragraphs: const ['PDF này là ảnh quét, không lấy được chữ.'],
+          ),
+        ];
+      }
+    } else if (ext == 'pdf') {
       readingMode = LibraryBook.readingModeNativePdf;
       author = 'Tài liệu PDF gốc';
       chapters = [

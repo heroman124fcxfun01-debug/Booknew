@@ -39,7 +39,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
   final TextEditingController _historySearchCtrl = TextEditingController();
   String _historyQuery = '';
   bool _pendingDialogVisible = false;
-  bool _confirmClearAllArmed = false;
+  bool _searchOpen = false;
 
   @override
   void initState() {
@@ -121,7 +121,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Công cụ làm sạch sách điện tử EPUB / PDF / TXT / MOBI / AZW3 hoàn toàn ngoại tuyến.\n\n'
+              'Công cụ làm sạch sách điện tử EPUB / PDF / TXT hoàn toàn ngoại tuyến.\n\n'
               '• Gỡ link rác, quảng cáo, watermark & chú thích chân trang\n'
               '• Sửa lỗi dấu câu, dính chữ tiếng Việt & nối đoạn bị ngắt\n'
               '• Bảo vệ tên riêng nhân vật & rà soát câu nghi ngờ Lớp 2\n'
@@ -296,34 +296,27 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'BOOKNEW',
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Cleanbook · Làm sạch sách ngoại tuyến',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+                              const Flexible(
+                                child: Text(
+                                  'BOOKNEW',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 6),
                               NeoCircleIconButton(
+                                size: 28,
                                 onTap: _showAboutDialog,
                                 child: const Icon(Icons.priority_high_rounded,
-                                    size: 17),
+                                    size: 15),
                               ),
-                              const SizedBox(width: 8),
+                              const Spacer(),
                               NeoCircleIconButton(
                                 onTap: widget.onToggleDarkMode,
                                 child: Icon(
@@ -383,53 +376,49 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           ),
                         ),
 
-                      // 2. Hero NeoFolderCard (Single File + Batch Auto-Clean)
+                      // 2. Thẻ chọn file
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: NeoFolderCard(
-                            tabWidth: 96,
-                            tabHeight: 12,
+                            tabWidth: 72,
+                            tabHeight: 10,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Text(
-                                  'Chọn sách cần làm sạch',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Hỗ trợ EPUB, PDF, TXT, MOBI, AZW3, FB2 — 100% xử lý cục bộ trên máy.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
                                 NeoPrimaryButton(
                                   text: c.isLoadingMetadata
-                                      ? 'Đang đọc metadata…'
-                                      : '+ Chọn file EPUB / PDF',
+                                      ? 'Đang đọc thông tin sách…'
+                                      : 'Chọn file EPUB / PDF',
                                   enabled: !c.isLoadingMetadata,
-                                  height: 46,
-                                  leadingIcon: const Icon(
-                                    Icons.upload_file_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
+                                  height: 44,
+                                  leadingIcon: const Icon(Icons.add_rounded,
+                                      size: 18, color: Colors.white),
                                   onTap: c.pickSingleFileForClean,
                                 ),
-                                const SizedBox(height: 9),
+                                const SizedBox(height: 8),
                                 NeoSurfacePillButton(
-                                  text: 'Quét hàng loạt sách tự động (Nhiều file)',
-                                  height: 42,
-                                  leadingIcon: Icon(
-                                    Icons.auto_fix_high_rounded,
-                                    size: 17,
-                                    color: cs.primary,
+                                  text: 'Quét hàng loạt sách tự động',
+                                  height: 40,
+                                  recessed: true,
+                                  leadingIcon: Icon(Icons.library_add_rounded,
+                                      size: 16, color: cs.primary),
+                                  trailing: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: BooknewColors.amberGold,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: neo.inkBorder),
+                                    ),
+                                    child: const Text(
+                                      'Nhiều file',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: BooknewColors.neoInkLight,
+                                      ),
+                                    ),
                                   ),
                                   onTap: c.startBatchAutoClean,
                                 ),
@@ -439,210 +428,156 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                         ),
                       ),
 
-                      // 3. 6 Live 3D Feature Toggles
+                      // 3. Sáu nút tính năng dạng thẻ nổi
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: NeoCard(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Expanded(
-                                      child: Text(
-                                        'TÙY CHỌN LÀM SẠCH 5 BƯỚC',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${c.errorMemoryRules.length} lỗi đã học',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: cs.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                _CleanToggleRow(
-                                  title: 'Dọn link web',
-                                  subtitle: 'Gỡ đường link và quảng cáo thừa',
-                                  value: opt.cleanLinks,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(cleanLinks: v)),
-                                ),
-                                _CleanToggleRow(
-                                  title: 'Sửa lỗi font',
-                                  subtitle: 'Bỏ ký tự ẩn, khoảng trắng lạ',
-                                  value: opt.fixFonts,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(fixFonts: v)),
-                                ),
-                                _CleanToggleRow(
-                                  title: 'Sửa chính tả',
-                                  subtitle: 'Tự sửa lỗi chính tả tiếng Việt',
-                                  value: opt.fixSpelling,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(fixSpelling: v)),
-                                ),
-                                _CleanToggleRow(
-                                  title: 'Sửa khoảng trắng',
-                                  subtitle: 'Tách chữ dính, chỉnh khoảng trắng',
-                                  value: opt.fixWhitespace,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(fixWhitespace: v)),
-                                ),
-                                _CleanToggleRow(
-                                  title: 'Tối ưu nội dung',
-                                  subtitle: 'Chuẩn hóa hội thoại và đoạn văn',
-                                  value: opt.optimizeContent,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(optimizeContent: v)),
-                                ),
-                                _CleanToggleRow(
-                                  title: 'Quét ngữ cảnh lớp 2',
-                                  subtitle: 'Hạn chế bật, quét lỗi và sửa thủ công',
-                                  value: opt.enableSemanticLayer2,
-                                  showDivider: false,
-                                  onChanged: (v) =>
-                                      c.updateOptions(opt.copyWith(enableSemanticLayer2: v)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // 4. Library Shortcut Card
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                          child: GestureDetector(
-                            onTap: widget.onOpenLibraryTab,
-                            child: NeoCard(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 12),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: BooknewColors.amberGoldSoft,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                          color: neo.inkBorder, width: 1.4),
-                                    ),
-                                    child: const Icon(
-                                      Icons.local_library_rounded,
-                                      size: 20,
-                                      color: BooknewColors.neoInkLight,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Thư viện sách của bạn',
-                                          style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w900),
-                                        ),
-                                        Text(
-                                          '${c.libraryController.books.length} cuốn sách sẵn sàng đọc & nghe TTS',
-                                          style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: cs.onSurfaceVariant),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(Icons.arrow_forward_ios_rounded,
-                                      size: 14),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // 5. History Section Header + Search + Clear All
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: Column(
                             children: [
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text(
-                                      'TẤT CẢ CÁC FILE (${c.recentFiles.length})',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.4,
-                                      ),
+                                    child: _FeaturePill(
+                                      title: 'Dọn link',
+                                      icon: Icons.link_off_rounded,
+                                      color: const Color(0xFFD97706),
+                                      soft: BooknewColors.amberGoldSoft,
+                                      enabled: opt.cleanLinks,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(cleanLinks: !opt.cleanLinks)),
                                     ),
                                   ),
-                                  if (c.recentFiles.isNotEmpty)
-                                    TextButton(
-                                      onPressed: () {
-                                        if (!_confirmClearAllArmed) {
-                                          setState(() =>
-                                              _confirmClearAllArmed = true);
-                                          Future<void>.delayed(
-                                            const Duration(seconds: 3),
-                                            () {
-                                              if (mounted) {
-                                                setState(() =>
-                                                    _confirmClearAllArmed =
-                                                        false);
-                                              }
-                                            },
-                                          );
-                                        } else {
-                                          setState(() =>
-                                              _confirmClearAllArmed = false);
-                                          c.clearAllHistory();
-                                        }
-                                      },
-                                      child: Text(
-                                        _confirmClearAllArmed
-                                            ? 'Chạm lại để xóa hết!'
-                                            : 'Xóa tất cả',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: _confirmClearAllArmed
-                                              ? BooknewColors.coralRed
-                                              : cs.onSurfaceVariant,
-                                        ),
-                                      ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _FeaturePill(
+                                      title: 'Sửa phông',
+                                      icon: Icons.format_color_text_rounded,
+                                      color: BooknewColors.cobaltBlue,
+                                      soft: BooknewColors.cobaltBlueSoft,
+                                      enabled: opt.fixFonts,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(fixFonts: !opt.fixFonts)),
                                     ),
+                                  ),
                                 ],
                               ),
-                              if (c.recentFiles.length > 2)
+                              const SizedBox(height: 7),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _FeaturePill(
+                                      title: 'Sửa chính tả',
+                                      icon: Icons.spellcheck_rounded,
+                                      color: BooknewColors.emeraldGreen,
+                                      soft: BooknewColors.emeraldGreenSoft,
+                                      enabled: opt.fixSpelling,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(fixSpelling: !opt.fixSpelling)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _FeaturePill(
+                                      title: 'Sửa khoảng trắng',
+                                      icon: Icons.space_bar_rounded,
+                                      color: BooknewColors.cobaltBlue,
+                                      soft: BooknewColors.cobaltBlueSoft,
+                                      enabled: opt.fixWhitespace,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(fixWhitespace: !opt.fixWhitespace)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              _FeaturePill(
+                                      title: 'Tối ưu lại nội dung',
+                                      icon: Icons.auto_fix_high_rounded,
+                                      color: BooknewColors.emeraldGreen,
+                                      soft: BooknewColors.emeraldGreenSoft,
+                                      enabled: opt.optimizeContent,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(optimizeContent: !opt.optimizeContent)),
+                                    ),
+                              const SizedBox(height: 7),
+                              _FeaturePill(
+                                      title: 'Quét ngữ cảnh câu (Lớp 2)',
+                                      icon: Icons.psychology_rounded,
+                                      color: BooknewColors.cobaltBlue,
+                                      soft: BooknewColors.cobaltBlueSoft,
+                                      note: '(Hạn chế bật, quét lỗi và sửa thủ công)',
+                                      enabled: opt.enableSemanticLayer2,
+                                      onTap: () => c.updateOptions(
+                                          opt.copyWith(enableSemanticLayer2: !opt.enableSemanticLayer2)),
+                                    ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // 4. Nút Thư viện sách + tiêu đề danh sách file
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Column(
+                            children: [
+                              NeoSurfacePillButton(
+                                text: 'Thư viện sách',
+                                height: 38,
+                                leadingIcon: Icon(Icons.auto_stories_rounded,
+                                    size: 16, color: cs.primary),
+                                onTap: widget.onOpenLibraryTab,
+                              ),
+                              const SizedBox(height: 10),
+                              const Divider(height: 1, thickness: 0.6),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      'Tất cả các file',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                  if (c.recentFiles.isNotEmpty) ...[
+                                    TwoTapDeletePillButton(
+                                      label: 'Xóa tất cả',
+                                      armedLabel: 'Bấm lại để xóa',
+                                      onConfirmedDelete: c.clearAllHistory,
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  NeoCircleIconButton(
+                                    size: 34,
+                                    onTap: () => setState(() {
+                                      _searchOpen = !_searchOpen;
+                                      if (!_searchOpen) {
+                                        _historyQuery = '';
+                                        _historySearchCtrl.clear();
+                                      }
+                                    }),
+                                    child: Icon(
+                                        _searchOpen
+                                            ? Icons.close_rounded
+                                            : Icons.search_rounded,
+                                        size: 17),
+                                  ),
+                                ],
+                              ),
+                              if (_searchOpen)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.only(top: 8),
                                   child: TextField(
                                     controller: _historySearchCtrl,
+                                    autofocus: true,
                                     onChanged: (v) =>
                                         setState(() => _historyQuery = v),
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      prefixIcon: const Icon(
-                                          Icons.search_rounded,
-                                          size: 18),
                                       hintText: 'Tìm file đã xử lý…',
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(14),
@@ -655,33 +590,36 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                         ),
                       ),
 
-                      // 6. History List or Empty Card
+                      // 5. Danh sách file, hoặc chồng giấy khi chưa có gì
                       if (filteredFiles.isEmpty)
-                        SliverToBoxAdapter(
+                        SliverFillRemaining(
+                          hasScrollBody: false,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-                            child: NeoCard(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                children: [
-                                  Icon(Icons.cleaning_services_rounded,
-                                      size: 32, color: cs.onSurfaceVariant),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Chưa có file nào được xử lý',
-                                    style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800),
+                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 96),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 130),
+                              child: NeoPaperStackContainer(
+                                child: Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.history_rounded,
+                                          size: 26, color: cs.onSurfaceVariant),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        _historyQuery.isEmpty
+                                            ? 'Chưa có file nào được xử lý'
+                                            : 'Không tìm thấy file phù hợp',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    'Chọn một file EPUB/PDF/TXT ở phía trên để bắt đầu làm sạch ngoại tuyến.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: cs.onSurfaceVariant),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -781,52 +719,93 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
   }
 }
 
-class _CleanToggleRow extends StatelessWidget {
-  const _CleanToggleRow({
+class _FeaturePill extends StatelessWidget {
+  const _FeaturePill({
     required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-    this.showDivider = true,
+    required this.icon,
+    required this.color,
+    required this.soft,
+    required this.enabled,
+    required this.onTap,
+    this.note,
   });
 
   final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool showDivider;
+  final IconData icon;
+  final Color color;
+  final Color soft;
+  final bool enabled;
+  final VoidCallback onTap;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
+    final neo = context.neo;
     final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800)),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                          fontSize: 11, color: cs.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Switch.adaptive(value: value, onChanged: onChanged),
-            ],
+    Widget dot(double size, Color fill, Widget? child) => Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: fill,
+            shape: BoxShape.circle,
+            border: Border.all(color: neo.inkBorder, width: 1.1),
           ),
+          child: child,
+        );
+    return Opacity(
+      opacity: enabled ? 1 : 0.62,
+      child: NeoBrutalistPressBox(
+        onTap: onTap,
+        cornerRadius: 12,
+        height: note == null ? 44 : 50,
+        width: double.infinity,
+        shadowOffset: enabled ? 3 : 2,
+        shadowColor:
+            enabled && !neo.isDark ? const Color(0xFF0B4F24) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            dot(22, enabled ? soft : cs.surfaceContainerHighest,
+                Icon(icon, size: 12, color: color)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                  if (note != null)
+                    Text(
+                      note!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10, color: BooknewColors.coralRed),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 5),
+            dot(
+              18,
+              enabled
+                  ? BooknewColors.emeraldGreen
+                  : cs.surfaceContainerHighest,
+              enabled
+                  ? const Icon(Icons.check_rounded,
+                      size: 11, color: Colors.white)
+                  : null,
+            ),
+          ],
         ),
-        if (showDivider) const Divider(height: 8),
-      ],
+      ),
     );
   }
 }

@@ -19,8 +19,6 @@ class SyncSettingsScreen extends StatefulWidget {
 }
 
 class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
-  final TextEditingController _googleTokenCtrl = TextEditingController();
-  final TextEditingController _googleEmailCtrl = TextEditingController();
   final TextEditingController _dropboxTokenCtrl = TextEditingController();
   final TextEditingController _webDavUrlCtrl = TextEditingController();
   final TextEditingController _webDavUserCtrl = TextEditingController();
@@ -31,15 +29,12 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
     super.initState();
     _webDavUrlCtrl.text = widget.controller.webDavUrl;
     _webDavUserCtrl.text = widget.controller.webDavUsername;
-    _googleEmailCtrl.text = widget.controller.googleAccountLabel;
     widget.controller.addListener(_onControllerEvent);
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerEvent);
-    _googleTokenCtrl.dispose();
-    _googleEmailCtrl.dispose();
     _dropboxTokenCtrl.dispose();
     _webDavUrlCtrl.dispose();
     _webDavUserCtrl.dispose();
@@ -449,25 +444,13 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
 
           if (p == CloudProviderType.googleDrive) ...[
             if (!c.isGoogleConnected) ...[
-              TextField(
-                controller: _googleTokenCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'OAuth Access Token Google Drive (drive.file)',
-                  hintText: 'Chỉ lưu tạm trong RAM phiên làm việc',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
               NeoPrimaryButton(
-                text: 'Kết nối Google Drive',
+                text: 'Đăng nhập bằng Google',
                 enabled: !c.isBusy,
                 height: 42,
-                onTap: () => c.connectGoogleDrive(
-                  accessToken: _googleTokenCtrl.text,
-                  accountLabel: _googleEmailCtrl.text,
-                ),
+                leadingIcon: const Icon(Icons.login_rounded,
+                    size: 17, color: Colors.white),
+                onTap: c.connectGoogleDrive,
               ),
             ] else ...[
               Row(

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -115,6 +117,8 @@ class CloudSyncController extends ChangeNotifier {
     _googleAccountLabel = prefs.getString(_keyGoogleLabel) ?? '';
     _dropboxAccountLabel = prefs.getString(_keyDropboxLabel) ?? '';
     _webDavUrl = prefs.getString(_keyWebDavUrl) ?? '';
+    // Chạy ngầm để không chặn lúc mở app.
+    _restoreGoogleSession().then((_) => notifyListeners());
     _webDavUsername = prefs.getString(_keyWebDavUser) ?? '';
     notifyListeners();
   }
@@ -171,37 +175,47 @@ class CloudSyncController extends ChangeNotifier {
   // PROVIDER CONNECTIONS (SESSION-SCOPED CREDENTIALS)
   // ---------------------------------------------------------------------------
 
-  Future<void> connectGoogleDrive({
-    required String accessToken,
-    required String accountLabel,
-  }) async {
-    final token = accessToken.trim();
-    if (token.isEmpty) {
-      _toast('Vui lòng nhập OAuth Access Token Google Drive (drive.file)');
+  // Chỉ xin quyền với tệp do chính app tạo ra.
+  static const _driveScope = 'https://www.googleapis.com/auth/drive.file';
+  // iOS bắt buộc có Client ID, truyền lúc build bằng --dart-define.
+  static const _iosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: const [_driveScope],
+    clientId: Platform.isIOS && _iosClientId.isNotEmpty ? _iosClientId : null,
+  );
+
+  /// Mở màn hình chọn tài khoản Google rồi lấy token Drive.
+  Future<void> connectGoogleDrive() async {
+    if (Platform.isIOS && _iosClientId.isEmpty) {
+      _toast('Bản iOS này chưa cấu hình đăng nhập Google');
       return;
     }
     _isBusy = true;
-    _busyMessage = 'Đang xác thực kết nối Google Drive…';
+    _busyMessage = 'Đang đăng nhập Google…';
     notifyListeners();
     try {
-      final resp = await http.get(
-        Uri.parse('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)'),
-        headers: {'Authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 12));
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final user = data['user'] as Map<String, dynamic>? ?? const {};
-        final email = (user['emailAddress'] as String?) ??
-            (accountLabel.trim().isEmpty ? 'Google Drive' : accountLabel.trim());
-        _googleAccessToken = token;
-        _googleAccountLabel = email;
-        await _persistMeta();
-        _toast('Đã kết nối Google Drive ($email)');
-      } else {
-        _toast('Token Google Drive không hợp lệ (HTTP ${resp.statusCode})');
+      final account = await _googleSignIn.signIn();
+      if (account == null) {
+        _toast('Đã hủy đăng nhập Google');
+        return;
       }
+      final token = (await account.authentication).accessToken;
+      if (token == null || token.isEmpty) {
+        _toast('Google không trả về quyền truy cập Drive');
+        return;
+      }
+      _googleAccessToken = token;
+      _googleAccountLabel = account.email;
+      await _persistMeta();
+      _toast('Đã kết nối Google Drive (${account.email})');
+    } on PlatformException catch (e) {
+      // Mã 10: tên gói hoặc SHA-1 chưa khai báo trong Google Cloud.
+      _toast('${e.message}'.contains('10:')
+          ? 'Google chưa nhận app này (lỗi 10): cần khai báo tên gói và SHA-1'
+          : 'Đăng nhập Google lỗi: ${e.message ?? e.code}');
     } catch (e) {
-      _toast('Không thể kết nối Google Drive: $e');
+      _toast('Đăng nhập Google lỗi: $e');
     } finally {
       _isBusy = false;
       _busyMessage = '';
@@ -209,7 +223,24 @@ class CloudSyncController extends ChangeNotifier {
     }
   }
 
+  /// Token Google hết hạn sau khoảng 1 giờ nên lấy lại khi mở app.
+  Future<void> _restoreGoogleSession() async {
+    if (_googleAccountLabel.isEmpty) return;
+    if (Platform.isIOS && _iosClientId.isEmpty) return;
+    try {
+      final account = await _googleSignIn.signInSilently();
+      if (account == null) return;
+      // Bỏ token cũ trong bộ nhớ đệm để Android cấp token mới.
+      await account.clearAuthCache();
+      final token = (await account.authentication).accessToken;
+      if (token != null) _googleAccessToken = token;
+    } catch (_) {}
+  }
+
   Future<void> disconnectGoogleDrive() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     _googleAccessToken = '';
     _googleAccountLabel = '';
     await _persistMeta();
