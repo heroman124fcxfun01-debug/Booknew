@@ -204,25 +204,36 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
           shrinkWrap: true,
           children: [
             const NeoSheetHeader(title: 'Các tab đang mở'),
+            WdeTabWarning(count: c.tabs.length),
             for (final t in c.tabs)
-              NeoTile(child: ListTile(
-                selected: t.id == c.activeTabId,
-                title: Text(t.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle:
-                    Text(t.url, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: c.tabs.length > 1
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () => set(() => c.closeTab(t.id)),
-                      )
-                    : null,
-                onTap: () {
-                  c.selectTab(t.id);
-                  Navigator.pop(ctx);
-                  _open(t.url);
-                },
-              )),
+              NeoTile(
+                key: ValueKey(t.id),
+                child: ListTile(
+                  selected: t.id == c.activeTabId,
+                  title: Text(t.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(t.url,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: c.tabs.length > 1
+                      ? WdeTabCloseButton(onConfirm: () {
+                          final wasActive = t.id == c.activeTabId;
+                          set(() => c.closeTab(t.id));
+                          // Đóng tab đang xem thì nạp trang của tab còn lại.
+                          if (wasActive) {
+                            _open(c.tabs
+                                .firstWhere((x) => x.id == c.activeTabId,
+                                    orElse: () => c.tabs.first)
+                                .url);
+                          }
+                        })
+                      : null,
+                  onTap: () {
+                    c.selectTab(t.id);
+                    Navigator.pop(ctx);
+                    _open(t.url);
+                  },
+                ),
+              ),
             NeoTile(child: ListTile(
               leading: const Icon(Icons.add_rounded),
               title: const Text('Tab mới'),

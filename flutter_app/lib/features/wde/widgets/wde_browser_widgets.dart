@@ -745,3 +745,87 @@ Future<void> showWdeReadingSheet(
     ),
   );
 }
+
+/// Từ tab thứ 6 trở đi thì nhắc người dùng.
+const int kWdeTabWarnAt = 5;
+
+class WdeTabWarning extends StatelessWidget {
+  const WdeTabWarning({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= kWdeTabWarnAt) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        'Cảnh báo: đang mở quá nhiều tab ($count), hãy đóng bớt',
+        style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: BooknewColors.coralRed),
+      ),
+    );
+  }
+}
+
+/// Dấu x đóng tab: chạm lần đầu hiện "Xóa?", chạm lần nữa mới xóa.
+class WdeTabCloseButton extends StatefulWidget {
+  const WdeTabCloseButton({super.key, required this.onConfirm});
+
+  final VoidCallback onConfirm;
+
+  @override
+  State<WdeTabCloseButton> createState() => _WdeTabCloseButtonState();
+}
+
+class _WdeTabCloseButtonState extends State<WdeTabCloseButton> {
+  bool _armed = false;
+  Timer? _timer;
+
+  void _tap() {
+    _timer?.cancel();
+    if (_armed) {
+      setState(() => _armed = false);
+      widget.onConfirm();
+      return;
+    }
+    setState(() => _armed = true);
+    _timer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _armed = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _tap,
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: _armed
+            ? Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: BooknewColors.coralRed,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Xóa?',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white)),
+              )
+            : const Icon(Icons.close_rounded, size: 16),
+      ),
+    );
+  }
+}

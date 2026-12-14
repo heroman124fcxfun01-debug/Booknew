@@ -1,12 +1,12 @@
 import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
 import '../widgets/wde_hidden_banner.dart';
+import '../widgets/wde_browser_widgets.dart';
 import 'wde_browser_screen.dart';
 
 /// Complete Tab 4: Cộng đồng & WDE (Web Download EPUB) ported from `WdeScreen.kt`.
@@ -25,7 +25,6 @@ class WdeScreen extends StatefulWidget {
 }
 
 class _WdeScreenState extends State<WdeScreen> {
-  final TextEditingController _urlCtrl = TextEditingController();
   final TextEditingController _fromChapCtrl = TextEditingController(text: '1');
   final TextEditingController _toChapCtrl = TextEditingController(text: '50');
   bool _showCommunityView = false;
@@ -40,7 +39,6 @@ class _WdeScreenState extends State<WdeScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerEvent);
-    _urlCtrl.dispose();
     _fromChapCtrl.dispose();
     _toChapCtrl.dispose();
     super.dispose();
@@ -70,22 +68,13 @@ class _WdeScreenState extends State<WdeScreen> {
     }
   }
 
-  Future<void> _pasteFromClipboard() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text?.trim() ?? '';
-    if (text.isNotEmpty) {
-      _urlCtrl.text = text;
-    }
-  }
-
   void _openBrowser(WdeController c, {String? url}) {
     final tab = c.tabs.firstWhere((t) => t.id == c.activeTabId,
         orElse: () => c.tabs.first);
-    final typed = _urlCtrl.text.trim();
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => WdeBrowserScreen(
         controller: c,
-        initialUrl: url ?? (typed.isEmpty ? tab.url : typed),
+        initialUrl: url ?? tab.url,
       ),
     ));
   }
@@ -93,13 +82,10 @@ class _WdeScreenState extends State<WdeScreen> {
   /// Thẻ "Trình duyệt Web gốc" như bản cũ.
   Widget _buildBrowserCard(BuildContext context, WdeController c, ColorScheme cs) {
     final neo = context.neo;
-    final busy = c.phase == WdeScrapePhase.scanningToc ||
-        c.phase == WdeScrapePhase.scrapingChapters;
     Widget chip(String text, VoidCallback onTap,
-            {bool active = false, IconData? icon, VoidCallback? onLongPress}) =>
+            {bool active = false, IconData? icon, Widget? trailing}) =>
         GestureDetector(
           onTap: onTap,
-          onLongPress: onLongPress,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
             decoration: BoxDecoration(
@@ -122,6 +108,10 @@ class _WdeScreenState extends State<WdeScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         color: active ? BooknewColors.cobaltBlue : cs.onSurface)),
+                if (trailing != null) ...[
+                  const SizedBox(width: 2),
+                  trailing,
+                ],
               ],
             ),
           ),
@@ -187,57 +177,6 @@ class _WdeScreenState extends State<WdeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
-            decoration: BoxDecoration(
-              color: neo.secondaryPaper,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: neo.inkBorder, width: 1.5),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.code_rounded,
-                    size: 17, color: BooknewColors.emeraldGreen),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _urlCtrl,
-                    keyboardType: TextInputType.url,
-                    onSubmitted: c.scanTocFromUrl,
-                    style: const TextStyle(fontSize: 12.5),
-                    decoration: const InputDecoration(
-                      isCollapsed: true,
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText: 'Dán link truyện để tự quét HTML…',
-                    ),
-                  ),
-                ),
-                NeoCircleIconButton(
-                  size: 30,
-                  onTap: _pasteFromClipboard,
-                  child: const Icon(Icons.content_paste_rounded, size: 15),
-                ),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: busy ? null : () => c.scanTocFromUrl(_urlCtrl.text),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: neoRaised(context,
-                        radius: 99, color: BooknewColors.emeraldGreen),
-                    child: Text(busy ? 'Đang quét' : 'Quét',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
           Row(
             children: [
               const Icon(Icons.tab_rounded, size: 16, color: BooknewColors.cobaltBlue),
@@ -249,6 +188,7 @@ class _WdeScreenState extends State<WdeScreen> {
               chip('Tab mới', () => c.addTab(), active: true, icon: Icons.add_rounded),
             ],
           ),
+          WdeTabWarning(count: c.tabs.length),
           const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -264,8 +204,12 @@ class _WdeScreenState extends State<WdeScreen> {
                         _openBrowser(c, url: tab.url);
                       },
                       active: tab.id == c.activeTabId,
-                      onLongPress:
-                          c.tabs.length > 1 ? () => c.closeTab(tab.id) : null,
+                      trailing: c.tabs.length > 1
+                          ? WdeTabCloseButton(
+                              key: ValueKey(tab.id),
+                              onConfirm: () => c.closeTab(tab.id),
+                            )
+                          : null,
                     ),
                   ),
               ],
@@ -327,7 +271,7 @@ class _WdeScreenState extends State<WdeScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              '1. Dán đường dẫn mục lục truyện (hoặc chọn trang truyện nhanh) và bấm Quét Mục lục HTML.\n'
+              '1. Bấm Duyệt web (hoặc chọn trang truyện nhanh), mở truyện rồi dùng nút home ảo để Quét.\n'
               '2. Chọn khoảng chương cần tải (Tất cả / Từ chương X đến Y / 50–100 chương đầu).\n'
               '3. Hệ thống tự lọc quảng cáo, lưu điểm dừng an toàn mỗi 5 chương và đóng gói thẳng thành EPUB vào Thư viện sách.',
               style: TextStyle(fontSize: 12.5, height: 1.45),
