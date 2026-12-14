@@ -145,6 +145,8 @@ class StudioController extends ChangeNotifier {
         _cloneDraft =
             _cloneDraft.copyWith(statusMessage: e['text'] as String?);
         notifyListeners();
+      case 'info':
+        _toast(e['message'] as String);
       case 'previewDone':
         _activePreviewTag = null;
         notifyListeners();

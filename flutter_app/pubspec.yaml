@@ -30,3 +30,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/vieneu_turbo/eng_us.txt
+    - assets/vieneu_turbo/voices_v3_turbo.json
