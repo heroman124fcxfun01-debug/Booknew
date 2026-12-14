@@ -300,27 +300,36 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                           child: Row(
                             children: [
-                              const Flexible(
-                                child: Text(
-                                  'BOOKNEW',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.4,
-                                  ),
+                              // Tên app được trọn phần trống, hẹp quá thì thu chữ
+                              // lại chứ không bị cắt dưới nút chấm than.
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          'BOOKNEW',
+                                          style: TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    NeoCircleIconButton(
+                                      size: 28,
+                                      onTap: _showAboutDialog,
+                                      child: const Icon(
+                                          Icons.priority_high_rounded,
+                                          size: 15),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              NeoCircleIconButton(
-                                size: 28,
-                                onTap: _showAboutDialog,
-                                child: const Icon(Icons.priority_high_rounded,
-                                    size: 15),
-                              ),
-                              const Spacer(),
                               NeoCircleIconButton(
                                 onTap: widget.onToggleDarkMode,
                                 child: Icon(
