@@ -26,9 +26,9 @@ class ReaderAudioController extends ChangeNotifier {
   static const _keyPronunciation = 'reader_pronunciation_rules_v1';
 
   final String bookId;
-  final VoidCallback? onRequestNextChapter;
-  final ValueChanged<int>? onParagraphChanged;
-  final ValueChanged<String>? onError;
+  VoidCallback? onRequestNextChapter;
+  ValueChanged<int>? onParagraphChanged;
+  ValueChanged<String>? onError;
 
   StreamSubscription<Map<Object?, Object?>>? _vieNeuSub;
 
@@ -118,7 +118,7 @@ class ReaderAudioController extends ChangeNotifier {
         notifyListeners();
       case 'chapterDone':
         if (onRequestNextChapter != null) {
-          onRequestNextChapter!.call();
+          onRequestNextChapter?.call();
         } else {
           stop();
         }
@@ -470,7 +470,7 @@ class ReaderAudioController extends ChangeNotifier {
     if (_activeParagraphIndex + 1 < _paragraphs.length) {
       await playFromParagraph(_activeParagraphIndex + 1);
     } else if (onRequestNextChapter != null) {
-      onRequestNextChapter!.call();
+      onRequestNextChapter?.call();
     } else {
       await stop();
     }

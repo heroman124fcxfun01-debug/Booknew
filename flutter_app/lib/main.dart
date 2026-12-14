@@ -14,6 +14,8 @@ import 'features/wde/screens/wde_screen.dart';
 import 'features/wde/state/wde_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/widgets/floating_bottom_nav_bar.dart';
+import 'ui/widgets/vinyl_disc.dart';
+import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
 import 'features/wde/models/wde_models.dart';
 import 'services/background_keeper.dart';
@@ -216,9 +218,38 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: FloatingBottomNavBar(
-              selectedTab: _selectedTab,
-              onSelectTab: (tab) => setState(() => _selectedTab = tab),
+            child: AnimatedBuilder(
+              animation: ReaderAudioSession.instance,
+              builder: (context, _) {
+                final session = ReaderAudioSession.instance;
+                final book = session.active ? session.book : null;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: FloatingBottomNavBar(
+                        selectedTab: _selectedTab,
+                        onSelectTab: (tab) =>
+                            setState(() => _selectedTab = tab),
+                      ),
+                    ),
+                    if (book != null)
+                      SafeArea(
+                        top: false,
+                        left: false,
+                        child: Padding(
+                          padding:
+                              const EdgeInsets.only(right: 14, bottom: 13.5),
+                          child: VinylAudioDisc(
+                            book: book,
+                            playing: session.controller!.isPlaying,
+                            onTap: () => _openLibraryBookById(book.id),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],

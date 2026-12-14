@@ -1,3 +1,4 @@
+import '../state/reader_audio_session.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -13,6 +14,7 @@ import '../../cleanbook/screens/manual_editor_screen.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
+import '../../studio/services/vieneu_bridge.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
 import '../utils/reader_paginator.dart';
@@ -60,6 +62,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   int _chapterIndex = 0;
   int _pageIndex = 0;
+  late final BookTranslator _translator;
+  bool _resumed = false;
+  bool _followAudioOnce = false;
+  String _voiceName = '';
   bool _showHud = true;
   bool _showToolColumn = true;
 
@@ -80,17 +86,31 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     super.initState();
     _book = widget.book;
     _chapterIndex = widget.book.currentChapterIndex;
-    _audioController = ReaderAudioController(
-      bookId: widget.book.id,
-      initialSettings: _settings,
-      onRequestNextChapter: _handleTtsNextChapter,
-      onParagraphChanged: _handleTtsParagraphChanged,
-      onError: (message) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
-      },
-    );
+    final session = ReaderAudioSession.instance;
+    final textBook = !widget.book.isComic && !widget.book.isNativePdf;
+    if (textBook && session.active && session.book?.id == widget.book.id) {
+      _audioController = session.controller!;
+      _translator = session.translator!;
+      _chapterIndex = session.chapterIndex;
+      _followAudioOnce = true;
+      _resumed = true;
+      session.release();
+    } else {
+      if (textBook) session.end();
+      _translator = BookTranslator(widget.book.id);
+      _audioController = ReaderAudioController(
+        bookId: widget.book.id,
+        initialSettings: _settings,
+      );
+    }
+    _audioController.onRequestNextChapter = _handleTtsNextChapter;
+    _audioController.onParagraphChanged = _handleTtsParagraphChanged;
+    _audioController.onError = (message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    };
+    _loadVoiceName();
     _bootstrap();
   }
 
@@ -113,7 +133,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         : chapters;
     _chapterIndex = _chapterIndex.clamp(0, _chapters.length - 1);
 
-    await _audioController.initialize();
+    final isText = !_book.isComic && !_book.isNativePdf;
+    if (isText && !_resumed) await _audioController.initialize();
     await _audioController.updateSettings(_settings);
     _bindTranslator();
     _audioController
@@ -160,8 +181,20 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   @override
   void dispose() {
     _persistReadingProgress();
-    _translator.close();
-    _audioController.dispose();
+    if (_chapters.isNotEmpty &&
+        (_audioController.isPlaying || _audioController.isPaused)) {
+      ReaderAudioSession.instance.keep(
+        controller: _audioController,
+        translator: _translator,
+        book: _book,
+        library: widget.libraryController,
+        chapters: _chapters,
+        chapterIndex: _chapterIndex,
+      );
+    } else {
+      _translator.close();
+      _audioController.dispose();
+    }
     _verticalScrollCtrl.dispose();
     super.dispose();
   }
@@ -301,6 +334,14 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
     if (_pageIndex >= _pages.length) {
       _pageIndex = (_pages.length - 1).clamp(0, 99999);
+    }
+    // Vừa quay lại từ đĩa than: mở đúng trang đang đọc.
+    if (_followAudioOnce &&
+        _pages.isNotEmpty &&
+        _audioController.activeParagraphIndex >= 0) {
+      _followAudioOnce = false;
+      _pageIndex = ReaderLinePaginator.pageIndexForParagraph(
+          _pages, _audioController.activeParagraphIndex);
     }
   }
 
@@ -509,7 +550,6 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       );
   }
 
-  late final BookTranslator _translator = BookTranslator(widget.book.id);
   final Set<String> _translationPending = {};
   final Set<String> _translationFailed = {};
 
@@ -822,6 +862,106 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
   }
 
+  Future<void> _loadVoiceName() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _voiceName = prefs.getString(VieNeuBridge.prefVoiceKey) ??
+        VieNeuBridge.defaultVoice);
+  }
+
+  Widget _buildListenBar(BuildContext context, Color ink) {
+    final audio = _audioController;
+    final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
+        ? _voiceName
+        : _settings.ttsVoiceProfile;
+    final sleep = audio.remainingSleepSeconds;
+
+    Widget round(IconData icon, VoidCallback onTap) => NeoBlockButton(
+        icon: icon, height: 38, onTap: onTap, foreground: ink);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 6, 9, 8),
+      decoration: neoRaised(context, radius: 99),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            round(Icons.skip_previous_rounded, () => audio.skipParagraph(-1)),
+            const SizedBox(width: 6),
+            NeoBlockButton(
+              icon: audio.isPlaying
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded,
+              height: 44,
+              fill: BooknewColors.cobaltBlue,
+              onTap: audio.togglePlayPause,
+            ),
+            const SizedBox(width: 6),
+            round(Icons.skip_next_rounded, () => audio.skipParagraph(1)),
+            const SizedBox(width: 10),
+            NeoBlockButton(
+              text: '${(_settings.ttsSpeechRate * 2).toStringAsFixed(2)}x',
+              height: 38,
+              onTap: () => showNeoMenu(context, [
+                for (final rate in const [
+                  0.375,
+                  0.5,
+                  0.625,
+                  0.75,
+                  0.875,
+                  1.0
+                ])
+                  NeoMenuItem('${(rate * 2).toStringAsFixed(2)}x',
+                      Icons.speed_rounded, () async {
+                    await _updateSettings(
+                        _settings.copyWith(ttsSpeechRate: rate));
+                    if (audio.isPlaying) {
+                      await audio
+                          .playFromParagraph(audio.activeParagraphIndex);
+                    }
+                  }),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 110),
+              child: NeoBlockButton(
+                text: voice.split(' (').first,
+                height: 38,
+                onTap: () async {
+                  await showReaderAudioSettingsSheet(
+                    context: context,
+                    settings: _settings,
+                    audioController: audio,
+                    chapters: _chapters,
+                    onChanged: _updateSettings,
+                  );
+                  await _loadVoiceName();
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            NeoBlockButton(
+              icon: Icons.timer_rounded,
+              text: sleep > 0 ? '${(sleep / 60).ceil()}p' : null,
+              height: 38,
+              onTap: () => showNeoMenu(context, [
+                for (final minutes in const [0, 15, 30, 60, 90])
+                  NeoMenuItem(
+                      minutes == 0 ? 'Tắt hẹn giờ' : 'Dừng sau $minutes phút',
+                      Icons.timer_outlined,
+                      () => audio.setSleepTimerMinutes(minutes)),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            round(Icons.close_rounded, audio.stop),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildFloatingHud(
       BuildContext context, Color hudSurface, Color hudInk) {
     Widget button(IconData icon, String tip, VoidCallback? onTap,
@@ -946,7 +1086,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                         );
                       },
                       color: _audioController.isPlaying
-                          ? BooknewColors.coralRed
+                          ? BooknewColors.cobaltBlue
                           : null,
                     ),
                     gap,
@@ -1148,7 +1288,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               if (showReturnToAudioPill)
                 Positioned(
                   right: 16,
-                  bottom: _showHud ? 66 : (isAudioActive ? 94 : 26),
+                  bottom: (_showHud ? 66.0 : 26.0) + (isAudioActive ? 64 : 0),
                   child: SafeArea(
                     child: Material(
                       color: BooknewColors.coralRed,
@@ -1182,109 +1322,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   ),
                 ),
 
-              // 4. Compact Inline Audio Mini-Dock when TTS active & HUD hidden
-              if (isAudioActive && !_showHud)
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 14,
-                  child: SafeArea(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: hudSurface,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: hudBorder, width: 1.3),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 14,
-                            offset: Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.skip_previous_rounded,
-                                color: hudInk),
-                            onPressed: () => _audioController.skipParagraph(-1),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              _audioController.isPlaying
-                                  ? Icons.pause_circle_filled_rounded
-                                  : Icons.play_circle_fill_rounded,
-                              size: 32,
-                              color: BooknewColors.coralRed,
-                            ),
-                            onPressed: () =>
-                                _audioController.togglePlayPause(),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.skip_next_rounded, color: hudInk),
-                            onPressed: () => _audioController.skipParagraph(1),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Đoạn ${_audioController.activeParagraphIndex + 1}/${_currentChapter.paragraphs.length}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: hudInk,
-                                  ),
-                                ),
-                                Text(
-                                  _audioController.remainingSleepSeconds > 0
-                                      ? 'Hẹn giờ: ${(_audioController.remainingSleepSeconds ~/ 60)}p ${(_audioController.remainingSleepSeconds % 60).toString().padLeft(2, "0")}s'
-                                      : '${_settings.ttsEngine.label} · ${(_settings.ttsSpeechRate * 2).toStringAsFixed(1)}×',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: hudInk.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            tooltip: 'Cài đặt giọng đọc',
-                            icon: Icon(Icons.tune_rounded,
-                                size: 20, color: hudInk),
-                            onPressed: () => showReaderAudioSettingsSheet(
-                              context: context,
-                              settings: _settings,
-                              audioController: _audioController,
-                              chapters: _chapters,
-                              onChanged: _updateSettings,
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            tooltip: 'Dừng đọc',
-                            icon: Icon(Icons.close_rounded,
-                                size: 20, color: hudInk),
-                            onPressed: _audioController.stop,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
               // 5. Các nút tròn nổi như giao diện cũ
               Positioned.fill(
+                bottom: isAudioActive ? 64 : 0,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
                   child: !_showHud
@@ -1292,6 +1332,14 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                       : _buildFloatingHud(context, hudSurface, hudInk),
                 ),
               ),
+              // 6. Thanh điều khiển nghe như giao diện cũ
+              if (isAudioActive)
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 8,
+                  child: SafeArea(child: _buildListenBar(context, hudInk)),
+                ),
             ],
           );
         },
