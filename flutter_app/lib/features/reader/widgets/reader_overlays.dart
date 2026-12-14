@@ -1144,7 +1144,7 @@ Future<void> showReaderAudioSettingsSheet({
                   const SizedBox(height: 8),
                   ...audioController.pronunciationRules.map((r) => NeoTile(child: ListTile(
                         dense: true,
-                        contentPadding: EdgeInsets.zero,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
                         title: Text(
                           '${r.sourceWord}  →  ${r.spokenAs}',
                           style: const TextStyle(

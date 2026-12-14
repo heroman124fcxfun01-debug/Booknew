@@ -608,7 +608,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(Icons.history_rounded,
-                                          size: 26, color: cs.onSurfaceVariant),
+                                          size: 20, color: cs.onSurfaceVariant),
                                       const SizedBox(height: 8),
                                       Text(
                                         _historyQuery.isEmpty

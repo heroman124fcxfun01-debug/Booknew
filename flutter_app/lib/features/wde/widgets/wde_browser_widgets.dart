@@ -332,7 +332,7 @@ Future<WdeScanRequest?> showWdeScanConfig(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(on ? Icons.check_circle_rounded : icon,
-                    size: 28, color: on ? BooknewColors.cobaltBlue : null),
+                    size: 22, color: on ? BooknewColors.cobaltBlue : null),
                 const SizedBox(height: 8),
                 Text(title, style: const TextStyle(fontSize: 13)),
                 const SizedBox(height: 4),

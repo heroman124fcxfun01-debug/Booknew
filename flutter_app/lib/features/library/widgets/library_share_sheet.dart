@@ -21,7 +21,7 @@ Future<void> showShareOptions(BuildContext context, LibraryBook book,
                 decoration: neoRaised(ctx, radius: 16),
                 child: Row(
                   children: [
-                    Icon(icon, size: 22),
+                    Icon(icon, size: 19),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

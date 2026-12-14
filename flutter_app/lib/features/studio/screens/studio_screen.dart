@@ -819,7 +819,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   child: Row(
                     children: [
                       Icon(entry.value.$1,
-                          size: 24,
+                          size: 20,
                           color: s.ambientSound == entry.key &&
                                   s.selectedCustomAmbientId == null
                               ? BooknewColors.cobaltBlue
@@ -875,7 +875,7 @@ class _StudioScreenState extends State<StudioScreen> {
               final playing = c.previewingAmbientKey == t.id;
               return NeoTile(child: ListTile(
                 dense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: EdgeInsets.symmetric(horizontal: 12),
                 leading: IconButton(
                   visualDensity: VisualDensity.compact,
                   icon: Icon(

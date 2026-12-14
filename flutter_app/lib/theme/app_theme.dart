@@ -130,6 +130,13 @@ class BooknewTheme {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
+      // Icon không ghi cỡ riêng sẽ nhỏ gọn, không lấn vào góc bo.
+      iconTheme: base.iconTheme.copyWith(size: 20),
+      // Chữ và icon trong khung chừa lề khỏi góc bo.
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: 14),
+        horizontalTitleGap: 10,
+      ),
       chipTheme: ChipThemeData(
         backgroundColor: cs.surface,
         selectedColor: neo.isDark ? const Color(0xFF6B4E00) : cs.tertiary,

@@ -250,7 +250,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                 horizontal: 12, vertical: 6),
                             child: SwitchListTile.adaptive(
                               dense: true,
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12),
                               title: const Text(
                                 'Làm lại mục lục (EPUB TOC)',
                                 style: TextStyle(
@@ -481,7 +481,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                 child: Column(
                                   children: [
                                     const Icon(Icons.check_circle_rounded,
-                                        size: 30,
+                                        size: 22,
                                         color: BooknewColors.emeraldGreen),
                                     const SizedBox(height: 8),
                                     const Text(

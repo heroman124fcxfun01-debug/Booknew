@@ -141,7 +141,7 @@ class _WdeScreenState extends State<WdeScreen> {
                     radius: 99,
                     color: BooknewColors.cobaltBlue.withValues(alpha: 0.14)),
                 child: const Icon(Icons.public_rounded,
-                    size: 22, color: BooknewColors.cobaltBlue),
+                    size: 19, color: BooknewColors.cobaltBlue),
               ),
               const SizedBox(width: 12),
               Expanded(

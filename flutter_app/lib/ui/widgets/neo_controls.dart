@@ -483,7 +483,7 @@ Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 children: [
-                  Icon(item.icon, size: 22, color: item.color),
+                  Icon(item.icon, size: 19, color: item.color),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(item.label,

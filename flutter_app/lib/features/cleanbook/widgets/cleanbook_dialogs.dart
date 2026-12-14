@@ -68,7 +68,7 @@ void showCleanbookSettingsDialog({
                 _CompactSettingCard(
                   child: NeoTile(child: SwitchListTile.adaptive(
                     dense: true,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12),
                     title: const Text('Lưu nháp khi thoát',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                     subtitle: Text(
@@ -90,7 +90,7 @@ void showCleanbookSettingsDialog({
                     children: [
                       NeoTile(child: SwitchListTile.adaptive(
                         dense: true,
-                        contentPadding: EdgeInsets.zero,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
                         title: Text(
                           'Thư viện ghi nhớ lỗi (${controller.errorMemoryRules.length})',
                           style: const TextStyle(

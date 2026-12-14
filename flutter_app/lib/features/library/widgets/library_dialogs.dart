@@ -70,7 +70,7 @@ void showLibraryInfoStatsDialog({
               ),
               const SizedBox(height: 12),
               NeoTile(child: SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: EdgeInsets.symmetric(horizontal: 12),
                 title: const Text('Giao diện tối (Dark Mode)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                 value: controller.isDarkMode,
@@ -358,7 +358,7 @@ void showReaderGeneralSettingsSheet({
                       controller.updateReaderPreferences(rp.copyWith(lineHeight: v)),
                 ),
                 NeoTile(child: SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
                   title: const Text('Căn đều hai lề (Justify)',
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                   value: rp.justifyText,
@@ -726,7 +726,7 @@ void showAddBooksToCollectionDialog({
                   final checked = selected.contains(b.id);
                   return NeoTile(child: CheckboxListTile(
                     dense: true,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12),
                     value: checked,
                     title: Text(b.title,
                         maxLines: 1, overflow: TextOverflow.ellipsis),

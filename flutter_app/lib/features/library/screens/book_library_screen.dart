@@ -860,7 +860,7 @@ filled: false,
                       hintText: hintText,
                       hintStyle: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
                       isDense: true,
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12),
                     ),
                   ),
                 ),
@@ -1309,7 +1309,7 @@ filled: false,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.auto_stories_rounded,
-                  size: 32, color: cs.onSurfaceVariant),
+                  size: 22, color: cs.onSurfaceVariant),
               const SizedBox(height: 10),
               Text(
                 emptyTitle,
@@ -1466,7 +1466,7 @@ filled: false,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.collections_bookmark_rounded,
-                            size: 30, color: cs.onSurfaceVariant),
+                            size: 22, color: cs.onSurfaceVariant),
                         const SizedBox(height: 8),
                         const Text(
                           'Chưa có bộ sưu tập nào',
@@ -1702,7 +1702,7 @@ filled: false,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Icons.verified_rounded,
-                            size: 34, color: BooknewColors.emeraldGreen),
+                            size: 22, color: BooknewColors.emeraldGreen),
                         const SizedBox(height: 10),
                         const Text(
                           'Thư viện hoàn toàn gọn gàng!',
@@ -1757,7 +1757,7 @@ filled: false,
                             final checked = _selectedDuplicateIds.contains(b.id);
                             return NeoTile(child: CheckboxListTile(
                               dense: true,
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12),
                               activeColor: BooknewColors.coralRed,
                               value: checked,
                               title: Text(b.title,
@@ -1937,7 +1937,7 @@ filled: false,
             const Row(
               children: [
                 Icon(Icons.check_circle_rounded,
-                    color: BooknewColors.emeraldGreen, size: 22),
+                    color: BooknewColors.emeraldGreen, size: 19),
                 SizedBox(width: 8),
                 Text('Nhập sách hoàn tất',
                     style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
@@ -2062,7 +2062,7 @@ filled: false,
             const Row(
               children: [
                 Icon(Icons.check_circle_rounded,
-                    color: BooknewColors.emeraldGreen, size: 22),
+                    color: BooknewColors.emeraldGreen, size: 19),
                 SizedBox(width: 8),
                 Text('Hoàn tất xử lý',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),

@@ -299,7 +299,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                     style: const TextStyle(fontSize: 12.5)),
                 NeoTile(child: CheckboxListTile(
                   dense: true,
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
                   value: dontAskAgain,
                   onChanged: (v) => setD(() => dontAskAgain = v ?? false),
                   title: const Text('Không hỏi lại lần sau',
@@ -603,7 +603,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                                 padding: const EdgeInsets.all(8),
                                 child: NeoTile(child: CheckboxListTile(
                                   dense: true,
-                                  contentPadding: EdgeInsets.zero,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
                                   value: item.accepted,
                                   onChanged: (v) => setD(() {
                                     items[i] = item.copyWith(accepted: v ?? true);

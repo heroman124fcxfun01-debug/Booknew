@@ -287,7 +287,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                     ),
                                     child: const Icon(
                                       Icons.folder_zip_rounded,
-                                      size: 21,
+                                      size: 19,
                                       color: BooknewColors.neoInkLight,
                                     ),
                                   ),
@@ -419,7 +419,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   border: Border.all(color: neo.inkBorder, width: 1.3),
                 ),
                 child: const Icon(Icons.cloud_rounded,
-                    size: 21, color: BooknewColors.cobaltBlue),
+                    size: 19, color: BooknewColors.cobaltBlue),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -582,7 +582,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
           const Divider(height: 18),
           NeoTile(child: SwitchListTile.adaptive(
             dense: true,
-            contentPadding: EdgeInsets.zero,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12),
             title: const Text('Tự động đồng bộ vị trí trang đọc',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
             value: c.autoSyncPosition,
@@ -677,7 +677,7 @@ class _SelectiveSyncOverlay extends StatelessWidget {
                           final it = items[i];
                           return NeoTile(child: CheckboxListTile(
                             dense: true,
-                            contentPadding: EdgeInsets.zero,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12),
                             value: it.selected,
                             onChanged: (_) => onToggle(it.id),
                             title: Text(it.title,

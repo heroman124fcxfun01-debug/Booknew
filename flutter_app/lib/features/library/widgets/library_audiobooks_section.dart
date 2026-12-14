@@ -250,7 +250,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(Icons.headphones_rounded,
-                                      size: 30, color: cs.onSurfaceVariant),
+                                      size: 22, color: cs.onSurfaceVariant),
                                   const SizedBox(height: 8),
                                   Text(
                                     activeCol == null
@@ -317,7 +317,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.collections_bookmark_rounded,
-                          size: 28, color: cs.onSurfaceVariant),
+                          size: 22, color: cs.onSurfaceVariant),
                       const SizedBox(height: 8),
                       const Text(
                         'Chưa có bộ sưu tập sách nói',
@@ -339,7 +339,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                       child: Row(
                         children: [
                           const Icon(Icons.folder_rounded,
-                              size: 22, color: BooknewColors.cloudAccent),
+                              size: 19, color: BooknewColors.cloudAccent),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
