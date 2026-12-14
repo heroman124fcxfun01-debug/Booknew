@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -7,6 +8,8 @@ import '../data/wde_scan_text.dart';
 import '../data/wde_web_reading.dart';
 import '../state/wde_controller.dart';
 import '../state/wde_ocr_session.dart';
+import '../data/wde_draft_store.dart';
+import '../widgets/wde_save_form.dart';
 import '../widgets/wde_browser_widgets.dart';
 
 /// Trình duyệt trong app + nút home ảo: Quét, Quét tiếp, Lưu, Đọc web, Thoát.
@@ -16,7 +19,11 @@ class WdeBrowserScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.initialUrl,
+    this.draftId,
   });
+
+  /// Bản lưu tạm cần mở để quét tiếp.
+  final String? draftId;
 
   final WdeController controller;
   final String initialUrl;
@@ -59,39 +66,55 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     WdeBrowserScreen.openCount--;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _session.removeListener(_refresh);
-    if (!_session.busy) _session.web = null;
+    if (!_session.busy) {
+      _session.web = null;
+      // Sau khung hình này mới báo, đang đóng màn không được dựng lại.
+      if (!_session.hidden) scheduleMicrotask(_session.detach);
+    }
     _url.dispose();
     super.dispose();
   }
 
+  /// Mở trình duyệt mà còn bản quét dở thì hỏi quét tiếp hay lưu.
   Future<void> _offerResume() async {
-    if (_session.busy) return;
-    await _session.loadCheckpoint();
-    if (!mounted || _session.chapters.isEmpty) return;
+    if (_session.busy || _session.chapters.isNotEmpty) return;
+    final store = WdeDraftStore.shared;
+    final draft = widget.draftId != null
+        ? store.find(widget.draftId)
+        : store.drafts
+            .where((d) => d.kind == WdeDraftKind.browser)
+            .firstOrNull;
+    if (draft == null) return;
+    // Bấm "Quét tiếp" ở danh sách bản tạm thì mở luôn, không hỏi lại.
+    if (widget.draftId != null) {
+      await _session.open(draft);
+      return;
+    }
     final choice = await showDialog<String>(
       context: context,
-      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('Có bản quét dở'),
-        content: Text(
-            '${_session.bookTitle}: đã có ${_session.chapters.length} chương.'),
+        content: Text('${draft.label}: đã có ${draft.count} chương.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, 'drop'),
-              child: const Text('Bỏ')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Để sau')),
           TextButton(
               onPressed: () => Navigator.pop(ctx, 'save'),
-              child: const Text('Lưu luôn')),
+              child: const Text('Lưu')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, 'more'),
               child: const Text('Quét tiếp')),
         ],
       ),
     );
-    if (choice == 'drop') await _session.clear();
-    if (choice == 'save') await _save();
+    if (choice == null || !mounted) return;
+    if (choice == 'save') {
+      await showWdeSaveForm(context, widget.controller, draft.id);
+      return;
+    }
     // Mở lại chương cuối; quét tiếp sẽ tự bỏ qua chương đã có
-    if (choice == 'more') _open(_session.lastUrl);
+    if (await _session.open(draft)) _open(_session.lastUrl);
   }
 
   bool _refuseWhileBusy() {
@@ -167,31 +190,12 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
 
   Future<void> _save() async {
     if (_refuseWhileBusy()) return;
-    if (_session.chapters.isEmpty) {
+    final id = _session.draftId;
+    if (_session.chapters.isEmpty || id == null) {
       _session.say('Chưa quét được chương nào');
       return;
     }
-    final name = TextEditingController(text: _session.bookTitle);
-    final title = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Lưu ${_session.chapters.length} chương'),
-        content: TextField(
-          controller: name,
-          enabled: _session.appendBookId == null,
-          decoration: const InputDecoration(labelText: 'Tên sách'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, name.text.trim()),
-              child: const Text('Lưu')),
-        ],
-      ),
-    );
-    if (title == null) return;
-    await _session.saveToLibrary(widget.controller, title);
+    await showWdeSaveForm(context, widget.controller, id);
   }
 
   /// Đang quét mà bấm Lưu: dừng, đợi ghi xong phần đang đọc rồi mới lưu.

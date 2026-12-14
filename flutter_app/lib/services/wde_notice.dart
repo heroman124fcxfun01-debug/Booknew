@@ -10,6 +10,7 @@ import '../features/extensions/ext_store.dart';
 import '../features/wde/screens/wde_browser_screen.dart';
 import '../features/wde/state/wde_controller.dart';
 import '../features/wde/state/wde_ocr_session.dart';
+import '../features/wde/widgets/wde_save_form.dart';
 import '../features/settings/widgets/reading_surface.dart';
 
 const _portName = 'booknew_wde_actions';
@@ -71,7 +72,10 @@ class WdeNotice {
           while (session.busy) {
             await Future<void>.delayed(const Duration(milliseconds: 300));
           }
-          await session.saveToLibrary(controller, session.bookTitle);
+          final context = navigator.currentState?.overlay?.context;
+          final id = session.draftId;
+          if (context == null || !context.mounted || id == null) return;
+          await showWdeSaveForm(context, controller, id);
         case 'open':
           if (WdeBrowserScreen.openCount > 0) return;
           navigator.currentState?.push(ReadingPageRoute<void>(
@@ -254,7 +258,7 @@ class WdeNotice {
               cancelNotification: false,
             ),
             const AndroidNotificationAction('save', 'Lưu',
-                cancelNotification: false),
+                showsUserInterface: true, cancelNotification: false),
           ],
         ),
         iOS: const DarwinNotificationDetails(categoryIdentifier: 'wde_paused'),

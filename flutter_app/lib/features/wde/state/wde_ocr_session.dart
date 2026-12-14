@@ -8,13 +8,14 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../services/background_keeper.dart';
 import '../../library/models/library_models.dart';
+import '../data/wde_draft_store.dart';
 import '../data/wde_html_scraper.dart';
 import '../data/wde_scan_text.dart';
 import '../models/wde_models.dart';
-import 'wde_controller.dart';
 
 enum WdeTurnMode {
   vertical('Cuộn dọc'),
@@ -54,6 +55,9 @@ class WdeOcrSession extends ChangeNotifier {
 
   /// Đang chạy bằng WebView ẩn (hoặc tải HTML nền).
   bool hidden = false;
+
+  /// Bản lưu tạm mà phiên này đang ghi vào.
+  String? draftId;
 
   /// Sách trong Thư viện đang được "Quét tiếp".
   String? appendBookId;
@@ -147,23 +151,19 @@ class WdeOcrSession extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<File> _file(String name) async =>
-      File('${(await getApplicationDocumentsDirectory()).path}/$name');
-
-  Future<void> loadCheckpoint() async {
-    try {
-      final f = await _file('wde_ocr_checkpoint.json');
-      if (!await f.exists()) return;
-      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-      bookTitle = j['title'] as String? ?? '';
-      lastUrl = j['url'] as String? ?? '';
-      appendBookId = j['book'] as String?;
-      chapters
-        ..clear()
-        ..addAll((j['chapters'] as List<dynamic>)
-            .map((e) => WdeScrapedChapter.fromJson(e as Map<String, dynamic>)));
-      if (!_closed) notifyListeners();
-    } catch (_) {}
+  /// Mở lại một bản lưu tạm để quét tiếp.
+  Future<bool> open(WdeDraft draft) async {
+    if (busy) return draftId == draft.id;
+    final saved = await WdeDraftStore.shared.chapters(draft.id);
+    if (busy) return false;
+    detach();
+    draftId = draft.id;
+    bookTitle = draft.title;
+    lastUrl = draft.lastUrl.isEmpty ? draft.sourceUrl : draft.lastUrl;
+    appendBookId = draft.bookId;
+    chapters.addAll(saved);
+    say('Đã mở bản tạm: ${saved.length} chương');
+    return true;
   }
 
   static const _partialMark = ' (quét dở)';
@@ -196,30 +196,36 @@ class WdeOcrSession extends ChangeNotifier {
     await _saveCheckpoint();
   }
 
-  Future<void> _saveCheckpoint() async {
-    final tmp = await _file('wde_ocr_checkpoint.tmp');
-    await tmp.writeAsString(jsonEncode({
-      'title': bookTitle,
-      'url': lastUrl,
-      'book': appendBookId,
-      'chapters': [
-        for (final c in chapters) c.toJson(),
-        if (_partial != null) _partial!.toJson(),
-      ],
-    }));
-    await tmp.rename((await _file('wde_ocr_checkpoint.json')).path);
+  Future<void> _saveCheckpoint() {
+    final id = draftId ??= const Uuid().v4();
+    return WdeDraftStore.shared.save(
+      WdeDraft(
+        id: id,
+        kind: WdeDraftKind.browser,
+        title: bookTitle,
+        sourceUrl: lastUrl,
+        lastUrl: lastUrl,
+        bookId: appendBookId,
+        partial: _partial,
+      ),
+      chapters,
+    );
   }
 
-  Future<void> clear() async {
+  /// Rời bản đang mở; bản lưu tạm vẫn còn trong máy.
+  void detach() {
+    draftId = null;
     chapters.clear();
     _partial = null;
     bookTitle = '';
     lastUrl = '';
     appendBookId = null;
+    status = '';
+    _added = 0;
+    _partialUrl = '';
+    _doneUrl = '';
     _knownTitles.clear();
     _knownPrints.clear();
-    final f = await _file('wde_ocr_checkpoint.json');
-    if (await f.exists()) await f.delete();
     if (!_closed) notifyListeners();
   }
 
@@ -353,12 +359,12 @@ class WdeOcrSession extends ChangeNotifier {
     return left <= 1;
   }
 
-  // ---------------------------------------------------------------- quét tiếp, lưu
+  // ---------------------------------------------------------------- quét tiếp
 
   /// Chuẩn bị nối thêm chương vào sách có sẵn.
   Future<void> startAppend(
       LibraryBook book, List<LibraryChapterContent> existing) async {
-    await clear();
+    detach();
     appendBookId = book.id;
     bookTitle = book.title;
     for (final c in existing) {
@@ -366,21 +372,6 @@ class WdeOcrSession extends ChangeNotifier {
       _knownPrints.add(_print(c.paragraphs));
     }
     say('Mở chương tiếp theo của "${book.title}" rồi bấm quét');
-  }
-
-  Future<bool> saveToLibrary(WdeController controller, String title) async {
-    if (chapters.isEmpty) return false;
-    final id = appendBookId;
-    final ok = id != null
-        ? await controller.appendToLibraryBook(id, List.of(chapters))
-        : await controller.saveScannedBook(
-            title.isEmpty ? 'Truyện quét web' : title,
-            lastUrl,
-            List.of(chapters),
-          );
-    if (ok) await clear();
-    say(ok ? 'Đã lưu vào Thư viện' : 'Lưu thất bại');
-    return ok;
   }
 
   // ---------------------------------------------------------------- chạy ẩn

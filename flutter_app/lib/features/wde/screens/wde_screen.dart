@@ -7,8 +7,9 @@ import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
-import '../state/wde_ocr_session.dart';
+import '../widgets/wde_drafts_section.dart';
 import '../widgets/wde_hidden_banner.dart';
+import '../widgets/wde_save_form.dart';
 import '../widgets/wde_browser_widgets.dart';
 import 'wde_browser_screen.dart';
 import '../../settings/widgets/reading_surface.dart';
@@ -38,9 +39,6 @@ class _WdeScreenState extends State<WdeScreen> {
   @override
   void initState() {
     super.initState();
-    // Mở lại bản quét dở (nếu có) để thẻ Lưu hiện ngay.
-    final scan = WdeOcrSession.shared;
-    if (!scan.busy && scan.chapters.isEmpty) scan.loadCheckpoint();
     widget.controller.addListener(_onControllerEvent);
   }
 
@@ -396,8 +394,6 @@ class _WdeScreenState extends State<WdeScreen> {
           return _buildCommunityLibraryView(context, c, neo, cs);
         }
 
-        final cp = c.pendingCheckpoint;
-
         return SafeArea(
           bottom: false,
           child: Center(
@@ -427,60 +423,6 @@ class _WdeScreenState extends State<WdeScreen> {
                   if (c.phase != WdeScrapePhase.idle) ...[
                     _buildActiveSessionCard(context, c, cs),
                     const SizedBox(height: 12),
-                  ] else if (cp != null) ...[
-                    // Pending Checkpoint Recovery Banner
-                    NeoCard(
-                      backgroundColor: BooknewColors.amberGoldSoft,
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Điểm dừng chưa hoàn tất: ${cp.bookTitle}',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w900,
-                              color: BooknewColors.neoInkLight,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Đã tải ${cp.scrapedChapters.length} chương · Còn ${cp.remainingLinks.length} chương chờ.',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: BooknewColors.neoInkLight,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: NeoPrimaryButton(
-                                  text: 'Quét tiếp',
-                                  height: 36,
-                                  onTap: c.resumeCheckpoint,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: NeoSurfacePillButton(
-                                  text: 'Lưu ngay',
-                                  height: 36,
-                                  onTap: c.saveCheckpointNow,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              TwoTapDeletePillButton(
-                                label: 'Bỏ',
-                                armedLabel: 'Xóa',
-                                onConfirmedDelete: c.discardCheckpoint,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
                   ],
 
                   WdeHiddenScanBanner(controller: c),
@@ -491,6 +433,8 @@ class _WdeScreenState extends State<WdeScreen> {
                   const SizedBox(height: 12),
                   _buildBrowserCard(context, c, cs),
                   const SizedBox(height: 14),
+
+                  WdeDraftsSection(controller: c),
 
                   // 5. Truyện đã tải gần đây
                   if (c.recentBooks.isNotEmpty) ...[
@@ -694,7 +638,7 @@ class _WdeScreenState extends State<WdeScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: NeoPrimaryButton(
-                    text: 'Bắt đầu Gom & Lưu',
+                    text: 'Bắt đầu tải',
                     height: 40,
                     onTap: () {
                       final from =
@@ -744,7 +688,7 @@ class _WdeScreenState extends State<WdeScreen> {
               children: [
                 Expanded(
                   child: NeoPrimaryButton(
-                    text: 'Dừng & Lưu EPUB',
+                    text: 'Dừng, giữ lại',
                     height: 38,
                     color: BooknewColors.emeraldGreen,
                     onTap: c.requestStopAndSave,
@@ -756,6 +700,38 @@ class _WdeScreenState extends State<WdeScreen> {
                     text: 'Hủy bỏ',
                     height: 38,
                     onTap: c.requestCancel,
+                  ),
+                ),
+              ],
+            ),
+          ] else if (c.phase == WdeScrapePhase.ready) ...[
+            Text(
+              c.activeBookTitle,
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            Text(c.statusDetail, style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: NeoSurfacePillButton(
+                    text: 'Để sau',
+                    height: 40,
+                    onTap: c.dismissSession,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: NeoPrimaryButton(
+                    text: 'Lưu',
+                    height: 40,
+                    color: BooknewColors.emeraldGreen,
+                    onTap: () {
+                      final id = c.activeDraftId;
+                      if (id != null) showWdeSaveForm(context, c, id);
+                    },
                   ),
                 ),
               ],

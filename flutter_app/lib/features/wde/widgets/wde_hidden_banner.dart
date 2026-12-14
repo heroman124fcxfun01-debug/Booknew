@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../../../ui/widgets/neo_controls.dart';
 import '../screens/wde_browser_screen.dart';
+import 'wde_save_form.dart';
 import '../state/wde_controller.dart';
 import '../state/wde_ocr_session.dart';
 import '../../settings/widgets/reading_surface.dart';
@@ -41,8 +42,12 @@ class WdeHiddenScanBanner extends StatelessWidget {
                 height: 40,
                 onTap: session.busy
                     ? session.stop
-                    : () => session.saveToLibrary(
-                        controller, session.bookTitle),
+                    : () {
+                        final id = session.draftId;
+                        if (id != null) {
+                          showWdeSaveForm(context, controller, id);
+                        }
+                      },
               ),
               const SizedBox(height: 8),
               NeoPrimaryButton(

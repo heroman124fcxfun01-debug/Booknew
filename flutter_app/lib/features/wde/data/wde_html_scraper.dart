@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show Size;
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -438,6 +439,35 @@ class WdeHtmlScraper {
       }
     }
     return null;
+  }
+
+  /// Ảnh bìa của trang truyện (thẻ og:image), tải về tệp tạm.
+  Future<String?> fetchCoverImage(String pageUrl) async {
+    final page = await _fetch(validateSafePublicHttpUrl(pageUrl));
+    final source = page.doc
+            .querySelector('meta[property="og:image"]')
+            ?.attributes['content'] ??
+        page.doc
+            .querySelector('.book img, .book-cover img, .cover img')
+            ?.attributes['src'];
+    if (source == null || source.trim().isEmpty) return null;
+    final uri = validateSafePublicHttpUrl(
+        page.uri.resolve(source.trim()).toString());
+    final response = await http.get(uri, headers: {
+      'User-Agent': _userAgent,
+      'Referer': page.uri.toString(),
+    }).timeout(_timeout);
+    final bytes = response.bodyBytes;
+    if (response.statusCode != 200 ||
+        bytes.length < 1024 ||
+        bytes.length > _maxBytes ||
+        !(response.headers['content-type'] ?? '').startsWith('image/')) {
+      return null;
+    }
+    final file =
+        File('${Directory.systemTemp.path}/wde_cover_${uri.hashCode}.img');
+    await file.writeAsBytes(bytes);
+    return file.path;
   }
 
   /// Đọc thông tin truyện và TOÀN BỘ mục lục (mọi trang phân trang).

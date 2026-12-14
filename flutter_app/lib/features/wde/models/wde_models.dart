@@ -98,6 +98,9 @@ enum WdeScrapePhase {
   selectingRange,
   scrapingChapters,
   buildingEpub,
+
+  /// Đã tải xong, chờ người dùng bấm Lưu.
+  ready,
   completed,
   error,
 }
@@ -126,57 +129,6 @@ class WdeScrapedChapter {
         paragraphs: (j['paragraphs'] as List<dynamic>? ?? const [])
             .map((e) => e.toString())
             .toList(),
-      );
-}
-
-class WdeScanCheckpoint {
-  const WdeScanCheckpoint({
-    required this.bookTitle,
-    required this.author,
-    required this.sourceUrl,
-    required this.scrapedChapters,
-    required this.remainingLinks,
-    required this.savedAtMillis,
-    this.chain = false,
-    this.chainLimit = 0,
-  });
-
-  final bool chain;
-  final int chainLimit;
-  final String bookTitle;
-  final String author;
-  final String sourceUrl;
-  final List<WdeScrapedChapter> scrapedChapters;
-  final List<WdeChapterLink> remainingLinks;
-  final int savedAtMillis;
-
-  Map<String, dynamic> toJson() => {
-        'bookTitle': bookTitle,
-        'author': author,
-        'sourceUrl': sourceUrl,
-        'scrapedChapters': scrapedChapters.map((e) => e.toJson()).toList(),
-        'remainingLinks': remainingLinks.map((e) => e.toJson()).toList(),
-        'savedAtMillis': savedAtMillis,
-        'chain': chain,
-        'chainLimit': chainLimit,
-      };
-
-  factory WdeScanCheckpoint.fromJson(Map<String, dynamic> j) =>
-      WdeScanCheckpoint(
-        bookTitle: (j['bookTitle'] as String?) ?? 'Truyện đang tải',
-        author: (j['author'] as String?) ?? 'Sưu tầm Web',
-        sourceUrl: (j['sourceUrl'] as String?) ?? '',
-        scrapedChapters: (j['scrapedChapters'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(WdeScrapedChapter.fromJson)
-            .toList(),
-        remainingLinks: (j['remainingLinks'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(WdeChapterLink.fromJson)
-            .toList(),
-        savedAtMillis: (j['savedAtMillis'] as int?) ?? 0,
-        chain: j['chain'] == true,
-        chainLimit: (j['chainLimit'] as int?) ?? 0,
       );
 }
 
