@@ -88,7 +88,7 @@ Future<bool> runCleanbookSave(
       final file = File(target);
       await file.parent.create(recursive: true);
       // Ghi ra tệp tạm rồi mới đổi tên, lỗi giữa chừng không hỏng file gốc.
-      final temp = await File(entry.savedFilePath).copy('$target.tmp');
+      final temp = await File(entry.savedFilePath!).copy('$target.tmp');
       await temp.rename(target);
       await DeviceFiles.scan(target);
       message = keptOriginal

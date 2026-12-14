@@ -604,7 +604,7 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
                 final target = (_pos.value + velocity * 0.12).round().clamp(
                     math.max(0, _dragStart.round() - 1),
                     math.min(_last, _dragStart.round() + 1));
-                _glideTo(target);
+                _glideTo(target.toInt());
               },
               child: SizedBox(
                 height: stageH,
