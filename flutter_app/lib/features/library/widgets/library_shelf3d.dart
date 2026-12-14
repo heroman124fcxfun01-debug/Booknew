@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../../theme/app_theme.dart';
 import '../models/library_models.dart';
@@ -40,10 +41,35 @@ const _spinePalettes = <List<Color>>[
 
 int _hash(String s) => s.hashCode & 0x7fffffff;
 
+/// Trượt tiếp theo đúng đà ngón tay: vuốt nhanh chạy nhanh, vuốt chậm trôi chậm.
+/// [velocity] tính bằng cuốn/giây; [slow]/[fast] là độ căng lò xo ở hai đầu tốc độ.
+void _springTo(AnimationController pos, double target, double velocity,
+    {required double slow, required double fast}) {
+  final speed = (velocity.abs() / 7).clamp(0.0, 1.0);
+  final omega = slow + (fast - slow) * speed;
+  // Chặn đà quá lớn để không văng khỏi cuốn đầu/cuối.
+  final limit = omega * ((target - pos.value).abs() + 0.6);
+  final spring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: omega * omega);
+  pos
+      .animateWith(SpringSimulation(
+        spring,
+        pos.value,
+        target,
+        velocity.clamp(-limit, limit).toDouble(),
+        tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
+      ))
+      .then((_) => pos.value = target);
+}
+
 class _LibraryShelf3DState extends State<LibraryShelf3D>
     with SingleTickerProviderStateMixin {
   /// Vị trí lướt tính theo số cuốn (không giới hạn trong 0..1).
   late final AnimationController _pos = AnimationController.unbounded(vsync: this);
+
+  /// Bìa và gáy chỉ dựng một lần, mỗi khung hình chỉ đổi phép xoay cho mượt.
+  final _faces = <String, Widget>{};
+  final _spines = <String, Widget>{};
 
   int get _last => widget.books.length - 1;
   int get _active => _pos.value.round().clamp(0, math.max(0, _last));
@@ -51,6 +77,8 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
   @override
   void didUpdateWidget(covariant LibraryShelf3D old) {
     super.didUpdateWidget(old);
+    _faces.clear();
+    _spines.clear();
     final id = widget.highlightedBookId;
     if (id != null && id != old.highlightedBookId) {
       final i = widget.books.indexWhere((b) => b.id == id);
@@ -81,10 +109,11 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
       final width = box.maxWidth;
       var coverW = math.min(210.0, math.max(150.0, width * 0.58));
       // Màn thấp thì thu nhỏ sách để phần thông tin bên dưới không bị cắt.
-      final room = box.maxHeight - 230;
+      final room = box.maxHeight - 242;
       if (room > 120) coverW = math.min(coverW, room * 50 / 72);
       final coverH = coverW * 72 / 50;
-      final shelfH = coverH + 54;
+      // Chừa thêm phía trên cho đèn.
+      final shelfH = coverH + 66;
       final pitch = coverW * 0.62;
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 112),
@@ -98,16 +127,22 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
               },
               onHorizontalDragEnd: (d) {
                 final velocity = -(d.primaryVelocity ?? 0) / pitch;
-                _glideTo((_pos.value + velocity * 0.22).round().clamp(0, _last));
+                final target =
+                    (_pos.value + velocity * 0.21).round().clamp(0, _last);
+                _springTo(_pos, target.toDouble(), velocity, slow: 7, fast: 9.5);
               },
               child: SizedBox(
                 height: shelfH,
                 width: width,
                 child: CustomPaint(
                   painter: _ShelfPainter(context.neo.isDark, context.neo.inkBorder),
-                  child: AnimatedBuilder(
-                    animation: _pos,
-                    builder: (context, _) => _books(width, coverW, coverH, shelfH),
+                  foregroundPainter: _LampPainter(context.neo.isDark),
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _pos,
+                      builder: (context, _) =>
+                          _books(width, coverW, coverH, shelfH),
+                    ),
                   ),
                 ),
               ),
@@ -148,7 +183,9 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
     final side = offset.sign;
     final extra = math.max(0.0, offset.abs() - 1);
     // Tâm cuốn sách trên kệ: hai bên xếp khít gáy như bản cũ.
-    final dx = side * ((coverW * 0.5 + 28) * stand + extra * 42);
+    // Pha thêm chuyển động thẳng để sách không khựng lại ở giữa khi lướt dài.
+    final ramp = t * 0.65 + stand * 0.35;
+    final dx = side * ((coverW * 0.5 + 28) * ramp + extra * 42);
     final scale = 1 - stand * 0.06 - math.min(extra, 3) * 0.008;
     // Xoay dần quanh trục đứng tới 83°, đi qua 45° thì thấy cả bìa lẫn gáy.
     final angle = -stand * 83 * math.pi / 180;
@@ -170,6 +207,7 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
     final lift = math.sin(t * math.pi) * 10;
 
     return Positioned(
+      key: ValueKey(book.id),
       left: width / 2 + dx - coverW / 2,
       bottom: 24 - 2 * stand + lift,
       width: coverW,
@@ -188,6 +226,7 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
             children: [
               if (stand > 0.01)
                 Positioned(
+                  key: const ValueKey('spine'),
                   left: 0,
                   top: 0,
                   width: thickness,
@@ -195,10 +234,14 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
                   child: Transform(
                     transform: spine,
                     origin: center,
-                    child: _Spine(title: book.title, colors: palette),
+                    child: _spines.putIfAbsent(
+                        book.id,
+                        () => RepaintBoundary(
+                            child: _Spine(title: book.title, colors: palette))),
                   ),
                 ),
               Positioned.fill(
+                key: const ValueKey('front'),
                 child: Transform(
                   transform: front,
                   origin: center,
@@ -208,6 +251,7 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
                       // Cạnh trang giấy lộ bên phải bìa.
                       if (stand < 0.5)
                         Positioned(
+                          key: const ValueKey('pages'),
                           right: -8,
                           top: 4,
                           bottom: 4,
@@ -217,9 +261,16 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
                             child: CustomPaint(painter: _PageEdgePainter(palette[1])),
                           ),
                         ),
-                      Positioned.fill(child: _CoverFace(book: book, fallback: palette)),
+                      Positioned.fill(
+                        key: const ValueKey('cover'),
+                        child: _faces.putIfAbsent(
+                            book.id,
+                            () => RepaintBoundary(
+                                child: _CoverFace(book: book, fallback: palette))),
+                      ),
                       // Bìa quay nghiêng thì khuất sáng dần.
                       Positioned.fill(
+                        key: const ValueKey('shade'),
                         child: IgnorePointer(
                           child: ColoredBox(
                               color: Colors.black.withValues(alpha: 0.35 * stand)),
@@ -336,7 +387,13 @@ class _CoverFace extends StatelessWidget {
           children: [
             LayoutBuilder(
               builder: (context, box) => hasImage
-                  ? Image.file(File(path), fit: BoxFit.cover)
+                  ? Image.file(
+                      File(path),
+                      fit: BoxFit.cover,
+                      cacheWidth: (box.maxWidth *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round(),
+                    )
                   : LibraryBookCoverThumbnail(
                       title: book.title,
                       author: book.author,
@@ -517,6 +574,85 @@ class _ShelfPainter extends CustomPainter {
   bool shouldRepaint(covariant _ShelfPainter old) => old.dark != dark;
 }
 
+/// Đèn kệ sách: một thanh ngang hắt xuống, hai thanh dọc hai bên hắt vào.
+class _LampPainter extends CustomPainter {
+  _LampPainter(this.dark);
+  final bool dark;
+
+  static const _warm = Color(0xFFFFD58A);
+
+  /// Vùng sáng hình bầu dục, mờ dần ra ngoài.
+  void _pool(Canvas canvas, Offset center, double rx, double ry, double alpha) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(rx, ry);
+    final unit = Rect.fromCircle(center: Offset.zero, radius: 1);
+    canvas.drawCircle(
+      Offset.zero,
+      1,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          _warm.withValues(alpha: alpha),
+          _warm.withValues(alpha: alpha * 0.45),
+          _warm.withValues(alpha: 0),
+        ], stops: const [0, 0.45, 1]).createShader(unit),
+    );
+    canvas.restore();
+  }
+
+  /// Thân đèn kim loại, ống sáng và quầng quanh ống.
+  void _lamp(Canvas canvas, Rect body, Rect tube) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(tube.inflate(3), const Radius.circular(6)),
+      Paint()
+        ..color = _warm.withValues(alpha: 0.85)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    final housing = RRect.fromRectAndRadius(body, const Radius.circular(4));
+    canvas.drawRRect(housing, Paint()..color = const Color(0xFF4A3B2E));
+    canvas.drawRRect(
+      housing,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFFB99A6B),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(tube, const Radius.circular(3)),
+      Paint()..color = const Color(0xFFFFF6DC),
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+
+    // Ánh sáng phủ nhẹ lên cả sách lẫn ván.
+    final strength = dark ? 0.30 : 0.22;
+    _pool(canvas, Offset(w / 2, 20), w * 0.52, h * 0.78, strength);
+    _pool(canvas, Offset(8, h * 0.5), w * 0.26, h * 0.46, strength);
+    _pool(canvas, Offset(w - 8, h * 0.5), w * 0.26, h * 0.46, strength);
+
+    final topW = w * 0.56;
+    final topX = (w - topW) / 2;
+    _lamp(canvas, Rect.fromLTWH(topX, 12, topW, 8),
+        Rect.fromLTWH(topX + 8, 18, topW - 16, 4));
+
+    final sideTop = h * 0.2;
+    final sideH = h * 0.56;
+    _lamp(canvas, Rect.fromLTWH(1, sideTop, 7, sideH),
+        Rect.fromLTWH(6, sideTop + 8, 4, sideH - 16));
+    _lamp(canvas, Rect.fromLTWH(w - 8, sideTop, 7, sideH),
+        Rect.fromLTWH(w - 10, sideTop + 8, 4, sideH - 16));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _LampPainter old) => old.dark != dark;
+}
+
 /// Chồng "Thẻ bài" vuốt dọc, port từ `LibraryStackedCardDeckView` bản Kotlin:
 /// cuốn đang vuốt bay vượt qua đỉnh cuốn kế tiếp rồi mới vòng ra sau chồng.
 class LibraryCardDeck3D extends StatefulWidget {
@@ -543,6 +679,7 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pos = AnimationController.unbounded(vsync: this);
   double _dragStart = 0;
+  final _faces = <String, Widget>{};
 
   int get _last => widget.books.length - 1;
   int get _active => _pos.value.round().clamp(0, math.max(0, _last));
@@ -550,6 +687,7 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
   @override
   void didUpdateWidget(covariant LibraryCardDeck3D old) {
     super.didUpdateWidget(old);
+    _faces.clear();
     final id = widget.highlightedBookId;
     if (id != null && id != old.highlightedBookId) {
       final i = widget.books.indexWhere((b) => b.id == id);
@@ -569,8 +707,8 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
     _pos.animateTo(
       index.toDouble(),
       duration: Duration(
-          milliseconds: (650 + distance * 260).clamp(450, 2300).round()),
-      curve: Curves.easeInOutSine,
+          milliseconds: (380 + distance * 200).clamp(380, 1600).round()),
+      curve: Curves.easeInOutCubic,
     );
   }
 
@@ -604,7 +742,9 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
                 final target = (_pos.value + velocity * 0.12).round().clamp(
                     math.max(0, _dragStart.round() - 1),
                     math.min(_last, _dragStart.round() + 1));
-                _glideTo(target.toInt());
+                // 0.68: cùng tỉ lệ với lúc kéo để không giật khi buông tay.
+                _springTo(_pos, target.toDouble(), velocity * 0.68,
+                    slow: 9, fast: 14);
               },
               child: SizedBox(
                 height: stageH,
@@ -735,7 +875,10 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
                   top: 0,
                   width: coverW,
                   height: coverH,
-                  child: _CoverFace(book: book, fallback: palette),
+                  child: _faces.putIfAbsent(
+                      book.id,
+                      () => RepaintBoundary(
+                          child: _CoverFace(book: book, fallback: palette))),
                 ),
                 if (shade > 0)
                   Positioned.fill(
