@@ -94,6 +94,18 @@ jobs:
                   g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 23', g)
                   with open(gradle_path, "w", encoding="utf-8") as f:
                       f.write(g)
+          # Một số plugin (file_picker) còn khai báo compileSdk cũ -> ép lên 36
+          with open("android/compile-sdk.gradle", "w", encoding="utf-8") as f:
+              f.write("subprojects { p -> p.afterEvaluate {\n"
+                      "  def a = p.extensions.findByName('android')\n"
+                      "  if (a != null) a.compileSdk = 36\n"
+                      "} }\n")
+          root_gradle = "android/build.gradle.kts"
+          with open(root_gradle, "r", encoding="utf-8") as f:
+              g = f.read()
+          if "compile-sdk.gradle" not in g:
+              with open(root_gradle, "w", encoding="utf-8") as f:
+                  f.write('apply(from = "compile-sdk.gradle")\n' + g)
           print("Đã cập nhật AndroidManifest và minSdk thành công.")
           PY
 
