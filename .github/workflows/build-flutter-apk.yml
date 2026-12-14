@@ -125,7 +125,7 @@ jobs:
           }
 
           dependencies {
-              implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+              implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
               implementation("com.squareup.okhttp3:okhttp:4.10.0")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
           }
@@ -189,6 +189,7 @@ jobs:
           retention-days: 30
 
       - name: Tự động xuất bản APK lên GitHub Releases
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: booknew-v2.0.${{ github.run_number }}
@@ -196,3 +197,38 @@ jobs:
           body: "Bản dựng tự động Booknew (Flutter) đầy đủ (Cleanbook, Thư viện sách, Trình đọc sách 3D & TTS, Studio giọng đọc, WDE tải truyện web & Đồng bộ đám mây)."
           files: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0.apk
           fail_on_unmatched_files: true
+
+  # Kiểm tra bản iOS biên dịch được (chưa ký, chưa cài được lên iPhone).
+  # Máy Mac tốn phút gấp 10 lần nên chỉ chạy khi bấm tay hoặc ở nhánh thử iOS.
+  build-ios:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/claude/booknew-ios'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Flutter SDK (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Khởi tạo khung iOS (nếu chưa có)
+        run: |
+          if [ ! -d "ios" ]; then
+            flutter create . --platforms=ios --org com.booknew --project-name booknew
+          fi
+          # Thư viện ONNX Runtime yêu cầu iOS 16 trở lên
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g' ios/Runner.xcodeproj/project.pbxproj
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# *platform :ios.*/platform :ios, '16.0'/" ios/Podfile
+          fi
+
+      - name: Tải gói phụ thuộc
+        run: flutter pub get
+
+      - name: Build iOS (không ký)
+        run: flutter build ios --release --no-codesign
