@@ -426,7 +426,7 @@ class StudioController extends ChangeNotifier {
       _customAmbientTracks = [track, ..._customAmbientTracks];
       _settings = _settings.copyWith(
         selectedCustomAmbientId: track.id,
-        ambientSound: ReaderAmbientSound.softRain,
+        ambientSound: ReaderAmbientSound.custom,
       );
       await _persist();
       _toast('Đã thêm âm thanh nền "$cleanTitle"');

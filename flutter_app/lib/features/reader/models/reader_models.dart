@@ -175,11 +175,11 @@ enum ReaderTtsEngine {
 
 enum ReaderAmbientSound {
   none('Tắt âm nền', null),
-  softRain('Mưa rơi nhẹ', 'rain'),
-  nightForest('Rừng đêm', 'forest'),
-  coffeeShop('Quán cà phê', 'cafe'),
-  fireplace('Lửa trại ấm', 'fire'),
-  oceanWaves('Sóng biển êm', 'ocean');
+  eveningPiano('Piano chiều êm', 'evening_piano'),
+  softPiano('Piano tĩnh lặng', 'soft_piano'),
+  sereneMelody('Giai điệu an yên', 'serene_melody'),
+  warmDream('Không gian êm dịu', 'warm_dream'),
+  custom('Nhạc tự nạp', null);
 
   const ReaderAmbientSound(this.label, this.assetKey);
   final String label;

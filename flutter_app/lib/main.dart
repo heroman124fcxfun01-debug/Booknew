@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'features/cleanbook/screens/cleanbook_home_screen.dart';
@@ -13,10 +14,21 @@ import 'features/wde/screens/wde_screen.dart';
 import 'features/wde/state/wde_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/widgets/floating_bottom_nav_bar.dart';
+import 'features/cleanbook/models/cleanbook_models.dart';
+import 'features/wde/models/wde_models.dart';
+import 'services/background_keeper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
+  // Nhạc nền, giọng VieNeu và TTS phát chồng được, không giành nhau.
+  await AudioPlayer.global.setAudioContext(AudioContext(
+    android: const AudioContextAndroid(audioFocus: AndroidAudioFocus.none),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+  ));
 
   final libraryController = LibraryController();
   await libraryController.initialize();
@@ -37,6 +49,18 @@ Future<void> main() async {
     studioController: studioController,
   );
   await cloudSyncController.initialize();
+
+  // Đang quét truyện hoặc làm sạch hàng loạt thì giữ app chạy nền.
+  wdeController.addListener(() => BackgroundKeeper.set(
+      'wde',
+      const [
+        WdeScrapePhase.scanningToc,
+        WdeScrapePhase.scrapingChapters,
+        WdeScrapePhase.buildingEpub,
+      ].contains(wdeController.phase)));
+  cleanbookController.addListener(() => BackgroundKeeper.set(
+      'cleanbook',
+      cleanbookController.batchState.phase == BatchCleanPhase.running));
 
   runApp(BooknewApp(
     libraryController: libraryController,

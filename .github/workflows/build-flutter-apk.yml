@@ -67,6 +67,27 @@ jobs:
                   1,
               )
 
+          # Dịch vụ chạy nền (nghe sách, quét truyện khi tắt màn hình)
+          for name in ["WAKE_LOCK", "FOREGROUND_SERVICE",
+                       "FOREGROUND_SERVICE_DATA_SYNC",
+                       "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+                       "POST_NOTIFICATIONS"]:
+              if f'android.permission.{name}"' not in xml:
+                  xml = xml.replace(
+                      "<application",
+                      f'<uses-permission android:name="android.permission.{name}" />\n    <application',
+                      1,
+                  )
+          service = "com.pravera.flutter_foreground_task.service.ForegroundService"
+          if service not in xml:
+              xml = xml.replace(
+                  "</application>",
+                  f'    <service android:name="{service}"\n'
+                  '            android:foregroundServiceType="dataSync|mediaPlayback"\n'
+                  '            android:exported="false" />\n    </application>',
+                  1,
+              )
+
           tts_query = (
               '        <intent>\n'
               '            <action android:name="android.intent.action.TTS_SERVICE" />\n'
@@ -215,6 +236,9 @@ jobs:
           fi
           # Thư viện ONNX Runtime yêu cầu iOS 16 trở lên
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g' ios/Runner.xcodeproj/project.pbxproj
+          # Cho phép phát tiếng khi khóa màn hình
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" ios/Runner/Info.plist
           if [ -f ios/Podfile ]; then
             sed -i '' "s/^# *platform :ios.*/platform :ios, '16.0'/" ios/Podfile
           fi

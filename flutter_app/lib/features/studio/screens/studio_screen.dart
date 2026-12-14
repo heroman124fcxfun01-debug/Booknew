@@ -909,7 +909,9 @@ class _StudioScreenState extends State<StudioScreen> {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: ReaderAmbientSound.values.map((track) {
+            children: ReaderAmbientSound.values
+                .where((t) => t != ReaderAmbientSound.custom)
+                .map((track) {
               return ChoiceChip(
                 label: Text(track.label, style: const TextStyle(fontSize: 11.5)),
                 selected: s.ambientSound == track &&
@@ -957,7 +959,9 @@ class _StudioScreenState extends State<StudioScreen> {
                   onPressed: () => c.deleteCustomAmbientTrack(t.id),
                 ),
                 onTap: () => c.updateSettings(
-                  s.copyWith(selectedCustomAmbientId: t.id),
+                  s.copyWith(
+                      selectedCustomAmbientId: t.id,
+                      ambientSound: ReaderAmbientSound.custom),
                 ),
               );
             }),

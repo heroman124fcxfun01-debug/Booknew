@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../library/models/library_models.dart';
 import '../../studio/services/vieneu_bridge.dart';
 import '../models/reader_models.dart';
+import '../../../services/background_keeper.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
 /// Voice Casting, Sleep Timer, and Ambient Sound Controller for Advanced Reader.
@@ -69,6 +70,19 @@ class ReaderAudioController extends ChangeNotifier {
   bool _disposed = false;
   int _speakToken = 0;
 
+  /// Được Trình đọc gán khi đang bật dịch, để đọc bản dịch.
+  Future<String> Function(String)? translate;
+
+  Future<String> _spoken(String text) async {
+    final t = translate;
+    if (t == null || text.trim().isEmpty) return text;
+    try {
+      return await t(text.trim());
+    } catch (_) {
+      return text;
+    }
+  }
+
   Future<void> initialize() async {
     await _loadPronunciationRules();
     try {
@@ -119,9 +133,16 @@ class ReaderAudioController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await _tts.stop();
+      final token = _speakToken;
+      final texts = List<String>.from(_paragraphs);
+      if (translate != null) {
+        for (var i = index; i < texts.length; i++) {
+          texts[i] = await _spoken(texts[i]);
+          if (_disposed || token != _speakToken) return;
+        }
+      }
       await VieNeuBridge.call<void>('speak', {
-        'paragraphs':
-            _paragraphs.map(_applyPronunciationAndDialoguePrep).toList(),
+        'paragraphs': texts.map(_applyPronunciationAndDialoguePrep).toList(),
         'start': index,
         'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
         'speed': _settings.ttsSpeechRate * 2,
@@ -204,6 +225,12 @@ class ReaderAudioController extends ChangeNotifier {
     }
   }
 
+  @override
+  void notifyListeners() {
+    BackgroundKeeper.set('reader', _isPlaying);
+    super.notifyListeners();
+  }
+
   Future<void> updateSettings(AdvancedReaderSettings next) async {
     final prevAmbient = _settings.ambientSound;
     final prevVol = _settings.ambientVolume;
@@ -223,22 +250,68 @@ class ReaderAudioController extends ChangeNotifier {
     try {
       await _tts.setSpeechRate(_settings.ttsSpeechRate.clamp(0.2, 1.0));
       await _tts.setPitch(_settings.ttsPitch.clamp(0.6, 1.6));
-      final lang = _settings.ttsVoiceProfile.contains('English')
-          ? 'en-US'
-          : 'vi-VN';
+      final lang = _settings.translationMode != ReaderTranslationMode.off
+          ? const {
+                'vi': 'vi-VN',
+                'en': 'en-US',
+                'zh': 'zh-CN',
+                'ja': 'ja-JP'
+              }[_settings.targetLanguage] ??
+              'vi-VN'
+          : _settings.ttsVoiceProfile.contains('English')
+              ? 'en-US'
+              : 'vi-VN';
       await _tts.setLanguage(lang);
     } catch (_) {}
   }
 
+  String? _ambientKey;
+
   Future<void> _syncAmbientSound() async {
     try {
-      if (_settings.ambientSound == ReaderAmbientSound.none || !_isPlaying) {
+      Source? source;
+      String? key;
+      final sound = _settings.ambientSound;
+      if (sound == ReaderAmbientSound.custom) {
+        final path = await _customAmbientPath();
+        if (path != null) {
+          source = DeviceFileSource(path);
+          key = path;
+        }
+      } else if (sound.assetKey != null) {
+        key = sound.assetKey;
+        source = AssetSource('ambient/ambient_${sound.assetKey}.mp3');
+      }
+      if (source == null || !_isPlaying) {
+        _ambientKey = null;
         await _ambientPlayer.stop();
         return;
       }
+      // Hạ nhỏ để nhạc luôn nằm dưới giọng đọc.
+      final volume = (_settings.ambientVolume * 0.45).clamp(0.0, 1.0);
+      if (key == _ambientKey) {
+        await _ambientPlayer.setVolume(volume);
+        await _ambientPlayer.resume();
+        return;
+      }
+      _ambientKey = key;
       await _ambientPlayer.setReleaseMode(ReleaseMode.loop);
-      await _ambientPlayer.setVolume(_settings.ambientVolume.clamp(0.0, 1.0));
-    } catch (_) {}
+      await _ambientPlayer.play(source, volume: volume);
+    } catch (_) {
+      _ambientKey = null;
+    }
+  }
+
+  Future<String?> _customAmbientPath() async {
+    final prefs = await SharedPreferences.getInstance();
+    final settings = prefs.getString('booknew_studio_settings_v1');
+    final tracks = prefs.getString('booknew_custom_ambient_v1');
+    if (settings == null || tracks == null) return null;
+    final id = (jsonDecode(settings) as Map)['selectedCustomAmbientId'];
+    for (final t in jsonDecode(tracks) as List) {
+      if (t is Map && t['id'] == id) return t['filePath'] as String?;
+    }
+    return null;
   }
 
   void setSleepTimerMinutes(int minutes) {
@@ -369,9 +442,11 @@ class ReaderAudioController extends ChangeNotifier {
 
     try {
       await _tts.stop();
-      await _applyDeviceVoice();
+      if (translate == null) await _applyDeviceVoice();
       await _tts.setPitch(pitch);
-      await _tts.speak(_applyPronunciationAndDialoguePrep(text));
+      final spoken = await _spoken(text);
+      if (_disposed || token != _speakToken) return;
+      await _tts.speak(_applyPronunciationAndDialoguePrep(spoken));
     } catch (_) {
       if (!_disposed && token == _speakToken) {
         _isPlaying = false;
@@ -446,6 +521,7 @@ class ReaderAudioController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    BackgroundKeeper.set('reader', false);
     _sleepTimer?.cancel();
     _vieNeuSub?.cancel();
     _stopVieNeu();

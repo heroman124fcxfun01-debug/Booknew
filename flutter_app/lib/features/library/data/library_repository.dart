@@ -8,6 +8,7 @@ import 'package:xml/xml.dart';
 import '../models/library_models.dart';
 import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
+import 'book_parsers.dart';
 
 class LibraryIndexData {
   const LibraryIndexData({
@@ -228,6 +229,36 @@ class LibraryRepository {
     } else if (ext == 'txt' && await archivedFile.exists()) {
       final rawText = await archivedFile.readAsString();
       chapters = _splitPlainTextIntoChapters(rawText, fallbackTitle: title);
+    } else if (const ['mobi', 'azw3', 'fb2'].contains(ext) &&
+        await archivedFile.exists()) {
+      final bytes = await archivedFile.readAsBytes();
+      List<PdfChapter> parsed;
+      String? problem;
+      try {
+        parsed = ext == 'fb2'
+            ? parseFb2(bytes, title)
+            : parseMobi(bytes, title);
+      } catch (e) {
+        parsed = const [];
+        problem = e is FormatException ? e.message : '$e';
+      }
+      chapters = [
+        for (var i = 0; i < parsed.length; i++)
+          LibraryChapterContent(
+            index: i,
+            title: parsed[i].title,
+            paragraphs: parsed[i].paragraphs,
+          ),
+      ];
+      if (chapters.isEmpty) {
+        chapters = [
+          LibraryChapterContent(
+            index: 0,
+            title: title,
+            paragraphs: [problem ?? 'Không lấy được chữ từ tệp này.'],
+          ),
+        ];
+      }
     } else if (ext == 'pdf' && convertToEpub && await archivedFile.exists()) {
       List<PdfChapter> parsed;
       try {

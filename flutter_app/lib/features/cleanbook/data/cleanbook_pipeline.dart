@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 import '../models/cleanbook_models.dart';
 import '../../library/data/pdf_text.dart';
+import '../../library/data/book_parsers.dart';
 
 /// 100% Offline 5-step Cleanbook Text & EPUB Cleaning Pipeline.
 /// Ported from `EpubCleanPipeline.kt`, `AdCleaner.kt`, `SpacingRepairEngine.kt`,
@@ -788,7 +789,25 @@ $spineBuf  </spine>
       if (chapters.isNotEmpty) return chapters;
     }
 
-    if (ext == 'txt' || ext == 'fb2') {
+    if (const ['mobi', 'azw3', 'fb2'].contains(ext)) {
+      final bytes = await file.readAsBytes();
+      final parsed = ext == 'fb2'
+          ? parseFb2(bytes, fallbackTitle)
+          : parseMobi(bytes, fallbackTitle);
+      if (parsed.isNotEmpty) {
+        return [
+          for (var i = 0; i < parsed.length; i++)
+            ManualChapterContent(
+              index: i,
+              title: parsed[i].title,
+              originalParagraphs: parsed[i].paragraphs,
+              currentParagraphs: List<String>.from(parsed[i].paragraphs),
+            ),
+        ];
+      }
+    }
+
+    if (ext == 'txt') {
       final raw = await file.readAsString();
       final lines = raw
           .replaceAll('\r\n', '\n')

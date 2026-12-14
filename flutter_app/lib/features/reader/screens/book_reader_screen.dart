@@ -17,6 +17,8 @@ import '../state/reader_audio_controller.dart';
 import '../utils/reader_paginator.dart';
 import '../widgets/reader_overlays.dart';
 import '../widgets/reader_page_turn_engine.dart';
+import '../services/translation_service.dart';
+import 'comic_reader_view.dart';
 
 /// Complete Advanced Book Reader Screen ported from `BookReaderScreen.kt`:
 /// - 11 Paper Themes + Custom Photo Background + Procedural Paper Grain
@@ -112,6 +114,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
     await _audioController.initialize();
     await _audioController.updateSettings(_settings);
+    _bindTranslator();
     _audioController
         .updateChapterParagraphs(_chapters[_chapterIndex].paragraphs);
 
@@ -156,6 +159,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   @override
   void dispose() {
     _persistReadingProgress();
+    _translator.close();
     _audioController.dispose();
     _verticalScrollCtrl.dispose();
     super.dispose();
@@ -183,6 +187,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       _settings = next;
       _lastPaginatedSig = '';
     });
+    _translationFailed.clear();
+    _bindTranslator();
     await next.save();
     await _audioController.updateSettings(next);
   }
@@ -197,7 +203,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   }
 
   void _handleTtsParagraphChanged(int pIdx) {
-    if (!mounted || !_settings.isPaginatedMode || _pages.isEmpty) return;
+    if (!mounted || !_paged || _pages.isEmpty) return;
     final targetPage = ReaderLinePaginator.pageIndexForParagraph(_pages, pIdx);
     if (targetPage != _pageIndex) {
       setState(() => _pageIndex = targetPage);
@@ -503,14 +509,42 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       );
   }
 
-  String _offlineTranslatePreview(String text) {
-    final langName = switch (_settings.targetLanguage) {
-      'en' => 'EN',
-      'zh' => 'ZH',
-      'ja' => 'JA',
-      _ => 'VI',
-    };
-    return '[$langName] $text';
+  late final BookTranslator _translator = BookTranslator(widget.book.id);
+  final Set<String> _translationPending = {};
+  final Set<String> _translationFailed = {};
+
+  void _bindTranslator() {
+    final target = _settings.targetLanguage;
+    _audioController.translate =
+        _settings.translationMode == ReaderTranslationMode.off
+            ? null
+            : (text) => _translator.translate(text, target);
+  }
+
+  /// Trả bản dịch nếu đã có, chưa có thì dịch ngầm rồi vẽ lại.
+  bool get _paged =>
+      _settings.isPaginatedMode &&
+      _settings.translationMode == ReaderTranslationMode.off;
+
+  String _translationFor(String text) {
+    final target = _settings.targetLanguage;
+    final hit = _translator.cached(text, target);
+    if (hit != null) return hit;
+    final key = '$target|$text';
+    if (_translationFailed.contains(key)) {
+      return 'Chưa dịch được (lần đầu cần mạng để tải gói ngôn ngữ).';
+    }
+    if (_translationPending.add(key)) {
+      _translator.translate(text, target).then<void>((_) {
+        _translationPending.remove(key);
+        if (mounted) setState(() {});
+      }, onError: (_) {
+        _translationPending.remove(key);
+        _translationFailed.add(key);
+        if (mounted) setState(() {});
+      });
+    }
+    return 'Đang dịch…';
   }
 
   Widget _buildParagraphSpan({
@@ -532,6 +566,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
     InlineSpan contentSpan;
     if (isSpeakingThis &&
+        _settings.translationMode == ReaderTranslationMode.off &&
         _settings.ttsHighlightWord &&
         _audioController.wordStart >= 0 &&
         _audioController.wordEnd > _audioController.wordStart) {
@@ -579,7 +614,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   : 0,
             ),
             child: Text(
-              _offlineTranslatePreview(text.trim()),
+              _translationFor(text.trim()),
               textAlign:
                   _settings.justifyText ? TextAlign.justify : TextAlign.start,
               style: style.copyWith(
@@ -786,7 +821,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
           surface: background ?? hudSurface,
         );
     const gap = SizedBox(height: 10);
-    final paged = _settings.isPaginatedMode && _pages.length > 1;
+    final paged = _paged && _pages.length > 1;
     final maxValue =
         paged ? _pages.length - 1 : (_chapters.length - 1).clamp(1, 9999).toInt();
     final value = (paged ? _pageIndex : _chapterIndex).clamp(0, maxValue);
@@ -831,7 +866,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   gap,
                   button(Icons.bookmark_add_outlined, 'Đánh dấu trang', () {
                     final pIdx =
-                        _settings.isPaginatedMode && _pages.isNotEmpty
+                        _paged && _pages.isNotEmpty
                             ? _pages[_pageIndex].firstParagraphIndex
                             : 0;
                     _toggleBookmarkAt(pIdx);
@@ -890,7 +925,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                       'Nghe đọc',
                       () {
                         final startP =
-                            _settings.isPaginatedMode && _pages.isNotEmpty
+                            _paged && _pages.isNotEmpty
                                 ? _pages[_pageIndex].firstParagraphIndex
                                 : 0;
                         _audioController.togglePlayPause(
@@ -984,6 +1019,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final comicPath = _book.sourceFilePath;
+    if (_book.isComic && comicPath != null && comicPath.isNotEmpty) {
+      return ComicReaderView(
+          path: comicPath, title: _book.title, bookId: _book.id);
+    }
+
     // PDF giữ nguyên bản: hiển thị đúng từng trang của tệp.
     final pdfPath = _book.sourceFilePath;
     if (_book.isNativePdf && pdfPath != null && pdfPath.isNotEmpty) {
@@ -1020,7 +1061,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   _pages, _audioController.activeParagraphIndex)
               : _pageIndex;
           final showReturnToAudioPill = _audioController.isPlaying &&
-              _settings.isPaginatedMode &&
+              _paged &&
               speakingPage != _pageIndex;
 
           return Stack(
@@ -1054,7 +1095,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                         child: CircularProgressIndicator(
                             color: _settings.theme.accentColor),
                       )
-                    : _settings.isPaginatedMode
+                    : _paged
                         ? LayoutBuilder(
                             builder: (ctx, constraints) {
                               _ensurePagination(
