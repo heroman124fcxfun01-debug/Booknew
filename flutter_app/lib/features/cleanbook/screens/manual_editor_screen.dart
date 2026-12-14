@@ -422,14 +422,11 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
         final text = ch.currentParagraphs[pi];
         final idx = text.toLowerCase().indexOf(qLower);
         if (idx >= 0) {
-          final from = (idx - 24).clamp(0, text.length);
-          final to = (idx + query.length + 36).clamp(0, text.length);
           matches.add(ManualSearchMatch(
             chapterIndex: ci,
             paragraphIndex: pi,
             startOffset: idx,
             endOffset: idx + query.length,
-            snippet: text.substring(from, to),
           ));
         }
       }
@@ -463,7 +460,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       _activeParagraphIndex = paragraphIndex.clamp(
           0, (_chapters[clamped].currentParagraphs.length - 1).clamp(0, 99999));
     });
-    if (_readingMode == ManualReadingMode.horizontalFlip &&
+    if (_readingMode == ManualReadingMode.horizontalSwipe &&
         _pageCtrl.hasClients) {
       _pageCtrl.animateToPage(
         clamped,
@@ -510,7 +507,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {
-          final selectedCount = items.where((i) => i.selected).length;
+          final selectedCount = items.where((i) => i.accepted).length;
           return SizedBox(
             height: 490,
             child: Padding(
@@ -577,9 +574,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                 child: CheckboxListTile(
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
-                                  value: item.selected,
+                                  value: item.accepted,
                                   onChanged: (v) => setD(() {
-                                    items[i] = item.copyWith(selected: v ?? true);
+                                    items[i] = item.copyWith(accepted: v ?? true);
                                   }),
                                   title: Text(
                                     '${item.chapterTitle} · Đoạn #${item.paragraphIndex + 1}',
@@ -615,7 +612,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                           onTap: () {
                             _pushUndo('Sửa khoảng trắng ($selectedCount đoạn)');
                             for (final it in items) {
-                              if (!it.selected) continue;
+                              if (!it.accepted) continue;
                               final paras = List<String>.from(
                                   _chapters[it.chapterIndex].currentParagraphs);
                               if (it.paragraphIndex < paras.length) {
@@ -915,7 +912,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       return;
     }
 
-    await showCleanbookSaveModeDialog(
+    showCleanbookSaveModeDialog(
       context: context,
       onSelectMode: (mode) async {
         final entry = await widget.cleanbookController.saveChaptersOutput(
@@ -1080,12 +1077,12 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                           setState(() {
                             _readingMode = _readingMode ==
                                     ManualReadingMode.verticalScroll
-                                ? ManualReadingMode.horizontalFlip
+                                ? ManualReadingMode.horizontalSwipe
                                 : ManualReadingMode.verticalScroll;
                           });
                           break;
                         case 'meta':
-                          await showCleanbookMetadataDialog(
+                          showCleanbookMetadataDialog(
                             context: context,
                             initialMetadata: _metadata,
                             confirmButtonLabel: 'Cập nhật',
@@ -1338,7 +1335,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
             Expanded(
               child: _isCompareMode
                   ? _buildCompareBody(chapter)
-                  : _readingMode == ManualReadingMode.horizontalFlip
+                  : _readingMode == ManualReadingMode.horizontalSwipe
                       ? PageView.builder(
                           controller: _pageCtrl,
                           itemCount: _chapters.length,

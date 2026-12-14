@@ -9,7 +9,7 @@ import '../../../theme/app_colors.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../../cleanbook/screens/manual_editor_screen.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
-import '../../library/models/library_models.dart';
+import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';

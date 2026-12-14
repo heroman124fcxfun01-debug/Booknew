@@ -236,6 +236,10 @@ class LibraryBook {
 
   bool get isNativePdf => readingMode == readingModeNativePdf;
 
+  int get currentChapterIndex => lastChapterIndex;
+  String get currentChapterTitle => 'Chương ${lastChapterIndex + 1}';
+  double get progress => progressPercent / 100;
+
   int get progressPercent {
     if (readingStatus == BookReadingStatus.completed) return 100;
     if (lastOpenedAtMillis <= 0 && lastChapterIndex <= 0 && lastParagraphIndex <= 0) {

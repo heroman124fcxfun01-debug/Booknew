@@ -2,7 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_components.dart';
-import '../../library/models/library_models.dart';
+import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
 

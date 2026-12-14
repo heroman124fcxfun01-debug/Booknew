@@ -79,28 +79,29 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
       _pendingDialogVisible = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        final confirmedMeta = await showCleanbookMetadataDialog(
+        showCleanbookMetadataDialog(
           context: context,
           initialMetadata: pending.metadata,
           confirmButtonLabel: 'Bắt đầu làm sạch',
-          onConfirm: (_) {},
-        );
-        _pendingDialogVisible = false;
-        if (!mounted) return;
-        if (confirmedMeta == null) {
-          c.dismissPendingImport();
-        } else {
-          // Start pipeline & push ProcessingScreen immediately
-          c.confirmAndStartSingleClean(confirmedMeta);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CleanbookProcessingScreen(
-                controller: c,
-                onOpenLibraryBook: widget.onOpenLibraryBook,
+          onCancel: () {
+            _pendingDialogVisible = false;
+            c.dismissPendingImport();
+          },
+          onConfirm: (confirmedMeta) {
+            _pendingDialogVisible = false;
+            if (!mounted) return;
+            // Start pipeline & push ProcessingScreen immediately
+            c.confirmAndStartSingleClean(confirmedMeta);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CleanbookProcessingScreen(
+                  controller: c,
+                  onOpenLibraryBook: widget.onOpenLibraryBook,
+                ),
               ),
-            ),
-          );
-        }
+            );
+          },
+        );
       });
     }
   }
@@ -186,7 +187,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                       initialMetadata: draft.metadata,
                       initialChapters: draft.chapters,
                       sourceType: item.sourceType,
-                      sourceFilePath: item.sourceFilePath,
+                      sourceFilePath: item.sourceFilePath ?? '',
                       libraryBookId: item.libraryBookId,
                       onSavedToLibrary: widget.onOpenLibraryBook,
                     ),
@@ -229,7 +230,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                 await c.learnErrorsFromHistory(item);
               },
             ),
-            if (item.sourceFilePath.isNotEmpty) ...[
+            if (item.sourceFilePath?.isNotEmpty ?? false) ...[
               const SizedBox(height: 8),
               NeoSurfacePillButton(
                 text: 'Quét lại file gốc',
@@ -237,7 +238,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   await c.inspectFileForClean(
-                      item.sourceFilePath, item.fileName);
+                      item.sourceFilePath!, item.fileName);
                 },
               ),
             ],
@@ -471,51 +472,47 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 ),
                                 const SizedBox(height: 10),
                                 _CleanToggleRow(
-                                  title: 'Xóa rác, link web & quảng cáo',
-                                  subtitle:
-                                      'Gỡ tên miền truyện, watermark, tiêu đề đầu/chân trang',
-                                  value: opt.cleanJunkLinks,
-                                  onChanged: (v) => c.updateOptions(
-                                      opt.copyWith(cleanJunkLinks: v)),
+                                  title: 'Dọn link web',
+                                  subtitle: 'Gỡ đường link và quảng cáo thừa',
+                                  value: opt.cleanLinks,
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(cleanLinks: v)),
                                 ),
                                 _CleanToggleRow(
-                                  title: 'Xóa chú thích & số trang thừa',
-                                  subtitle: 'Gỡ [1], (1), footnote lạc dòng',
-                                  value: opt.removeFootnotes,
-                                  onChanged: (v) => c.updateOptions(
-                                      opt.copyWith(removeFootnotes: v)),
+                                  title: 'Sửa lỗi font',
+                                  subtitle: 'Bỏ ký tự ẩn, khoảng trắng lạ',
+                                  value: opt.fixFonts,
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(fixFonts: v)),
                                 ),
                                 _CleanToggleRow(
-                                  title: 'Chuẩn hóa dấu câu & dính chữ',
-                                  subtitle:
-                                      'Sửa khoảng trắng trước/sau dấu câu & tách dính từ',
-                                  value: opt.fixWhitespaceAndPunctuation,
-                                  onChanged: (v) => c.updateOptions(opt.copyWith(
-                                      fixWhitespaceAndPunctuation: v)),
+                                  title: 'Sửa chính tả',
+                                  subtitle: 'Tự sửa lỗi chính tả tiếng Việt',
+                                  value: opt.fixSpelling,
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(fixSpelling: v)),
                                 ),
                                 _CleanToggleRow(
-                                  title: 'Ghép nối đoạn văn bị ngắt dòng',
-                                  subtitle:
-                                      'Nối liền câu vỡ dòng khi chuyển từ PDF/OCR',
-                                  value: opt.mergeBrokenParagraphs,
-                                  onChanged: (v) => c.updateOptions(
-                                      opt.copyWith(mergeBrokenParagraphs: v)),
+                                  title: 'Sửa khoảng trắng',
+                                  subtitle: 'Tách chữ dính, chỉnh khoảng trắng',
+                                  value: opt.fixWhitespace,
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(fixWhitespace: v)),
                                 ),
                                 _CleanToggleRow(
-                                  title: 'Chuẩn hóa hội thoại (— / “ ”)',
-                                  subtitle: 'Đưa lời thoại về dấu gạch ngang chuẩn',
-                                  value: opt.normalizeDialogue,
-                                  onChanged: (v) => c.updateOptions(
-                                      opt.copyWith(normalizeDialogue: v)),
+                                  title: 'Tối ưu nội dung',
+                                  subtitle: 'Chuẩn hóa hội thoại và đoạn văn',
+                                  value: opt.optimizeContent,
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(optimizeContent: v)),
                                 ),
                                 _CleanToggleRow(
-                                  title: 'Rà soát chính tả & câu Lớp 2',
-                                  subtitle:
-                                      'Tự sửa lỗi OCR tiếng Việt, bảo vệ tên riêng nhân vật',
-                                  value: opt.proofreadVietnamese,
+                                  title: 'Quét ngữ cảnh lớp 2',
+                                  subtitle: 'Hạn chế bật, quét lỗi và sửa thủ công',
+                                  value: opt.enableSemanticLayer2,
                                   showDivider: false,
-                                  onChanged: (v) => c.updateOptions(
-                                      opt.copyWith(proofreadVietnamese: v)),
+                                  onChanged: (v) =>
+                                      c.updateOptions(opt.copyWith(enableSemanticLayer2: v)),
                                 ),
                               ],
                             ),

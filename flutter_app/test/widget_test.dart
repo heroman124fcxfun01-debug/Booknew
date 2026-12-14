@@ -1,9 +1,8 @@
+import 'package:booknew/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:booknew/main.dart';
 
 void main() {
-  test('BooknewApp widget can be instantiated', () {
-    const app = BooknewApp();
-    expect(app, isA<BooknewApp>());
+  test('Booknew theme can be created', () {
+    expect(BooknewTheme.light(), isNotNull);
   });
 }

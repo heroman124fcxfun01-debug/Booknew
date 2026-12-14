@@ -212,6 +212,18 @@ class LibraryController extends ChangeNotifier {
     await _persistIndex();
   }
 
+  Future<List<LibraryChapterContent>> loadChaptersForBook(LibraryBook book) =>
+      loadBookChapters(book.id);
+
+  /// Lưu vị trí đang đọc (phần trăm được tính lại từ chương hiện tại).
+  Future<void> updateReadingProgress({
+    required String bookId,
+    required int chapterIndex,
+    String chapterTitle = '',
+    double progress = 0,
+  }) =>
+      markBookOpened(bookId, chapterIndex: chapterIndex);
+
   Future<void> updateBookMetadataAndCover({
     required String bookId,
     required String title,
@@ -288,14 +300,19 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Persists edited chapters directly back into an existing Library book (from ManualEditor).
-  Future<void> saveEditedChaptersForBook(
-    String bookId,
-    List<LibraryChapterContent> updatedChapters,
-  ) async {
+  Future<void> saveEditedChaptersForBook({
+    required String bookId,
+    required List<LibraryChapterContent> chapters,
+    String? title,
+    String? author,
+  }) async {
+    final updatedChapters = chapters;
     await _repo.saveBookChapters(bookId, updatedChapters);
     final idx = _books.indexWhere((b) => b.id == bookId);
     if (idx >= 0) {
       _books[idx] = _books[idx].copyWith(
+        title: title,
+        author: author,
         chapterCount: updatedChapters.length.clamp(1, 99999),
       );
       await _persistIndex();
