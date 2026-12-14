@@ -65,19 +65,23 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final segmentWidth = constraints.maxWidth / tabs.length;
-                    final targetLeft = segmentWidth * widget.selectedTab.index;
                     final isPressed = _pressedTab != null;
 
                     return Stack(
                       children: [
                         // Gliding 3D Liquid-Glass Droplet Indicator
-                        AnimatedPositioned(
+                        TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                              end: widget.selectedTab.index.toDouble()),
                           duration: const Duration(milliseconds: 280),
                           curve: Curves.easeOutBack,
-                          left: targetLeft,
-                          top: 0,
-                          bottom: 0,
-                          width: segmentWidth,
+                          builder: (context, position, child) => Positioned(
+                            left: segmentWidth * position,
+                            top: 0,
+                            bottom: 0,
+                            width: segmentWidth,
+                            child: child!,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 1),
                             child: NeoLiquidGlassDropletPill(

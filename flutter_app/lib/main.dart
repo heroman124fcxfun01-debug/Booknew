@@ -308,20 +308,11 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                         },
                       ),
                     ),
-                    if (book != null)
-                      SafeArea(
-                        top: false,
-                        left: false,
-                        child: Padding(
-                          padding:
-                              const EdgeInsets.only(right: 14, bottom: 13.5),
-                          child: VinylAudioDisc(
-                            book: book,
-                            playing: session.controller!.isPlaying,
-                            onTap: () => _openLibraryBookById(book.id),
-                          ),
-                        ),
-                      ),
+                    _VinylSlot(
+                      book: book,
+                      playing: book != null && session.controller!.isPlaying,
+                      onTap: _openLibraryBookById,
+                    ),
                   ],
                 );
               },
@@ -330,6 +321,86 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
         ],
       ),
     ),
+    );
+  }
+}
+
+/// Chỗ đĩa than cạnh dock: dock co dần và đĩa phóng ra, không bật ra đột ngột.
+class _VinylSlot extends StatefulWidget {
+  const _VinylSlot({
+    required this.book,
+    required this.playing,
+    required this.onTap,
+  });
+
+  final LibraryBook? book;
+  final bool playing;
+  final ValueChanged<String> onTap;
+
+  @override
+  State<_VinylSlot> createState() => _VinylSlotState();
+}
+
+class _VinylSlotState extends State<_VinylSlot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 180),
+    value: widget.book == null ? 0 : 1,
+  );
+  // Giữ cuốn cuối để đĩa còn hình trong lúc thu vào.
+  late LibraryBook? _book = widget.book;
+
+  @override
+  void didUpdateWidget(_VinylSlot old) {
+    super.didUpdateWidget(old);
+    if (widget.book != null) {
+      _book = widget.book;
+      _anim.forward();
+    } else {
+      _anim.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) {
+        final book = _book;
+        if (book == null || _anim.isDismissed) return const SizedBox.shrink();
+        final t = _anim.value;
+        return Align(
+          alignment: Alignment.bottomLeft,
+          widthFactor: Curves.easeInOutCubic.transform(t),
+          heightFactor: 1,
+          child: SafeArea(
+            top: false,
+            left: false,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 14, bottom: 13.5),
+              child: Opacity(
+                opacity: t,
+                child: Transform.scale(
+                  scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
+                  child: VinylAudioDisc(
+                    book: book,
+                    playing: widget.playing,
+                    onTap: () => widget.onTap(book.id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

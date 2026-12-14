@@ -65,6 +65,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   int _pageIndex = 0;
   late final BookTranslator _translator;
   bool _resumed = false;
+  bool _handedOff = false;
   bool _followAudioOnce = false;
   String _voiceName = '';
   bool _showHud = true;
@@ -180,20 +181,29 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
   }
 
+  /// Đang nghe thì giao phiên đọc cho màn chính (đĩa than).
+  void _handOffAudio() {
+    if (_handedOff ||
+        _chapters.isEmpty ||
+        !(_audioController.isPlaying || _audioController.isPaused)) {
+      return;
+    }
+    _handedOff = true;
+    ReaderAudioSession.instance.keep(
+      controller: _audioController,
+      translator: _translator,
+      book: _book,
+      library: widget.libraryController,
+      chapters: _chapters,
+      chapterIndex: _chapterIndex,
+    );
+  }
+
   @override
   void dispose() {
     _persistReadingProgress();
-    if (_chapters.isNotEmpty &&
-        (_audioController.isPlaying || _audioController.isPaused)) {
-      ReaderAudioSession.instance.keep(
-        controller: _audioController,
-        translator: _translator,
-        book: _book,
-        library: widget.libraryController,
-        chapters: _chapters,
-        chapterIndex: _chapterIndex,
-      );
-    } else {
+    _handOffAudio();
+    if (!_handedOff) {
       _translator.close();
       _audioController.dispose();
     }
@@ -1165,6 +1175,16 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Giao phiên ngay khi bấm Back để đĩa hiện trong lúc màn đọc đang trượt ra.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _handOffAudio();
+      },
+      child: _buildReader(context),
+    );
+  }
+
+  Widget _buildReader(BuildContext context) {
     final comicPath = _book.sourceFilePath;
     if (_book.isComic && comicPath != null && comicPath.isNotEmpty) {
       return ComicReaderView(
