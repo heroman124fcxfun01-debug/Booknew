@@ -3,9 +3,9 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:uuid/uuid.dart';
 import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
+import '../../../ui/widgets/fast_scrollbar.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../../library/models/library_models.dart';
-import '../data/cleanbook_pipeline.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
@@ -15,7 +15,6 @@ import '../widgets/cleanbook_dialogs.dart';
 /// - Full chapter editing, inline paragraph editing, split/merge/rename/add/delete chapters
 /// - Bulk Quick Replace bar + Find & Replace across chapter or whole book
 /// - Split-screen Compare Mode (Current vs Original with word-level highlight)
-/// - Vietnamese Spacing Repair Scanner (using `CleanbookPipeline.scanSpacingChanges`)
 /// - Undo stack with optional confirmation dialog ("Không hỏi lại")
 /// - Offline `flutter_tts` read-aloud of active paragraph
 /// - Supports both Cleanbook sessions (Save EPUB / Draft / Library) and direct
@@ -525,153 +524,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
     }
   }
 
-  Future<void> _openSpacingRepairScanner() async {
-    SpacingRepairScope scope = SpacingRepairScope.currentChapter;
-    List<SpacingChangeItem> items = CleanbookPipeline.scanSpacingChanges(
-      chapters: _chapters,
-      currentChapterIndex: _chapterIndex,
-      scope: scope,
-    );
-
-    await showNeoFloatingDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) {
-          final selectedCount = items.where((i) => i.accepted).length;
-          return SizedBox(
-            height: 490,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Quét & sửa lỗi khoảng trắng dính chữ',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('Chương này',
-                              style: TextStyle(fontSize: 11.5)),
-                          selected: scope == SpacingRepairScope.currentChapter,
-                          onSelected: (_) => setD(() {
-                            scope = SpacingRepairScope.currentChapter;
-                            items = CleanbookPipeline.scanSpacingChanges(
-                              chapters: _chapters,
-                              currentChapterIndex: _chapterIndex,
-                              scope: scope,
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('Toàn bộ sách',
-                              style: TextStyle(fontSize: 11.5)),
-                          selected: scope == SpacingRepairScope.wholeBook,
-                          onSelected: (_) => setD(() {
-                            scope = SpacingRepairScope.wholeBook;
-                            items = CleanbookPipeline.scanSpacingChanges(
-                              chapters: _chapters,
-                              currentChapterIndex: _chapterIndex,
-                              scope: scope,
-                            );
-                          }),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: items.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Không phát hiện lỗi khoảng trắng dính chữ nào.',
-                              style: TextStyle(fontSize: 12.5),
-                            ),
-                          )
-                        : ListView.separated(
-                            itemCount: items.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (_, i) {
-                              final item = items[i];
-                              return NeoCard(
-                                padding: const EdgeInsets.all(8),
-                                child: NeoTile(child: CheckboxListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                                  value: item.accepted,
-                                  onChanged: (v) => setD(() {
-                                    items[i] = item.copyWith(accepted: v ?? true);
-                                  }),
-                                  title: Text(
-                                    '${item.chapterTitle} · Đoạn #${item.paragraphIndex + 1}',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800),
-                                  ),
-                                  subtitle: Text(
-                                    '${item.before}\n→ ${item.after}',
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                )),
-                              );
-                            },
-                          ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: NeoSurfacePillButton(
-                          text: 'Đóng',
-                          onTap: () => Navigator.of(ctx).pop(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: NeoPrimaryButton(
-                          text: 'Áp dụng ($selectedCount)',
-                          enabled: selectedCount > 0,
-                          onTap: () {
-                            _pushUndo('Sửa khoảng trắng ($selectedCount đoạn)');
-                            for (final it in items) {
-                              if (!it.accepted) continue;
-                              final paras = List<String>.from(
-                                  _chapters[it.chapterIndex].currentParagraphs);
-                              if (it.paragraphIndex < paras.length) {
-                                paras[it.paragraphIndex] = it.after;
-                                _chapters[it.chapterIndex] =
-                                    _chapters[it.chapterIndex]
-                                        .copyWith(currentParagraphs: paras);
-                              }
-                            }
-                            setState(() {});
-                            Navigator.of(ctx).pop();
-                            _showToast(
-                                'Đã sửa khoảng trắng cho $selectedCount đoạn');
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Future<void> _openTocSheet() async {
     int sheetTab = 0; // 0: Mục lục, 1: Dấu trang
+    var placed = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -685,7 +540,16 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
           maxChildSize: 0.92,
           minChildSize: 0.45,
           expand: false,
-          builder: (_, scrollCtrl) => Padding(
+          builder: (_, scrollCtrl) {
+            if (!placed) {
+              placed = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!scrollCtrl.hasClients) return;
+                scrollCtrl.jumpTo(((_chapterIndex - 2) * _tocRow)
+                    .clamp(0.0, scrollCtrl.position.maxScrollExtent));
+              });
+            }
+            return Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               children: [
@@ -718,16 +582,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                         icon: const Icon(Icons.add_circle_outline_rounded,
                             color: _sepiaAccent),
                         onPressed: () {
-                          _pushUndo('Thêm chương mới');
-                          final nextIdx = _chapters.length;
-                          setState(() {
-                            _chapters.add(ManualChapterContent(
-                              index: nextIdx,
-                              title: 'Chương ${nextIdx + 1}',
-                              originalParagraphs: const [''],
-                              currentParagraphs: const [''],
-                            ));
-                          });
+                          _insertChapterAfterCurrent();
                           setSheet(() {});
                         },
                       ),
@@ -736,8 +591,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                 const SizedBox(height: 8),
                 Expanded(
                   child: sheetTab == 0
-                      ? ListView.separated(
+                      ? FastScrollbar(controller: scrollCtrl, color: _sepiaSubtle, child: ListView.separated(
                           controller: scrollCtrl,
+                          padding: const EdgeInsets.only(right: 14),
                           itemCount: _chapters.length,
                           separatorBuilder: (_, __) =>
                               const Divider(height: 1, color: _sepiaDivider),
@@ -850,7 +706,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                               ),
                             ));
                           },
-                        )
+                        ))
                       : _bookmarks.isEmpty
                           ? const Center(
                               child: Text(
@@ -902,10 +758,41 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                 ),
               ],
             ),
-          ),
+          );
+          },
         ),
       ),
     );
+  }
+
+  /// Chiều cao ước chừng của một dòng mục lục, để cuộn tới chương đang mở.
+  static const _tocRow = 57.0;
+
+  void _insertChapterAfterCurrent() {
+    _commitInlineParagraphEdit();
+    _pushUndo('Thêm chương mới');
+    final at = _chapterIndex + 1;
+    setState(() {
+      _chapters.insert(
+          at,
+          ManualChapterContent(
+            index: at,
+            title: 'Chương mới',
+            originalParagraphs: const [''],
+            currentParagraphs: const [''],
+          ));
+      _reindexChapters();
+      // Dấu trang của các chương phía sau phải lùi theo một chương.
+      for (var i = 0; i < _bookmarks.length; i++) {
+        final b = _bookmarks[i];
+        if (b.chapterIndex < at) continue;
+        _bookmarks[i] = _ManualBookmark(
+          chapterIndex: b.chapterIndex + 1,
+          paragraphIndex: b.paragraphIndex,
+          preview: b.preview,
+        );
+      }
+    });
   }
 
   void _reindexChapters() {
@@ -1289,15 +1176,6 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
                           if (_isEditMode) _isCompareMode = false;
                         });
                       },
-                    ),
-                    const SizedBox(width: 7),
-                    NeoBlockButton(
-                      text: 'Khoảng trắng',
-                      icon: Icons.auto_fix_high_rounded,
-                      fill: BooknewColors.amberGold,
-                      height: 34,
-                      radius: 10,
-                      onTap: _openSpacingRepairScanner,
                     ),
                   ],
                 ),

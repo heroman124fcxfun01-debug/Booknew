@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../ui/widgets/fast_scrollbar.dart';
 import '../../ui/widgets/neo_components.dart';
 import '../../ui/widgets/neo_controls.dart';
 import '../library/state/library_controller.dart';
@@ -266,8 +267,15 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   List<ExtChapter>? _chapters;
   String? _error;
   bool _reversed = false;
+  final _scroll = ScrollController();
 
   ExtItem get item => widget.item;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -330,7 +338,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
             children: [
               ExtHeader(title: widget.ext.name),
               Expanded(
-                child: CustomScrollView(
+                child: FastScrollbar(controller: _scroll, child: CustomScrollView(
+                  controller: _scroll,
                   slivers: [
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
@@ -446,7 +455,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                         },
                       ),
                   ],
-                ),
+                )),
               ),
             ],
           ),

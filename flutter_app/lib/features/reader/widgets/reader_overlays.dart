@@ -1,3 +1,4 @@
+import '../../../ui/widgets/fast_scrollbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'reader_cast_section.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
@@ -298,8 +299,9 @@ Future<void> showReaderTocBookmarksNotesSheet({
         builder: (ctx, setS) {
           final pages = <Widget>[
                   // Tab 1: TOC
-                  ListView.separated(
+                  FastScrollbar(controller: scrollCtrl, child: ListView.separated(
                     controller: scrollCtrl,
+                    padding: const EdgeInsets.only(right: 14),
                     itemCount: chapters.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (_, i) {
@@ -342,7 +344,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                         },
                       ));
                     },
-                  ),
+                  )),
 
                   // Tab 2: Bookmarks
                   bookmarks.isEmpty
