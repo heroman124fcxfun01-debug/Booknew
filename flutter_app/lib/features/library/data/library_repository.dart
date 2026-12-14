@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -13,6 +14,26 @@ import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
 import 'book_parsers.dart';
 import 'comic_archive.dart';
+
+List<LibraryChapterContent> _readChapters(String path) {
+  final chaptersDir = Directory(path);
+  if (!chaptersDir.existsSync()) return const [];
+  final files = chaptersDir
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.json'))
+      .toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  final result = <LibraryChapterContent>[];
+  for (final f in files) {
+    try {
+      final decoded =
+          jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      result.add(LibraryChapterContent.fromJson(decoded));
+    } catch (_) {}
+  }
+  return result;
+}
 
 class LibraryIndexData {
   const LibraryIndexData({
@@ -176,22 +197,8 @@ class LibraryRepository {
 
   Future<List<LibraryChapterContent>> loadBookChapters(String bookId) async {
     final dir = await _bookDir(bookId);
-    final chaptersDir = Directory('${dir.path}/chapters');
-    if (!await chaptersDir.exists()) return const [];
-    final files = chaptersDir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.json'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
-    final result = <LibraryChapterContent>[];
-    for (final f in files) {
-      try {
-        final decoded = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        result.add(LibraryChapterContent.fromJson(decoded));
-      } catch (_) {}
-    }
-    return result;
+    // Sách nhiều chương: đọc và giải mã ở luồng phụ cho giao diện không đứng.
+    return compute(_readChapters, '${dir.path}/chapters');
   }
 
   Future<void> deleteBookFiles(String bookId) async {

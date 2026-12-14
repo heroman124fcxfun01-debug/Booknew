@@ -142,9 +142,9 @@ class BooknewApp extends StatelessWidget {
           darkTheme: BooknewTheme.dark(),
           themeMode:
               libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: AnimatedBuilder(
-            animation: libraryController,
-            builder: (context, _) => BooknewHomeShell(
+          home: _DarkModeWatcher(
+            controller: libraryController,
+            builder: () => BooknewHomeShell(
             libraryController: libraryController,
             cleanbookController: cleanbookController,
             studioController: studioController,
@@ -157,7 +157,7 @@ class BooknewApp extends StatelessWidget {
   }
 }
 
-/// Chỉ dựng lại MaterialApp khi đổi sáng/tối, không phải mỗi lần thư viện đổi.
+/// Chỉ dựng lại phần con khi đổi sáng/tối, không phải mỗi lần thư viện đổi.
 class _DarkModeWatcher extends StatefulWidget {
   const _DarkModeWatcher({required this.controller, required this.builder});
 
@@ -397,10 +397,13 @@ class _VinylSlotState extends State<_VinylSlot>
                 opacity: t,
                 child: Transform.scale(
                   scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
-                  child: VinylAudioDisc(
-                    book: book,
-                    playing: widget.playing,
-                    onTap: () => widget.onTap(book.id),
+                  // Đĩa quay liên tục, tách lớp để không vẽ lại cả màn hình.
+                  child: RepaintBoundary(
+                    child: VinylAudioDisc(
+                      book: book,
+                      playing: widget.playing,
+                      onTap: () => widget.onTap(book.id),
+                    ),
                   ),
                 ),
               ),
@@ -456,7 +459,10 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
           begin: Offset(0.12 * _direction, 0),
           end: Offset.zero,
         ).animate(curved),
-        child: IndexedStack(index: widget.index, children: widget.children),
+        // Vẽ sẵn thành một lớp để chuyển tab chỉ việc trượt lớp đó.
+        child: RepaintBoundary(
+          child: IndexedStack(index: widget.index, children: widget.children),
+        ),
       ),
     );
   }

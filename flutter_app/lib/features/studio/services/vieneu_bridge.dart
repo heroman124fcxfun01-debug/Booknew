@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -360,15 +361,19 @@ class VieNeuBridge {
 
   static Set<String>? _compounds;
 
+  static Set<String> _parseWords(String text) => text
+      .split('\n')
+      .map((l) => l.trim().toLowerCase())
+      .where((l) => l.isNotEmpty)
+      .toSet();
+
   static Future<void> _prepare() async {
-    _compounds ??= (await rootBundle.loadString('assets/vi_words.txt'))
-        .split('\n')
-        .map((l) => l.trim().toLowerCase())
-        .where((l) => l.isNotEmpty)
-        .toSet();
+    // Hai từ điển vài MB: phân tích ở luồng phụ, không làm đơ màn hình.
+    _compounds ??= await compute(
+        _parseWords, await rootBundle.loadString('assets/vi_words.txt'));
     _normalizer ??= TextNormalizer(
         await rootBundle.loadString('assets/vieneu_turbo/brands.tsv'));
-    _phonemizer ??= Phonemizer(Phonemizer.parseEnglish(
+    _phonemizer ??= Phonemizer(await compute(Phonemizer.parseEnglish,
         await rootBundle.loadString('assets/vieneu_turbo/eng_us.txt')));
     _engine ??= await VieNeuEngine.load((await _store.directory()).path);
   }

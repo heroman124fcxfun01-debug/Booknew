@@ -1,4 +1,5 @@
 import '../state/reader_audio_session.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -16,6 +17,7 @@ import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
 import '../../studio/services/vieneu_bridge.dart';
+import '../../studio/widgets/vieneu_voice_library.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
 import '../utils/reader_paginator.dart';
@@ -122,6 +124,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final chapters =
         await widget.libraryController.loadChaptersForBook(widget.book);
     await _loadBookAnnotations();
+    // Mở lại từ đĩa than thì giọng đang đọc sẵn, không cần chờ.
+    if (!_resumed) await _routeSettled();
     if (!mounted) return;
 
     _settings = loadedSettings;
@@ -146,6 +150,22 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     if (mounted) {
       setState(() => _loading = false);
     }
+  }
+
+  /// Đợi hiệu ứng mở màn hình chạy xong để chia trang, nạp giọng không làm khựng.
+  Future<void> _routeSettled() async {
+    if (!mounted) return;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.status != AnimationStatus.forward) return;
+    final done = Completer<void>();
+    void listen(AnimationStatus status) {
+      if (status == AnimationStatus.forward || done.isCompleted) return;
+      animation.removeStatusListener(listen);
+      done.complete();
+    }
+
+    animation.addStatusListener(listen);
+    await done.future;
   }
 
   Future<void> _loadBookAnnotations() async {
@@ -201,7 +221,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   @override
   void dispose() {
-    _persistReadingProgress();
+    _persistReadingProgress(after: const Duration(milliseconds: 450));
     _handOffAudio();
     if (!_handedOff) {
       _translator.close();
@@ -213,7 +233,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   LibraryChapterContent get _currentChapter => _chapters[_chapterIndex];
 
-  void _persistReadingProgress() {
+  void _persistReadingProgress({Duration after = Duration.zero}) {
     if (_chapters.isEmpty) return;
     final totalCh = _chapters.length;
     final pageFrac = _pages.length > 1
@@ -225,12 +245,17 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final chapter = _chapterIndex;
     final title = _currentChapter.title;
     // Hàm này còn chạy lúc màn đọc đang hủy nên báo cập nhật sau đó.
-    Future<void>.microtask(() => library.updateReadingProgress(
+    Future<void> write() => library.updateReadingProgress(
           bookId: bookId,
           chapterIndex: chapter,
           chapterTitle: title,
           progress: overall,
-        ));
+        );
+    if (after == Duration.zero) {
+      Future<void>.microtask(write);
+    } else {
+      Future<void>.delayed(after, write);
+    }
   }
 
   Future<void> _updateSettings(AdvancedReaderSettings next) async {
@@ -641,9 +666,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
             TextSpan(text: text.substring(0, localStart)),
             TextSpan(
               text: text.substring(localStart, localEnd),
+              // Không in đậm để chữ không nhảy dòng khi đọc qua.
               style: style.copyWith(
                 backgroundColor: accent.withValues(alpha: 0.34),
-                fontWeight: FontWeight.w900,
               ),
             ),
             TextSpan(text: text.substring(localEnd)),
@@ -691,16 +716,6 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       onLongPress: () => _showParagraphActions(paragraphIndex, text.trim()),
       child: Container(
         margin: EdgeInsets.only(bottom: _settings.paragraphSpacing),
-        padding: isSpeakingThis
-            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
-            : EdgeInsets.zero,
-        decoration: isSpeakingThis
-            ? BoxDecoration(
-                color: accent.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(8),
-                border: Border(left: BorderSide(color: accent, width: 3)),
-              )
-            : null,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -892,6 +907,43 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         VieNeuBridge.defaultVoice);
   }
 
+  /// Bấm tên giọng trên viên thuốc: chọn giọng luôn, không qua cài đặt âm thanh.
+  Future<void> _pickVoice() async {
+    if (_settings.ttsEngine != ReaderTtsEngine.vieNeuTurbo) {
+      await showNeoMenu(context, [
+        for (final name in kReaderVoiceProfiles)
+          NeoMenuItem(
+              name,
+              name == _settings.ttsVoiceProfile
+                  ? Icons.check_circle_rounded
+                  : Icons.record_voice_over_rounded, () async {
+            await _updateSettings(_settings.copyWith(ttsVoiceProfile: name));
+            await _restartReading();
+          }),
+      ]);
+      return;
+    }
+    try {
+      final name =
+          await showVieNeuVoiceLibrary(context, selected: _voiceName);
+      if (name == null || name == _voiceName) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+      if (!mounted) return;
+      setState(() => _voiceName = name);
+      await _restartReading();
+    } catch (_) {
+      if (mounted) _toast('Chưa mở được danh sách giọng');
+    }
+  }
+
+  /// Đang đọc thì đọc lại đoạn hiện tại bằng giọng mới.
+  Future<void> _restartReading() async {
+    if (!_audioController.isPlaying) return;
+    await _audioController
+        .playFromParagraph(_audioController.activeParagraphIndex);
+  }
+
   Widget _buildListenBar(BuildContext context, Color ink) {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
@@ -952,16 +1004,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               child: NeoBlockButton(
                 text: voice.split(' (').first,
                 height: 38,
-                onTap: () async {
-                  await showReaderAudioSettingsSheet(
-                    context: context,
-                    settings: _settings,
-                    audioController: audio,
-                    chapters: _chapters,
-                    onChanged: _updateSettings,
-                  );
-                  await _loadVoiceName();
-                },
+                onTap: _pickVoice,
               ),
             ),
             const SizedBox(width: 6),
