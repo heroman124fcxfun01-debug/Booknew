@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         VieNeuNative.register(flutterEngine.dartExecutor.binaryMessenger)
         registerWdeNotice(flutterEngine)
+        registerFiles(flutterEngine)
         ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
         val media = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/media")
         MediaService.onAction = { action -> runOnUiThread { media.invokeMethod("action", action) } }
@@ -68,6 +69,105 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+    }
+
+    private var pendingAccess: MethodChannel.Result? = null
+
+    private fun hasFileAccess(): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+        else checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED
+
+    private fun registerFiles(engine: FlutterEngine) {
+        MethodChannel(engine.dartExecutor.binaryMessenger, "booknew/files").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasAccess" -> result.success(hasFileAccess())
+                "requestAccess" -> {
+                    pendingAccess = result
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        try {
+                            startActivity(
+                                Intent(
+                                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    android.net.Uri.parse("package:$packageName"),
+                                ),
+                            )
+                        } catch (e: Exception) {
+                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }
+                    } else {
+                        requestPermissions(arrayOf("android.permission.WRITE_EXTERNAL_STORAGE"), 77)
+                    }
+                }
+                "path" -> result.success(
+                    originalPath(
+                        call.argument<String>("uri"),
+                        call.argument<String>("name") ?: "",
+                        call.argument<Number>("size")?.toLong() ?: -1L,
+                    ),
+                )
+                "scan" -> {
+                    android.media.MediaScannerConnection.scanFile(
+                        applicationContext, arrayOf(call.argument<String>("path")), null, null,
+                    )
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    // Người dùng quay lại từ màn cấp quyền.
+    override fun onResume() {
+        super.onResume()
+        pendingAccess?.success(hasFileAccess())
+        pendingAccess = null
+    }
+
+    /** Đổi content:// của bộ chọn tệp thành đường dẫn thật; chỉ nhận khi trùng tên. */
+    private fun originalPath(uri: String?, name: String, size: Long): String? {
+        fun match(path: String?): String? =
+            path?.takeIf { File(it).isFile && File(it).name == name }
+
+        fun query(selection: String, args: Array<String>): List<String> {
+            val out = mutableListOf<String>()
+            try {
+                contentResolver.query(
+                    android.provider.MediaStore.Files.getContentUri("external"),
+                    arrayOf("_data"), selection, args, null,
+                )?.use { c ->
+                    while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+                }
+            } catch (_: Exception) {
+            }
+            return out
+        }
+
+        try {
+            val u = uri?.let { android.net.Uri.parse(it) }
+            if (u != null && u.scheme == "file") match(u.path)?.let { return it }
+            if (u != null && android.provider.DocumentsContract.isDocumentUri(this, u)) {
+                val id = android.provider.DocumentsContract.getDocumentId(u)
+                if (u.authority == "com.android.externalstorage.documents") {
+                    val volume = id.substringBefore(':')
+                    val root = if (volume == "primary") {
+                        android.os.Environment.getExternalStorageDirectory().absolutePath
+                    } else {
+                        "/storage/$volume"
+                    }
+                    match("$root/${id.substringAfter(':')}")?.let { return it }
+                } else {
+                    if (id.startsWith("raw:")) match(id.removePrefix("raw:"))?.let { return it }
+                    id.substringAfter(':').toLongOrNull()?.let { media ->
+                        match(query("_id=?", arrayOf("$media")).firstOrNull())?.let { return it }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // Dò theo tên và kích thước, chỉ nhận khi có đúng một tệp.
+        return query("_display_name=? AND _size=?", arrayOf(name, "$size"))
+            .mapNotNull { match(it) }
+            .singleOrNull()
     }
 
     private var wde: MethodChannel? = null

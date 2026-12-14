@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../../services/device_files.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import '../../../services/background_keeper.dart';
@@ -345,6 +346,8 @@ class CleanbookController extends ChangeNotifier {
     if (res == null || res.files.single.path == null) return;
     final path = res.files.single.path!;
     final name = res.files.single.name;
+    await DeviceFiles.remember(path,
+        uri: res.files.single.identifier, name: name, size: res.files.single.size);
     await inspectFileForClean(path, name);
   }
 
@@ -661,12 +664,12 @@ class CleanbookController extends ChangeNotifier {
             fileSizeBytes: await epubFile.length(),
           );
           libraryBookId = imported.id;
+          await DeviceFiles.alias(
+              sourceFilePath ?? _snapshot.sourceFilePath, epubFile.path);
         }
       }
 
-      // Ghi đè chỉ làm được với bản sách nằm trong Thư viện của app; tệp chọn
-      // từ máy chỉ là bản sao tạm nên phải xuất ra tệp mới.
-      var overwritten = false;
+      // Ghi đè thì cập nhật luôn bản sách đang nằm trong Thư viện.
       if (mode == CleanbookSaveMode.overwriteOriginal && !isDraft) {
         final source = sourceFilePath ?? _snapshot.sourceFilePath;
         for (final book in libraryController.books) {
@@ -690,14 +693,9 @@ class CleanbookController extends ChangeNotifier {
             await epubFile.copy(source);
           }
           libraryBookId = book.id;
-          overwritten = true;
           break;
         }
       }
-      final shareNewFile = !isDraft &&
-          (mode == CleanbookSaveMode.saveNewFile ||
-              (mode == CleanbookSaveMode.overwriteOriginal && !overwritten));
-
       final st = stats ?? _snapshot.stats;
       final entry = CleanedFileHistory(
         id: entryId,
@@ -718,24 +716,12 @@ class CleanbookController extends ChangeNotifier {
       _recentFiles = [entry, ..._recentFiles.where((e) => e.id != entryId)];
       await _persistPrefs();
 
-      if (shareNewFile) {
-        await Share.shareXFiles(
-          [XFile(epubFile.path)],
-          text: 'Sách sạch EPUB: ${metadata.title} (Booknew)',
-        );
+      // Ghi ra tệp trên máy (và thông báo) do màn hình lưu đảm nhận.
+      if (isDraft) {
+        _toast('Đã lưu bản nháp "${metadata.title}"');
+      } else if (mode == CleanbookSaveMode.importToLibrary) {
+        _toast('Đã lưu & thêm "${metadata.title}" vào Thư viện sách');
       }
-
-      _toast(
-        isDraft
-            ? 'Đã lưu bản nháp "${metadata.title}"'
-            : overwritten
-                ? 'Đã ghi đè sách gốc trong Thư viện'
-                : mode == CleanbookSaveMode.overwriteOriginal
-                    ? 'Không ghi đè được tệp ngoài app, đã xuất tệp mới'
-                    : mode == CleanbookSaveMode.importToLibrary
-                ? 'Đã lưu & thêm "${metadata.title}" vào Thư viện sách'
-                : 'Đã đóng gói thành công "${metadata.title}.epub"',
-      );
       return entry;
     } catch (e) {
       _toast('Không thể lưu tệp: $e');

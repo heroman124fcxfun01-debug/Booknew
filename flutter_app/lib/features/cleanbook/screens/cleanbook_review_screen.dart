@@ -6,6 +6,7 @@ import '../../../ui/widgets/neo_components.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
+import '../widgets/cleanbook_save_flow.dart';
 import '../widgets/suspicious_review_section.dart';
 import 'manual_editor_screen.dart';
 
@@ -598,21 +599,17 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                               icon: Icons.save_rounded,
                               onTap: () => showCleanbookSaveModeDialog(
                                 context: context,
-                                onSelectMode: (mode) async {
-                                  final chapters = c.buildEffectiveChapters();
-                                  final entry = await c.saveChaptersOutput(
-                                    chapters: chapters,
-                                    metadata: meta,
-                                    mode: mode,
-                                    sourceType: snap.sourceType,
-                                  );
-                                  if (entry != null &&
-                                      mode == CleanbookSaveMode.importToLibrary &&
-                                      context.mounted) {
-                                    Navigator.of(context).pop();
-                                    widget.onOpenLibraryBook(entry.libraryBookId);
-                                  }
-                                },
+                                suggestedName: meta.title,
+                                onSelectMode: (mode, newName) => runCleanbookSave(
+                                  context,
+                                  controller: c,
+                                  mode: mode,
+                                  newName: newName,
+                                  chapters: c.buildEffectiveChapters(),
+                                  metadata: meta,
+                                  sourcePath: snap.sourceFilePath,
+                                  sourceType: snap.sourceType,
+                                ),
                               ),
                             ),
                           ),

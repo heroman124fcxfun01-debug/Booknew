@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
+import '../../../services/device_files.dart';
 import '../models/library_models.dart';
 import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
@@ -202,6 +203,7 @@ class LibraryRepository {
 
     if (await sourceFile.exists()) {
       await sourceFile.copy(archivedFile.path);
+      await DeviceFiles.alias(item.filePath, archivedFile.path);
       sizeBytes = await archivedFile.length();
     }
 

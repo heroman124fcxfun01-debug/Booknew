@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
+import '../../../services/device_files.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';
 
@@ -441,6 +442,7 @@ class LibraryController extends ChangeNotifier {
     for (final f in res.files) {
       if (f.path == null) continue;
       final ext = (f.extension ?? '').toLowerCase();
+      await DeviceFiles.remember(f.path!, uri: f.identifier, name: f.name, size: f.size);
       items.add(PendingImportItem(filePath: f.path!, fileName: f.name, extension: ext));
     }
     if (items.isEmpty) return;

@@ -85,6 +85,20 @@ jobs:
                   1,
               )
 
+          # Ghi đè / lưu cạnh tệp gốc ngoài bộ nhớ máy
+          if "android.permission.MANAGE_EXTERNAL_STORAGE" not in xml:
+              xml = xml.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <application',
+                  1,
+              )
+          if "requestLegacyExternalStorage" not in xml:
+              xml = xml.replace(
+                  "<application",
+                  '<application\n        android:requestLegacyExternalStorage="true"',
+                  1,
+              )
+
           # Dịch vụ chạy nền (nghe sách, quét truyện khi tắt màn hình)
           for name in ["WAKE_LOCK", "FOREGROUND_SERVICE",
                        "FOREGROUND_SERVICE_DATA_SYNC",

@@ -454,13 +454,16 @@ class NeoBlockButton extends StatelessWidget {
 
 class NeoMenuItem {
   const NeoMenuItem(this.label, this.icon, this.onTap,
-      {this.color, this.tintText = false});
+      {this.color, this.tintText = false, this.custom});
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
   final Color? color;
   final bool tintText;
+
+  /// Dòng tự vẽ (ví dụ bộ chỉnh cỡ chữ), bấm không đóng menu.
+  final Widget? custom;
 }
 
 /// Menu thẻ nổi, mỗi mục một dòng lớn.
@@ -477,6 +480,7 @@ Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (_, i) {
           final item = items[i];
+          if (item.custom != null) return item.custom!;
           return InkWell(
             onTap: () => Navigator.pop(ctx, item),
             child: Padding(

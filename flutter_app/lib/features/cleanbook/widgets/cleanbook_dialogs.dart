@@ -511,7 +511,8 @@ void showCleanbookMetadataDialog({
 /// 4. Save EPUB Mode Choice Dialog (used by ReviewScreen & ManualEditorScreen).
 void showCleanbookSaveModeDialog({
   required BuildContext context,
-  required ValueChanged<CleanbookSaveMode> onSelectMode,
+  required void Function(CleanbookSaveMode mode, String? newName) onSelectMode,
+  required String suggestedName,
 }) {
   showNeoFloatingDialog(
     context: context,
@@ -519,7 +520,31 @@ void showCleanbookSaveModeDialog({
       final isDark = Theme.of(ctx).brightness == Brightness.dark;
       void pick(CleanbookSaveMode mode) {
         Navigator.of(ctx).pop();
-        onSelectMode(mode);
+        onSelectMode(mode, null);
+      }
+
+      Future<void> pickName() async {
+        final field = TextEditingController(text: suggestedName);
+        final name = await showDialog<String>(
+          context: ctx,
+          builder: (d) => AlertDialog(
+            title: const Text('Đặt tên file mới'),
+            content: TextField(
+              controller: field,
+              autofocus: true,
+              decoration: const InputDecoration(suffixText: '.epub'),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Hủy')),
+              TextButton(
+                  onPressed: () => Navigator.of(d).pop(field.text.trim()),
+                  child: const Text('Lưu')),
+            ],
+          ),
+        );
+        if (name == null || name.isEmpty || !ctx.mounted) return;
+        Navigator.of(ctx).pop();
+        onSelectMode(CleanbookSaveMode.saveNewFile, name);
       }
 
       return Padding(
@@ -535,7 +560,7 @@ void showCleanbookSaveModeDialog({
               text: 'Lưu thành file mới',
               icon: Icons.file_copy_rounded,
               fill: BooknewColors.cobaltBlue,
-              onTap: () => pick(CleanbookSaveMode.saveNewFile),
+              onTap: pickName,
             ),
             const SizedBox(height: 12),
             NeoBlockButton(

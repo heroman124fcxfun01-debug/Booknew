@@ -9,6 +9,7 @@ import '../../library/models/library_models.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
+import '../widgets/cleanbook_save_flow.dart';
 
 /// Authentic Sepia Manual Editor Screen ported from `ManualEditorScreen.kt`:
 /// - Warm Sepia paper palette (#F4ECD8 bg, #2B2118 ink, #EDE3C9 cards, #8B5A2B accent)
@@ -828,34 +829,48 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
       await widget.cleanbookController.discardDrafts(widget.libraryBookId!);
       _hasUnsavedChanges = false;
       widget.onLibraryBookUpdated?.call();
-      _showToast('Đã lưu thay đổi trực tiếp vào sách trong Thư viện');
+      if (mounted) _exitToHome('Đã lưu thay đổi vào sách trong Thư viện');
       return;
     }
 
     _openSaveModeDialog();
   }
 
+  /// Tệp nguồn của bản đang sửa (sách mở từ Thư viện thì lấy tệp của sách).
+  String get _sourcePath {
+    if (widget.sourceFilePath.isNotEmpty) return widget.sourceFilePath;
+    for (final b in widget.cleanbookController.libraryController.books) {
+      if (b.id == widget.libraryBookId) return b.sourceFilePath ?? '';
+    }
+    return '';
+  }
+
+  void _exitToHome(String message) {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _openSaveModeDialog() {
     showCleanbookSaveModeDialog(
       context: context,
-      onSelectMode: (mode) async {
+      suggestedName: _metadata.title,
+      onSelectMode: (mode, newName) async {
         final wasUnsaved = _hasUnsavedChanges;
         _hasUnsavedChanges = false;
-        final entry = await widget.cleanbookController.saveChaptersOutput(
+        final saved = await runCleanbookSave(
+          context,
+          controller: widget.cleanbookController,
+          mode: mode,
+          newName: newName,
           chapters: _chapters,
           metadata: _metadata,
-          mode: mode,
-          sourceFilePath: widget.sourceFilePath,
+          sourcePath: _sourcePath,
           sourceType: widget.sourceType,
           historyId: _draftId,
         );
-        if (entry == null) _hasUnsavedChanges = wasUnsaved;
-        if (entry != null) {
-          _showToast('Đã lưu thành công "${_metadata.title}"');
-          if (mode == CleanbookSaveMode.importToLibrary && mounted) {
-            widget.onSavedToLibrary?.call(entry.libraryBookId);
-          }
-        }
+        if (!saved) _hasUnsavedChanges = wasUnsaved;
       },
     );
   }
@@ -869,14 +884,21 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
           if (_isCompareMode) _isEditMode = false;
         });
       }),
-      NeoMenuItem(
-          'Tăng cỡ chữ',
-          Icons.text_increase_rounded,
-          () => setState(() => _fontSize = (_fontSize + 1.5).clamp(13, 48))),
-      NeoMenuItem(
-          'Giảm cỡ chữ',
-          Icons.text_decrease_rounded,
-          () => setState(() => _fontSize = (_fontSize - 1.5).clamp(13, 48))),
+      NeoMenuItem('Cỡ chữ', Icons.format_size_rounded, () {},
+          custom: StatefulBuilder(
+            builder: (_, setRow) => NeoStepper(
+              label: 'Cỡ chữ',
+              value: _fontSize,
+              min: 13,
+              max: 48,
+              step: 1,
+              format: (v) => '${v.round()}',
+              onChanged: (v) {
+                setState(() => _fontSize = v);
+                setRow(() {});
+              },
+            ),
+          )),
       NeoMenuItem(
           _readingMode == ManualReadingMode.verticalScroll
               ? 'Chuyển chế độ Lướt ngang'
@@ -901,7 +923,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
       NeoMenuItem('Lưu bản nháp', Icons.save_outlined, () async {
           _commitInlineParagraphEdit();
           await _saveDraft();
-          if (mounted) _showToast('Đã lưu bản nháp');
+          if (mounted) _exitToHome('Đã lưu bản nháp');
         }),
     ]);
   }
