@@ -411,12 +411,16 @@ class WdeController extends ChangeNotifier {
     }
 
     if (_cancelRequested) {
-      await drafts.delete(draft.id);
+      // Hủy lượt "Quét tiếp" thì không xóa phần đã có từ trước.
+      final keep = existingChapters.isNotEmpty;
+      if (!keep) await drafts.delete(draft.id);
       _activeDraftId = null;
       _phase = WdeScrapePhase.idle;
       _statusDetail = '';
       notifyListeners();
-      _toast('Đã hủy phiên tải truyện');
+      _toast(keep
+          ? 'Đã dừng, phần đã tải vẫn nằm trong Bản lưu tạm'
+          : 'Đã hủy phiên tải truyện');
       return;
     }
     if (collected.isEmpty) {

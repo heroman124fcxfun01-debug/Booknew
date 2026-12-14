@@ -162,6 +162,10 @@ class WdeOcrSession extends ChangeNotifier {
     lastUrl = draft.lastUrl.isEmpty ? draft.sourceUrl : draft.lastUrl;
     appendBookId = draft.bookId;
     chapters.addAll(saved);
+    // Quét lại đúng trang đang dở thì bản đủ sẽ thay bản dở.
+    if (saved.isNotEmpty && saved.last.title.endsWith(_partialMark)) {
+      _partialUrl = lastUrl;
+    }
     say('Đã mở bản tạm: ${saved.length} chương');
     return true;
   }
