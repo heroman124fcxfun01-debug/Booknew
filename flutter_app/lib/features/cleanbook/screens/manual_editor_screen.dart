@@ -10,6 +10,7 @@ import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
 import '../widgets/cleanbook_save_flow.dart';
+import '../../../services/source_names.dart';
 
 /// Authentic Sepia Manual Editor Screen ported from `ManualEditorScreen.kt`:
 /// - Warm Sepia paper palette (#F4ECD8 bg, #2B2118 ink, #EDE3C9 cards, #8B5A2B accent)
@@ -855,7 +856,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
   void _openSaveModeDialog() {
     showCleanbookSaveModeDialog(
       context: context,
-      suggestedName: _metadata.title,
+      suggestedName: () => SourceNames.suggested(_sourcePath, _metadata.title),
       onSelectMode: (mode, newName) async {
         final wasUnsaved = _hasUnsavedChanges;
         _hasUnsavedChanges = false;

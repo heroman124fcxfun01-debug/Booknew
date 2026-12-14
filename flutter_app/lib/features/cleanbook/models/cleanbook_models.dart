@@ -73,7 +73,6 @@ enum ProcessingPhase { idle, running, completed, error, cancelled }
 enum CleanbookSaveMode {
   saveNewFile('Lưu thành tệp EPUB mới'),
   importToLibrary('Lưu & Nhập thẳng vào Thư viện sách'),
-  overwriteOriginal('Ghi đè lên sách gốc'),
   historyOnly('Chỉ lưu vào lịch sử');
 
   const CleanbookSaveMode(this.label);

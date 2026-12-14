@@ -7,6 +7,7 @@ import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
 import '../widgets/cleanbook_save_flow.dart';
+import '../../../services/source_names.dart';
 import '../widgets/suspicious_review_section.dart';
 import 'manual_editor_screen.dart';
 
@@ -599,7 +600,8 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                               icon: Icons.save_rounded,
                               onTap: () => showCleanbookSaveModeDialog(
                                 context: context,
-                                suggestedName: meta.title,
+                                suggestedName: () =>
+                                    SourceNames.suggested(snap.sourceFilePath, meta.title),
                                 onSelectMode: (mode, newName) => runCleanbookSave(
                                   context,
                                   controller: c,

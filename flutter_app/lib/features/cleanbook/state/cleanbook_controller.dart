@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
-import '../../../services/device_files.dart';
+import '../../../services/source_names.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import '../../../services/background_keeper.dart';
@@ -346,8 +347,7 @@ class CleanbookController extends ChangeNotifier {
     if (res == null || res.files.single.path == null) return;
     final path = res.files.single.path!;
     final name = res.files.single.name;
-    await DeviceFiles.remember(path,
-        uri: res.files.single.identifier, name: name, size: res.files.single.size);
+    await SourceNames.remember(path, name);
     await inspectFileForClean(path, name);
   }
 
@@ -608,6 +608,19 @@ class CleanbookController extends ChangeNotifier {
   // SAVE EPUB / DRAFT / IMPORT TO LIBRARY
   // ---------------------------------------------------------------------------
 
+  /// Nội dung tệp EPUB để đưa cho hộp chọn nơi lưu.
+  Future<Uint8List> buildEpubBytes(
+      List<ManualChapterContent> chapters, CleanbookMetadata metadata) async {
+    final dir = await _cleanbookDir();
+    final file = File('${dir.path}/output/export.epub');
+    await _pipeline.buildCleanEpubFile(
+      targetFile: file,
+      metadata: metadata,
+      chapters: chapters,
+    );
+    return file.readAsBytes();
+  }
+
   Future<CleanedFileHistory?> saveChaptersOutput({
     required List<ManualChapterContent> chapters,
     required CleanbookMetadata metadata,
@@ -664,38 +677,11 @@ class CleanbookController extends ChangeNotifier {
             fileSizeBytes: await epubFile.length(),
           );
           libraryBookId = imported.id;
-          await DeviceFiles.alias(
+          await SourceNames.alias(
               sourceFilePath ?? _snapshot.sourceFilePath, epubFile.path);
         }
       }
 
-      // Ghi đè thì cập nhật luôn bản sách đang nằm trong Thư viện.
-      if (mode == CleanbookSaveMode.overwriteOriginal && !isDraft) {
-        final source = sourceFilePath ?? _snapshot.sourceFilePath;
-        for (final book in libraryController.books) {
-          if (source == null || book.sourceFilePath != source) continue;
-          await libraryController.saveEditedChaptersForBook(
-            bookId: book.id,
-            chapters: chapters
-                .map((c) => LibraryChapterContent(
-                      index: c.index,
-                      title: c.title,
-                      paragraphs: c.currentParagraphs
-                          .where((p) => p.trim().isNotEmpty)
-                          .toList(),
-                    ))
-                .toList(),
-            title: metadata.title,
-            author: metadata.author,
-          );
-          await applyCoverToLibraryBook(book.id, metadata);
-          if (source.toLowerCase().endsWith('.epub')) {
-            await epubFile.copy(source);
-          }
-          libraryBookId = book.id;
-          break;
-        }
-      }
       final st = stats ?? _snapshot.stats;
       final entry = CleanedFileHistory(
         id: entryId,

@@ -512,23 +512,23 @@ void showCleanbookMetadataDialog({
 void showCleanbookSaveModeDialog({
   required BuildContext context,
   required void Function(CleanbookSaveMode mode, String? newName) onSelectMode,
-  required String suggestedName,
+  required Future<String> Function() suggestedName,
 }) {
   showNeoFloatingDialog(
     context: context,
     builder: (ctx) {
-      final isDark = Theme.of(ctx).brightness == Brightness.dark;
       void pick(CleanbookSaveMode mode) {
         Navigator.of(ctx).pop();
         onSelectMode(mode, null);
       }
 
       Future<void> pickName() async {
-        final field = TextEditingController(text: suggestedName);
+        final field = TextEditingController(text: await suggestedName());
+        if (!ctx.mounted) return;
         final name = await showDialog<String>(
           context: ctx,
           builder: (d) => AlertDialog(
-            title: const Text('Đặt tên file mới'),
+            title: const Text('Đặt tên file'),
             content: TextField(
               controller: field,
               autofocus: true,
@@ -538,7 +538,7 @@ void showCleanbookSaveModeDialog({
               TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Hủy')),
               TextButton(
                   onPressed: () => Navigator.of(d).pop(field.text.trim()),
-                  child: const Text('Lưu')),
+                  child: const Text('Chọn nơi lưu')),
             ],
           ),
         );
@@ -557,19 +557,10 @@ void showCleanbookSaveModeDialog({
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 19)),
             const SizedBox(height: 14),
             NeoBlockButton(
-              text: 'Lưu thành file mới',
-              icon: Icons.file_copy_rounded,
+              text: 'Lưu file',
+              icon: Icons.save_as_rounded,
               fill: BooknewColors.cobaltBlue,
               onTap: pickName,
-            ),
-            const SizedBox(height: 12),
-            NeoBlockButton(
-              text: 'Lưu ghi đè file gốc',
-              icon: Icons.save_as_rounded,
-              fill: isDark ? const Color(0xFF47211B) : const Color(0xFFFDE8E6),
-              foreground:
-                  isDark ? const Color(0xFFFF7A6B) : const Color(0xFFDC2626),
-              onTap: () => pick(CleanbookSaveMode.overwriteOriginal),
             ),
             const SizedBox(height: 12),
             NeoBlockButton(
