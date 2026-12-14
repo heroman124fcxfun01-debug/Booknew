@@ -418,8 +418,7 @@ class NeoBlockButton extends StatelessWidget {
             : fill == BooknewColors.amberGold
                 ? Colors.black87
                 : Theme.of(context).colorScheme.onSurface);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return NeoPressEffect(
       onTap: enabled ? onTap : null,
       child: Opacity(
         opacity: enabled ? 1 : 0.45,
@@ -521,6 +520,45 @@ class NeoTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: child,
         ),
+      ),
+    );
+  }
+}
+
+/// Nút lún xuống khi bấm rồi bật lên, giữ đủ lâu để mắt kịp thấy.
+class NeoPressEffect extends StatefulWidget {
+  const NeoPressEffect({super.key, required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<NeoPressEffect> createState() => _NeoPressEffectState();
+}
+
+class _NeoPressEffectState extends State<NeoPressEffect> {
+  bool _down = false;
+
+  void _release() {
+    Future<void>.delayed(const Duration(milliseconds: 110), () {
+      if (mounted) setState(() => _down = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.onTap != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: active ? (_) => setState(() => _down = true) : null,
+      onTapUp: active ? (_) => _release() : null,
+      onTapCancel: active ? _release : null,
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.94 : 1,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutBack,
+        child: widget.child,
       ),
     );
   }

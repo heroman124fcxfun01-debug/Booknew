@@ -64,7 +64,12 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
         chosen != null && !framed ? chosen : BookCoverTemplate.forTitle(title);
     final tint = coverAccentArgb != null ? Color(coverAccentArgb!) : null;
     final Widget base = hasFile
-        ? Image.file(File(coverPath!), fit: BoxFit.cover)
+        ? Image.file(
+            File(coverPath!),
+            fit: BoxFit.cover,
+            // Giải mã đúng cỡ hiển thị, ảnh bìa lớn không làm khựng máy.
+            cacheWidth: width.isFinite ? (width * 3).round() : null,
+          )
         : BookCoverArt(
             template: drawn, title: title, author: author, tint: tint);
 

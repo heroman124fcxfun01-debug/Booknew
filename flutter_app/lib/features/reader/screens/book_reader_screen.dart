@@ -209,12 +209,17 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         ? _pageIndex / (_pages.length - 1).clamp(1, 9999)
         : 0.0;
     final overall = ((_chapterIndex + pageFrac) / totalCh).clamp(0.0, 1.0);
-    widget.libraryController.updateReadingProgress(
-      bookId: _book.id,
-      chapterIndex: _chapterIndex,
-      chapterTitle: _currentChapter.title,
-      progress: overall,
-    );
+    final library = widget.libraryController;
+    final bookId = _book.id;
+    final chapter = _chapterIndex;
+    final title = _currentChapter.title;
+    // Hàm này còn chạy lúc màn đọc đang hủy nên báo cập nhật sau đó.
+    Future<void>.microtask(() => library.updateReadingProgress(
+          bookId: bookId,
+          chapterIndex: chapter,
+          chapterTitle: title,
+          progress: overall,
+        ));
   }
 
   Future<void> _updateSettings(AdvancedReaderSettings next) async {

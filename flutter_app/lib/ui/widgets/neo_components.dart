@@ -64,7 +64,10 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
       onTapDown: active ? (_) => setState(() => _pressed = true) : null,
       onTapUp: active
           ? (_) {
-              setState(() => _pressed = false);
+              // Chạm nhanh vẫn thấy nút lún xuống rồi mới bật lên.
+              Future<void>.delayed(const Duration(milliseconds: 110), () {
+                if (mounted) setState(() => _pressed = false);
+              });
               widget.onTap?.call();
             }
           : null,

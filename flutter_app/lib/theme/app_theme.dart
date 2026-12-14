@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'neo_shapes.dart';
@@ -124,6 +125,11 @@ class BooknewTheme {
         );
 
     return base.copyWith(
+      // Trang mới trượt ngang vào, trang cũ lùi ra.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      }),
       chipTheme: ChipThemeData(
         backgroundColor: cs.surface,
         selectedColor: neo.isDark ? const Color(0xFF6B4E00) : cs.tertiary,
@@ -186,7 +192,14 @@ class BooknewTheme {
         trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
       );
 
-  static ThemeData light() {
+  // Dựng một lần: tạo mới mỗi lần vẽ lại làm Flutter chạy lại hiệu ứng đổi
+  // theme cho toàn app, gây đơ giật.
+  static final ThemeData _lightTheme = _buildLight();
+  static final ThemeData _darkTheme = _buildDark();
+  static ThemeData light() => _lightTheme;
+  static ThemeData dark() => _darkTheme;
+
+  static ThemeData _buildLight() {
     const scheme = ColorScheme.light(
       primary: BooknewColors.cobaltBlue,
       onPrimary: Colors.white,
@@ -229,7 +242,7 @@ class BooknewTheme {
     return _raised(base, NeoBrutalistTokens.light);
   }
 
-  static ThemeData dark() {
+  static ThemeData _buildDark() {
     const scheme = ColorScheme.dark(
       primary: BooknewColors.darkBlue,
       onPrimary: Colors.white,

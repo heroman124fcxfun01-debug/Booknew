@@ -118,10 +118,9 @@ class BooknewApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: libraryController,
-      builder: (context, _) {
-        return MaterialApp(
+    return _DarkModeWatcher(
+      controller: libraryController,
+      builder: () => MaterialApp(
           title: 'Booknew',
           debugShowCheckedModeBanner: false,
           // Khóa cỡ chữ hệ thống ở 1.0 như bản cũ để chữ không tràn khung.
@@ -136,17 +135,54 @@ class BooknewApp extends StatelessWidget {
           darkTheme: BooknewTheme.dark(),
           themeMode:
               libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: BooknewHomeShell(
+          home: AnimatedBuilder(
+            animation: libraryController,
+            builder: (context, _) => BooknewHomeShell(
             libraryController: libraryController,
             cleanbookController: cleanbookController,
             studioController: studioController,
             wdeController: wdeController,
             cloudSyncController: cloudSyncController,
           ),
-        );
-      },
+          ),
+        ),
     );
   }
+}
+
+/// Chỉ dựng lại MaterialApp khi đổi sáng/tối, không phải mỗi lần thư viện đổi.
+class _DarkModeWatcher extends StatefulWidget {
+  const _DarkModeWatcher({required this.controller, required this.builder});
+
+  final LibraryController controller;
+  final Widget Function() builder;
+
+  @override
+  State<_DarkModeWatcher> createState() => _DarkModeWatcherState();
+}
+
+class _DarkModeWatcherState extends State<_DarkModeWatcher> {
+  late bool _dark = widget.controller.isDarkMode;
+
+  void _check() {
+    if (widget.controller.isDarkMode == _dark) return;
+    setState(() => _dark = widget.controller.isDarkMode);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_check);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder();
 }
 
 /// Complete 4-tab App Shell: Cleanbook · Thư viện · Studio · Cộng đồng/WDE
@@ -219,7 +255,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
       child: Scaffold(
       body: Stack(
         children: [
-          IndexedStack(
+          _AnimatedTabStack(
             index: _selectedTab.index,
             children: [
               // Tab 1: Complete Cleanbook Module
@@ -292,6 +328,56 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
         ],
       ),
     ),
+    );
+  }
+}
+
+/// IndexedStack giữ nguyên trạng thái từng tab, thêm hiệu ứng mờ dần + trượt.
+class _AnimatedTabStack extends StatefulWidget {
+  const _AnimatedTabStack({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_AnimatedTabStack> createState() => _AnimatedTabStackState();
+}
+
+class _AnimatedTabStackState extends State<_AnimatedTabStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+  double _direction = 1;
+
+  @override
+  void didUpdateWidget(_AnimatedTabStack old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index) return;
+    _direction = widget.index > old.index ? 1 : -1;
+    _anim.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.3, end: 1).animate(curved),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset(0.12 * _direction, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: IndexedStack(index: widget.index, children: widget.children),
+      ),
     );
   }
 }
