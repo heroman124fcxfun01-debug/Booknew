@@ -31,6 +31,7 @@ class _WdeScreenState extends State<WdeScreen> {
   final TextEditingController _fromChapCtrl = TextEditingController(text: '1');
   final TextEditingController _toChapCtrl = TextEditingController(text: '50');
   bool _showCommunityView = false;
+  bool _showExtendedView = false;
   String _selectedCommunityGenre = 'Tất cả';
 
   @override
@@ -329,6 +330,69 @@ class _WdeScreenState extends State<WdeScreen> {
     );
   }
 
+  Widget _buildExtendedEntry(BuildContext context, ColorScheme cs) {
+    return GestureDetector(
+      onTap: () => setState(() => _showExtendedView = true),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: neoRaised(context, radius: 18),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Thư viện mở rộng',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text('Đang phát triển',
+                      style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExtendedLibraryView(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 114),
+            children: [
+              Row(
+                children: [
+                  NeoCircleIconButton(
+                    size: 36,
+                    onTap: () => setState(() => _showExtendedView = false),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text('Thư viện mở rộng',
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const NeoCard(
+                padding: EdgeInsets.all(18),
+                child: Text('Mục này đang được phát triển.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13.5)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showWdeGuideDialog() {
     showNeoFloatingDialog<void>(
       context: context,
@@ -368,6 +432,10 @@ class _WdeScreenState extends State<WdeScreen> {
         final c = widget.controller;
         final neo = context.neo;
         final cs = Theme.of(context).colorScheme;
+
+        if (_showExtendedView) {
+          return _buildExtendedLibraryView(context);
+        }
 
         if (_showCommunityView) {
           return _buildCommunityLibraryView(context, c, neo, cs);
@@ -467,6 +535,8 @@ class _WdeScreenState extends State<WdeScreen> {
                   _buildHtmlLinkBar(context, c),
                   const SizedBox(height: 14),
                   _buildCommunityEntry(context, cs),
+                  const SizedBox(height: 12),
+                  _buildExtendedEntry(context, cs),
                   const SizedBox(height: 14),
 
                   // 5. Truyện đã tải gần đây
