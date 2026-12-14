@@ -7,6 +7,7 @@ import '../../../ui/widgets/neo_components.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
+import 'translation_packs_dialog.dart';
 
 /// Quick Translate Popover (Off / Bilingual / Replace + Target Language).
 Future<void> showReaderQuickTranslateDialog({
@@ -74,9 +75,19 @@ Future<void> showReaderQuickTranslateDialog({
                 }).toList(),
               ),
               const SizedBox(height: 14),
+              NeoSurfacePillButton(
+                text: 'Tải gói dịch ngoại tuyến',
+                leadingIcon: const Icon(Icons.download_rounded, size: 16),
+                onTap: () => showTranslationPacksDialog(ctx),
+              ),
+              const SizedBox(height: 8),
               NeoPrimaryButton(
                 text: 'Xong',
-                onTap: () => Navigator.of(ctx).pop(),
+                onTap: () {
+                  // Cập nhật lại để thử dịch những đoạn trước đó bị lỗi.
+                  onChanged(local);
+                  Navigator.of(ctx).pop();
+                },
               ),
             ],
           ),
