@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
-import '../reader/services/translation_service.dart';
-import 'ext_store.dart';
+import '../../reader/services/translation_service.dart';
+import '../state/ext_store.dart';
 
 /// Tiếng gốc của truyện tranh: quyết định bộ nhận chữ và gói dịch.
 enum ComicSource {

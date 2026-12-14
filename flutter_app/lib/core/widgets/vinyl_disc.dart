@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../features/library/models/library_models.dart';
 import '../../features/library/widgets/library_book_cover.dart';
-import '../../theme/app_theme.dart';
+import '../theme/app_theme.dart';
 
 /// Đĩa than quay ở góc màn chính khi đang nghe sách, chạm để mở lại sách.
 class VinylAudioDisc extends StatefulWidget {

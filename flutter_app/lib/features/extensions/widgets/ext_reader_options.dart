@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../ui/widgets/fast_scrollbar.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../reader/models/reader_models.dart';
-import 'ext_store.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/fast_scrollbar.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../reader/models/reader_models.dart';
+import '../state/ext_store.dart';
 import 'ext_widgets.dart';
 
 /// Tùy chọn đọc truyện chữ online, lưu chung trong Tủ truyện.

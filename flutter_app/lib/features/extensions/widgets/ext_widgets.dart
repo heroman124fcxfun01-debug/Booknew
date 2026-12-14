@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../ui/widgets/neo_components.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../library/state/library_controller.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../library/state/library_controller.dart';
 import 'ext_job_dialog.dart';
-import 'ext_store.dart';
+import '../state/ext_store.dart';
 
 /// Thanh tiêu đề có nút quay lại kiểu khối nổi.
 class ExtHeader extends StatelessWidget {

@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../extensions/ext_reader_options.dart';
-import '../../extensions/ext_store.dart';
+import '../../extensions/widgets/ext_reader_options.dart';
+import '../../extensions/state/ext_store.dart';
 import '../../library/data/comic_archive.dart';
 
 /// Đọc truyện tranh nhập vào máy (CBZ / CBR kiểu ZIP / ZIP ảnh), tràn màn hình:

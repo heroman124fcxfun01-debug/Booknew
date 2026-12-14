@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
-import '../wde/data/wde_html_scraper.dart';
-import 'ext_store.dart';
+import '../../wde/data/wde_html_scraper.dart';
+import '../state/ext_store.dart';
 
 /// Quét thử từng nguồn đã cài bằng cách đọc thật:
 /// danh sách truyện -> mục lục -> chương đầu.

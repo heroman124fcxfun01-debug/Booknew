@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
+import '../theme/app_theme.dart';
 
 /// 3D Sculpted Crystal Water-Droplet Pill ported from `NeoLiquidGlassDropletPill`.
 /// Renders multi-layer soft lift shadow, refractive dome body, inner meniscus bevel,

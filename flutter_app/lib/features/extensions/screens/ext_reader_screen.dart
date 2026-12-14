@@ -3,15 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../ui/widgets/neo_components.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../reader/services/translation_service.dart';
-import '../reader/utils/reader_paginator.dart';
-import '../reader/widgets/reader_page_turn_engine.dart';
-import 'ext_comic_translate.dart';
-import 'ext_reader_options.dart';
-import 'ext_store.dart';
-import 'ext_widgets.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../reader/services/translation_service.dart';
+import '../../reader/utils/reader_paginator.dart';
+import '../../reader/widgets/reader_page_turn_engine.dart';
+import '../data/ext_comic_translate.dart';
+import '../widgets/ext_reader_options.dart';
+import '../state/ext_store.dart';
+import '../widgets/ext_widgets.dart';
 
 /// Đọc online: truyện chữ trên nền giấy (cuộn dọc hoặc lướt ngang), truyện
 /// tranh nền đen tràn màn hình. Cả hai có mục lục và dịch đè.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
-import '../../../theme/app_colors.dart';
-import '../../../ui/widgets/neo_components.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/neo_components.dart';
 
 const _languages = <String, String>{
   'vi': 'Tiếng Việt',

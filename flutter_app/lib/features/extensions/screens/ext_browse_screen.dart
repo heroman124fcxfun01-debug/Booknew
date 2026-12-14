@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../ui/widgets/fast_scrollbar.dart';
-import '../../ui/widgets/neo_components.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../library/state/library_controller.dart';
-import '../wde/widgets/wde_browser_widgets.dart';
-import 'ext_job_dialog.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/fast_scrollbar.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../library/state/library_controller.dart';
+import '../../wde/widgets/wde_browser_widgets.dart';
+import '../widgets/ext_job_dialog.dart';
 import 'ext_reader_screen.dart';
-import 'ext_store.dart';
-import 'ext_widgets.dart';
-import '../settings/widgets/reading_surface.dart';
+import '../state/ext_store.dart';
+import '../widgets/ext_widgets.dart';
+import '../../settings/widgets/reading_surface.dart';
 
 /// Trang của một nguồn: các danh mục, tìm kiếm, lưới truyện.
 class ExtBrowseScreen extends StatefulWidget {

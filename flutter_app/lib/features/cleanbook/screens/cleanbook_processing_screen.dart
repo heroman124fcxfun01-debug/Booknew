@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart' hide StepState;
-import '../../../ui/widgets/neo_controls.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import 'cleanbook_review_screen.dart';

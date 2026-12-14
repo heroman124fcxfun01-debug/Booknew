@@ -1,0 +1,446 @@
+part of 'reader_overlays.dart';
+
+/// Complete Audio, TTS, Character Voice Casting & Pronunciation Dictionary Sheet.
+Future<void> showReaderAudioSettingsSheet({
+  required BuildContext context,
+  required AdvancedReaderSettings settings,
+  required ReaderAudioController audioController,
+  required List<LibraryChapterContent> chapters,
+  required ValueChanged<AdvancedReaderSettings> onChanged,
+}) {
+  final wordCtrl = TextEditingController();
+  final spokenCtrl = TextEditingController();
+  bool isGlobalRule = true;
+  bool showAdvanced = false;
+
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) {
+      var local = settings;
+      return StatefulBuilder(
+        builder: (ctx, setS) {
+          void emit(AdvancedReaderSettings next) {
+            setS(() => local = next);
+            onChanged(next);
+          }
+
+          final basePitch = voiceProfilePitch(local.ttsVoiceProfile);
+          final advanced = local.ttsSpeechRate != 0.5 ||
+              (local.ttsPitch - basePitch).abs() > 0.001 ||
+              showAdvanced;
+          final vieNeu = local.ttsEngine == ReaderTtsEngine.vieNeuTurbo;
+
+          return AnimatedBuilder(
+            animation: audioController,
+            builder: (_, __) => Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              child: DraggableScrollableSheet(
+              initialChildSize: 0.5,
+              minChildSize: 0.3,
+              maxChildSize: 0.5,
+              expand: false,
+              builder: (_, scrollCtrl) => Column(
+                children: [
+                  const NeoSheetHeader(
+                    title: 'Cài đặt nghe sách',
+                    subtitle: 'Giọng dẫn truyện, tinh chỉnh TTS & âm thanh nền',
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.fromLTRB(18, 14, 20, 24),
+                      children: [
+                  NeoDropletSegmented<ReaderTtsEngine>(
+                    height: 52,
+                    values: ReaderTtsEngine.values,
+                    selected: local.ttsEngine,
+                    labelOf: (e) => e == ReaderTtsEngine.vieNeuTurbo
+                        ? 'VieNeu V3 Turbo'
+                        : 'TTS hệ thống',
+                    onChanged: (e) => emit(local.copyWith(ttsEngine: e)),
+                  ),
+                  const SizedBox(height: 14),
+                  if (vieNeu)
+                    _VieNeuVoicePicker(onPicked: (name) async {
+                      await StudioController.current?.adoptVieNeuVoice(name);
+                      await audioController.applyVoiceChange();
+                    })
+                  else
+                    NeoDropdown<String>(
+                      expand: true,
+                      title: 'Giọng hệ thống',
+                      values: kReaderVoiceProfiles,
+                      selected: local.ttsVoiceProfile,
+                      labelOf: (v) => v,
+                      onChanged: (v) => emit(withVoiceProfile(local, v)),
+                    ),
+                  const SizedBox(height: 14),
+                  if (!vieNeu) Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: neoRaised(context),
+                    child: Column(
+                      children: [
+                        NeoSwitchRow(
+                          icon: Icons.tune_rounded,
+                          title: 'Tùy chỉnh nâng cao',
+                          value: advanced,
+                          onChanged: (v) {
+                            showAdvanced = v;
+                            emit(v
+                                ? local.copyWith()
+                                : local.copyWith(
+                                    ttsSpeechRate: 0.5, ttsPitch: basePitch));
+                          },
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Độ cao',
+                          value: local.ttsPitch,
+                          min: 0.7,
+                          max: 1.45,
+                          step: 0.05,
+                          format: (v) => '${v.toStringAsFixed(2)}x',
+                          onChanged: (v) => emit(local.copyWith(ttsPitch: v)),
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Tốc độ',
+                          value: local.ttsSpeechRate,
+                          min: 0.25,
+                          max: 0.95,
+                          step: 0.05,
+                          format: (v) => '${(v * 2).toStringAsFixed(2)}x',
+                          onChanged: (v) =>
+                              emit(local.copyWith(ttsSpeechRate: v)),
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Ngắt câu',
+                          value: local.ttsParagraphPauseMs.toDouble(),
+                          min: 0,
+                          max: 1200,
+                          step: 50,
+                          format: (v) => '${v.round()}ms',
+                          onChanged: (v) => emit(local.copyWith(
+                              ttsParagraphPauseMs: v.round())),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  NeoSwitchRow(
+                    title: 'Tô sáng từng từ khi đang đọc',
+                    value: local.ttsHighlightWord,
+                    onChanged: (v) => emit(local.copyWith(ttsHighlightWord: v)),
+                  ),
+                  const Text('Hẹn giờ tắt', style: TextStyle(fontSize: 13.5)),
+                  const SizedBox(height: 8),
+                  NeoDropletSegmented<int>(
+                    values: const [0, 15, 30, 45, 60],
+                    selected: local.sleepTimerMinutes,
+                    labelOf: (m) => m == 0 ? 'Tắt' : "$m'",
+                    onChanged: (m) =>
+                        emit(local.copyWith(sleepTimerMinutes: m)),
+                  ),
+                  const SizedBox(height: 12),
+                  NeoSwitchRow(
+                    icon: Icons.music_note_rounded,
+                    title: 'Âm thanh nền',
+                    value: local.ambientSound != ReaderAmbientSound.none,
+                    onChanged: (v) => emit(local.copyWith(
+                        ambientSound: v
+                            ? ReaderAmbientSound.eveningPiano
+                            : ReaderAmbientSound.none)),
+                  ),
+                  _AmbientPicker(
+                    settings: local,
+                    onChanged: emit,
+                  ),
+                  if (local.ambientSound != ReaderAmbientSound.none)
+                    NeoStepper(
+                      label: 'Âm lượng nền',
+                      value: local.ambientVolume,
+                      min: 0.05,
+                      max: 0.9,
+                      step: 0.05,
+                      format: (v) => '${(v * 100).round()}%',
+                      onChanged: (v) => emit(local.copyWith(ambientVolume: v)),
+                    ),
+                  const Divider(height: 26),
+                  // 4. Chế độ giọng nhân vật
+                  ReaderCastSection(
+                      controller: audioController, chapters: chapters),
+
+                  const Divider(height: 20),
+                  // 5. Pronunciation Dictionary
+                  const Text('TỪ ĐIỂN PHÁT ÂM RIÊNG',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: wordCtrl,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: 'Từ gốc (vd: Harry)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextField(
+                          controller: spokenCtrl,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: 'Đọc là (vd: Ha-ri)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      NeoDropletSwitch(
+                        value: isGlobalRule,
+                        onChanged: (v) => setS(() => isGlobalRule = v),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(isGlobalRule ? 'Toàn ứng dụng' : 'Chỉ sách này',
+                          style: const TextStyle(fontSize: 12)),
+                      const Spacer(),
+                      SizedBox(
+                        width: 148,
+                        child: NeoPrimaryButton(
+                          text: '+ Thêm phát âm',
+                          height: 36,
+                          onTap: () async {
+                            await audioController.addPronunciationRule(
+                              sourceWord: wordCtrl.text,
+                              spokenAs: spokenCtrl.text,
+                              isGlobal: isGlobalRule,
+                            );
+                            wordCtrl.clear();
+                            spokenCtrl.clear();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...audioController.pronunciationRules.map((r) => NeoTile(child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                        title: Text(
+                          '${r.sourceWord}  →  ${r.spokenAs}',
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(
+                          r.isGlobal ? 'Áp dụng mọi sách' : 'Chỉ sách hiện tại',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 18),
+                          onPressed: () =>
+                              audioController.deletePronunciationRule(r.id),
+                        ),
+                      ))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+/// Một danh sách duy nhất: nhạc nền có sẵn rồi tới nhạc tự nhập.
+class _AmbientPicker extends StatelessWidget {
+  const _AmbientPicker({required this.settings, required this.onChanged});
+
+  final AdvancedReaderSettings settings;
+  final ValueChanged<AdvancedReaderSettings> onChanged;
+
+  static const _file = 'file:';
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = StudioController.current;
+    if (studio == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: studio,
+      builder: (context, _) {
+        final tracks = {
+          for (final t in studio.customAmbientTracks)
+            '$_file${t.filePath}': t.title,
+        };
+        final builtin = {
+          for (final v in ReaderAmbientSound.values)
+            if (v != ReaderAmbientSound.custom) v.name: v,
+        };
+        var selected = settings.ambientSound.name;
+        if (settings.ambientSound == ReaderAmbientSound.custom) {
+          final key = '$_file${settings.ambientCustomPath}';
+          selected = tracks.containsKey(key) ? key : ReaderAmbientSound.none.name;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NeoDropdown<String>(
+              expand: true,
+              title: 'Âm thanh nền',
+              values: [...builtin.keys, ...tracks.keys],
+              selected: selected,
+              labelOf: (k) => tracks[k] ?? builtin[k]?.label ?? '',
+              onChanged: (k) => onChanged(k.startsWith(_file)
+                  ? settings.copyWith(
+                      ambientSound: ReaderAmbientSound.custom,
+                      ambientCustomPath: k.substring(_file.length),
+                    )
+                  : settings.copyWith(ambientSound: builtin[k])),
+            ),
+            const SizedBox(height: 10),
+            NeoBlockButton(
+              text: 'Nhập nhạc nền từ máy',
+              icon: Icons.upload_file_rounded,
+              height: 40,
+              enabled: !studio.isImportingAmbient,
+              onTap: () async {
+                final before = studio.customAmbientTracks.length;
+                await studio.importCustomAmbientTrack();
+                if (studio.customAmbientTracks.length == before) return;
+                onChanged(settings.copyWith(
+                  ambientSound: ReaderAmbientSound.custom,
+                  ambientCustomPath: studio.customAmbientTracks.first.filePath,
+                ));
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LabeledSlider extends StatelessWidget {
+  const _LabeledSlider({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 6),
+        Text(label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
+/// Cao độ gốc của từng giọng hệ thống (cùng bảng với Studio).
+double voiceProfilePitch(String name) {
+  for (final p in StudioVoicePreset.values) {
+    if (p.displayName == name) return p.defaultPitch;
+  }
+  return 1.0;
+}
+
+/// Chọn giọng hệ thống là đổi cả cao độ, nếu không nghe sẽ y hệt nhau.
+AdvancedReaderSettings withVoiceProfile(
+        AdvancedReaderSettings settings, String name) =>
+    settings.copyWith(
+        ttsVoiceProfile: name, ttsPitch: voiceProfilePitch(name));
+
+/// Chọn giọng VieNeu ngay trong trình đọc (đổi là đọc bằng giọng mới ngay).
+class _VieNeuVoicePicker extends StatefulWidget {
+  const _VieNeuVoicePicker({required this.onPicked});
+
+  final Future<void> Function(String name) onPicked;
+
+  @override
+  State<_VieNeuVoicePicker> createState() => _VieNeuVoicePickerState();
+}
+
+class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
+  List<VieNeuVoiceInfo> _voices = const [];
+  String _selected = VieNeuBridge.defaultVoice;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final voices = await VieNeuBridge.voices();
+      if (!mounted) return;
+      setState(() {
+        _voices = voices;
+        _selected = prefs.getString(VieNeuBridge.prefVoiceKey) ?? _selected;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _select(String name) async {
+    setState(() => _selected = name);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+    await widget.onPicked(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_voices.isEmpty) {
+      return const Text('Chưa có danh sách giọng (tải gói VieNeu trong Studio)',
+          style: TextStyle(fontSize: 12));
+    }
+    VieNeuVoiceInfo? current;
+    for (final v in _voices) {
+      if (v.name == _selected) current = v;
+    }
+    return VieNeuVoiceBox(
+      voice: current ?? _voices.first,
+      onTap: () async {
+        final name =
+            await showVieNeuVoiceLibrary(context, selected: _selected);
+        if (name != null) await _select(name);
+      },
+    );
+  }
+}

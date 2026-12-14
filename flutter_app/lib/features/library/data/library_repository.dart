@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
-import '../../../services/source_names.dart';
+import '../../../core/services/source_names.dart';
 import '../../cleanbook/data/cleanbook_pipeline.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../models/library_models.dart';

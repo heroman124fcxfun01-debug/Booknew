@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
 import '../models/library_models.dart';
 
 /// Bảng "Chia sẻ sách" 2 mục như bản cũ (`ShareOptionsDialog.kt`).

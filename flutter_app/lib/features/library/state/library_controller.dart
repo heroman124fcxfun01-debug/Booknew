@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
-import '../../../services/source_names.dart';
+import '../../../core/services/source_names.dart';
 import '../data/comic_archive.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';

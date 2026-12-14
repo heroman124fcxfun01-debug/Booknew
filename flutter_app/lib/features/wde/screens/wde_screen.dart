@@ -1,10 +1,10 @@
-import '../../extensions/ext_hub_screen.dart';
-import '../../../ui/widgets/neo_controls.dart';
+import '../../extensions/screens/ext_hub_screen.dart';
+import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
 import '../widgets/wde_drafts_section.dart';

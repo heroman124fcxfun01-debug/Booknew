@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
+import '../theme/app_theme.dart';
 import 'neo_liquid_droplet.dart';
 
 /// Thanh chọn khối nổi: "giọt nước" trượt giữa các lựa chọn như app Kotlin cũ.

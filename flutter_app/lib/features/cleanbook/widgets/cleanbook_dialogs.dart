@@ -1,8 +1,8 @@
-import '../../../ui/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
 import '../data/cleanbook_pipeline.dart';
 import '../../library/models/library_models.dart';
 import '../../library/widgets/book_cover_studio.dart';

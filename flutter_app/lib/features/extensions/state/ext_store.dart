@@ -10,13 +10,13 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-import '../cleanbook/data/cleanbook_pipeline.dart';
-import '../cleanbook/models/cleanbook_models.dart';
-import '../library/models/library_models.dart';
-import '../library/state/library_controller.dart';
-import '../../services/background_keeper.dart';
-import '../wde/data/wde_html_scraper.dart';
-import 'ext_health.dart';
+import '../../cleanbook/data/cleanbook_pipeline.dart';
+import '../../cleanbook/models/cleanbook_models.dart';
+import '../../library/models/library_models.dart';
+import '../../library/state/library_controller.dart';
+import '../../../core/services/background_keeper.dart';
+import '../../wde/data/wde_html_scraper.dart';
+import '../data/ext_health.dart';
 
 /// Các kho tiện ích VBook công khai trên GitHub.
 const kExtRepos = <({String key, String name, String url})>[

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:uuid/uuid.dart';
-import '../../../ui/widgets/neo_controls.dart';
-import '../../../theme/app_colors.dart';
-import '../../../ui/widgets/fast_scrollbar.dart';
-import '../../../ui/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/fast_scrollbar.dart';
+import '../../../core/widgets/neo_components.dart';
 import '../../library/models/library_models.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
 import '../widgets/cleanbook_save_flow.dart';
-import '../../../services/source_names.dart';
+import '../../../core/services/source_names.dart';
 
 /// Authentic Sepia Manual Editor Screen ported from `ManualEditorScreen.kt`:
 /// - Warm Sepia paper palette (#F4ECD8 bg, #2B2118 ink, #EDE3C9 cards, #8B5A2B accent)

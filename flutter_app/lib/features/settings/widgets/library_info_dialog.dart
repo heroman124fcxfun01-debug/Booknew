@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import 'appearance_sheet.dart';

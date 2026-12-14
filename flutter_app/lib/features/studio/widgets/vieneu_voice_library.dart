@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
-import '../../../ui/widgets/neo_liquid_droplet.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_liquid_droplet.dart';
 import '../services/vieneu_bridge.dart';
 
 /// Hộp "Thư viện giọng": tìm theo tên, lọc Nam/Nữ, danh sách cuộn trong khung.

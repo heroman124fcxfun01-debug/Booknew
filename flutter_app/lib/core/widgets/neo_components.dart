@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// Tactile 3D Swiss Neo-Brutalist pressable surface.
 /// Stationary hard-edge offset shadow with physical translate depression on tap.

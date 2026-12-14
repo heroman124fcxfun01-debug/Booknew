@@ -3,12 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
-import '../../../ui/widgets/neo_droplet_segmented.dart';
-import '../../../ui/widgets/neo_liquid_droplet.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_droplet_segmented.dart';
+import '../../../core/widgets/neo_liquid_droplet.dart';
 import '../../library/models/library_models.dart';
 import '../../library/widgets/library_book_cover.dart';
 import '../../reader/models/reader_models.dart';

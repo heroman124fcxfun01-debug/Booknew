@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../theme/app_theme.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Trang đọc và sửa sách: bảng giữ nền đặc và không nhân cỡ chữ của app (chữ
 /// trong sách chỉnh riêng ở cài đặt đọc).

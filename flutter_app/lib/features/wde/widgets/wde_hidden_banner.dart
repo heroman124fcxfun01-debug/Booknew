@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
 import '../screens/wde_browser_screen.dart';
 import 'wde_save_form.dart';
 import '../state/wde_controller.dart';

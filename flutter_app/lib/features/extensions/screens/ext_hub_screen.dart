@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../ui/widgets/neo_components.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../library/models/library_models.dart';
-import '../library/state/library_controller.dart';
-import '../library/widgets/library_dialogs.dart';
-import '../library/widgets/library_view_modes.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../library/models/library_models.dart';
+import '../../library/state/library_controller.dart';
+import '../../library/widgets/library_dialogs.dart';
+import '../../library/widgets/library_view_modes.dart';
 import 'ext_browse_screen.dart';
-import 'ext_job_dialog.dart';
-import 'ext_store.dart';
-import 'ext_widgets.dart';
+import '../widgets/ext_job_dialog.dart';
+import '../state/ext_store.dart';
+import '../widgets/ext_widgets.dart';
 
 /// "Thư viện mở rộng": nguồn đã cài, hai kho tiện ích và tủ truyện.
 class ExtHubScreen extends StatefulWidget {

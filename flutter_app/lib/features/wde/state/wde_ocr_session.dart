@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../services/background_keeper.dart';
+import '../../../core/services/background_keeper.dart';
 import '../../library/models/library_models.dart';
 import '../data/wde_draft_store.dart';
 import '../data/wde_html_scraper.dart';

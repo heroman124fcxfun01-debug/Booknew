@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../ui/widgets/neo_components.dart';
-import '../../ui/widgets/neo_controls.dart';
-import '../library/models/library_models.dart';
-import '../library/state/library_controller.dart';
-import '../library/widgets/library_dialogs.dart';
-import 'ext_store.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../library/models/library_models.dart';
+import '../../library/state/library_controller.dart';
+import '../../library/widgets/library_dialogs.dart';
+import '../state/ext_store.dart';
 import 'ext_widgets.dart';
 
 const _amber = Color(0xFFFFD66B);

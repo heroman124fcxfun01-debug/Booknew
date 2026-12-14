@@ -5,13 +5,13 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import '../features/extensions/ext_job_dialog.dart';
-import '../features/extensions/ext_store.dart';
-import '../features/wde/screens/wde_browser_screen.dart';
-import '../features/wde/state/wde_controller.dart';
-import '../features/wde/state/wde_ocr_session.dart';
-import '../features/wde/widgets/wde_save_form.dart';
-import '../features/settings/widgets/reading_surface.dart';
+import '../../features/extensions/widgets/ext_job_dialog.dart';
+import '../../features/extensions/state/ext_store.dart';
+import '../../features/wde/screens/wde_browser_screen.dart';
+import '../../features/wde/state/wde_controller.dart';
+import '../../features/wde/state/wde_ocr_session.dart';
+import '../../features/wde/widgets/wde_save_form.dart';
+import '../../features/settings/widgets/reading_surface.dart';
 
 const _portName = 'booknew_wde_actions';
 

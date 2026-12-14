@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../features/settings/data/app_appearance.dart';
-import '../features/settings/widgets/app_background.dart';
+import '../../features/settings/data/app_appearance.dart';
+import '../../features/settings/widgets/app_background.dart';
 import 'app_colors.dart';
 import 'neo_shapes.dart';
 

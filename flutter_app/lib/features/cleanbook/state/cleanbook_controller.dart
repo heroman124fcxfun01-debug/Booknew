@@ -7,10 +7,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
-import '../../../services/source_names.dart';
+import '../../../core/services/source_names.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
-import '../../../services/background_keeper.dart';
+import '../../../core/services/background_keeper.dart';
 import '../data/cleanbook_pipeline.dart';
 import '../models/cleanbook_models.dart';
 

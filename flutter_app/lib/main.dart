@@ -16,15 +16,15 @@ import 'features/wde/state/wde_controller.dart';
 import 'features/settings/data/app_appearance.dart';
 import 'features/settings/widgets/app_scale.dart';
 import 'features/settings/widgets/reading_surface.dart';
-import 'theme/app_theme.dart';
-import 'ui/widgets/floating_bottom_nav_bar.dart';
-import 'ui/widgets/vinyl_disc.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/floating_bottom_nav_bar.dart';
+import 'core/widgets/vinyl_disc.dart';
 import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
 import 'features/wde/models/wde_models.dart';
-import 'services/background_keeper.dart';
-import 'services/media_bridge.dart';
-import 'services/wde_notice.dart';
+import 'core/services/background_keeper.dart';
+import 'core/services/media_bridge.dart';
+import 'core/services/wde_notice.dart';
 
 final appNavigator = GlobalKey<NavigatorState>();
 

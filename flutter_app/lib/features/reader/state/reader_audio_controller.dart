@@ -12,7 +12,7 @@ import '../../studio/services/vieneu_bridge.dart';
 import '../data/reader_cast.dart';
 import '../models/reader_cast_settings.dart';
 import '../models/reader_models.dart';
-import '../../../services/media_bridge.dart';
+import '../../../core/services/media_bridge.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
 /// Voice Casting, Sleep Timer, and Ambient Sound Controller for Advanced Reader.

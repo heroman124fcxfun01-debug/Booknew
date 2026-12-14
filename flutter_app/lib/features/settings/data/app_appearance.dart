@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../theme/app_colors.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Ảnh nền có sẵn trong app (tự vẽ, xem tools/make_backgrounds.py).
 class AppBackgroundPreset {

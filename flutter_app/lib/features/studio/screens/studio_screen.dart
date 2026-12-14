@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_theme.dart';
-import '../../../ui/widgets/neo_components.dart';
-import '../../../ui/widgets/neo_controls.dart';
-import '../../../ui/widgets/neo_droplet_segmented.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/neo_droplet_segmented.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
 import '../services/vieneu_bridge.dart';
