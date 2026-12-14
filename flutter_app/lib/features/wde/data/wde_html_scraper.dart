@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:ui' show Size;
+
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
@@ -55,106 +59,448 @@ class WdeHtmlScraper {
     return uri;
   }
 
-  Future<String> _fetchHtml(Uri uri) async {
+  static const _maxTocPages = 200;
+  static const _maxSplitPages = 20;
+
+  /// Tải trang: tự đi theo chuyển hướng (kiểm tra từng chặng), thử lại 3 lần.
+  Future<_Page> _fetch(Uri uri) async {
+    for (var attempt = 1;; attempt++) {
+      try {
+        return await _fetchOnce(uri);
+      } on _Blocked {
+        rethrow;
+      } catch (e) {
+        if (attempt >= 3) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 1500 * attempt));
+      }
+    }
+  }
+
+  Future<_Page> _fetchOnce(Uri start) async {
     final client = http.Client();
     try {
-      final req = http.Request('GET', uri)
-        ..headers['User-Agent'] = _userAgent
-        ..headers['Accept'] = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8'
-        ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en-US;q=0.8';
-      final streamed = await client.send(req).timeout(_timeout);
-      if (streamed.statusCode < 200 || streamed.statusCode >= 400) {
-        throw Exception('Máy chủ phản hồi mã lỗi HTTP ${streamed.statusCode}');
-      }
-      final bytes = <int>[];
-      await for (final chunk in streamed.stream.timeout(_timeout)) {
-        bytes.addAll(chunk);
-        if (bytes.length > _maxBytes) {
-          throw Exception('Trang HTML vượt quá giới hạn an toàn 5 MB.');
+      var uri = start;
+      for (var hop = 0; hop < 6; hop++) {
+        final req = http.Request('GET', uri)
+          ..followRedirects = false
+          ..headers['User-Agent'] = _userAgent
+          ..headers['Accept'] = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8'
+          ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en-US;q=0.8';
+        final res = await client.send(req).timeout(_timeout);
+        final location = res.headers['location'];
+        if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+          await res.stream.drain<void>();
+          uri = validateSafePublicHttpUrl(uri.resolve(location).toString());
+          continue;
         }
+        final bytes = <int>[];
+        await for (final chunk in res.stream.timeout(_timeout)) {
+          bytes.addAll(chunk);
+          if (bytes.length > _maxBytes) {
+            throw Exception('Trang HTML vượt quá giới hạn an toàn 5 MB.');
+          }
+        }
+        // Phải giải mã UTF-8, không thì chữ tiếng Việt vỡ và mất chữ "Chương".
+        final text = utf8.decode(bytes, allowMalformed: true);
+        final sample = text.substring(0, text.length < 3200 ? text.length : 3200)
+            .toLowerCase();
+        if (sample.contains('cf-browser-verification') ||
+            sample.contains('just a moment...') ||
+            sample.contains('verify you are human')) {
+          throw const _Blocked(
+              'Trang bật chống bot (Cloudflare), hãy dùng "Duyệt web" để quét.');
+        }
+        if (res.statusCode == 401 || res.statusCode == 403) {
+          throw _Blocked('Trang từ chối truy cập (HTTP ${res.statusCode}), '
+              'hãy dùng "Duyệt web" để quét.');
+        }
+        if (res.statusCode >= 400) {
+          throw Exception('Máy chủ phản hồi mã lỗi HTTP ${res.statusCode}');
+        }
+        return _Page(uri, text);
       }
-      return String.fromCharCodes(bytes);
+      throw Exception('Trang chuyển hướng quá nhiều lần.');
     } finally {
       client.close();
     }
   }
 
-  /// Scans a web novel TOC page (or single chapter page) to detect metadata & chapter links.
-  Future<WdeScannedToc> scanToc(String rawUrl) async {
-    final uri = validateSafePublicHttpUrl(rawUrl);
-    final html = await _fetchHtml(uri);
-    final doc = html_parser.parse(html);
+  // ------------------------------------------------------------- mục lục
 
-    // Strip unsafe / non-content tags
-    for (final tag in doc.querySelectorAll('script, style, iframe, noscript')) {
-      tag.remove();
+  static const _tocSelectors = [
+    '#list-chapter a[href]', '.list-chapter a[href]', '#chapter-list a[href]',
+    '.chapter-list a[href]', '.list-chap a[href]', '.chapters a[href]',
+    '.book-chapters a[href]', '.panel-chapters a[href]',
+    '.list-chapters a[href]', '#chapters a[href]', '.l-chapters a[href]',
+  ];
+
+  static const _nextTocSelectors = [
+    '.pagination li.active + li a[href]',
+    'a[rel=next]',
+    '.pagination a[title*="Trang tiếp"]',
+    '.pagination a[title*="Trang sau"]',
+    '.page-nav a.next',
+  ];
+
+  static final _chapterUrlRe = RegExp(
+      r'(chuong|chapter|chap|hoi|quyen|tap)[-_/=]?\d+',
+      caseSensitive: false);
+  static final _chapterTitleRe = RegExp(
+      r'^(chương|chuong|chapter|chap|hồi|tập|quyển|tiết|phần|ngoại\s*truyện|vĩ\s*thanh|mở\s*đầu)',
+      caseSensitive: false);
+  static final _titleNumberRe = RegExp(
+      r'(?:chương|chuong|chapter|chap|hồi)\s*[:.#\-]?\s*(\d{1,5})',
+      caseSensitive: false);
+  static final _urlNumberRe = RegExp(
+      r'(?:chuong|chapter|chap|hoi)[-_/=]?(\d{1,5})',
+      caseSensitive: false);
+  static final _tocPageRe = RegExp(
+      r'(?:/(?:trang-|page/)?(\d{1,4})(?:\.html?)?/?|[?&](?:page|trang|p)=(\d{1,4}))$',
+      caseSensitive: false);
+  static final _explicitPageRe = RegExp(
+      r'(?:/(?:trang-|page/)\d{1,4}(?:\.html?)?/?|[?&](?:page|trang)=\d{1,4})$',
+      caseSensitive: false);
+
+  static final _pagerRe = RegExp(
+      r'^(\d+|[»›>«‹<]+|(trang\s*)?(sau|trước|tiếp|cuối|đầu)(\s*[»›>])?|next|last)$',
+      caseSensitive: false);
+
+  static String _noFragment(String url) => url.split('#').first;
+
+  static String _norm(String url) =>
+      _noFragment(url).replaceAll(RegExp(r'/+$'), '').toLowerCase();
+
+  static Uri? _abs(Uri base, String? href) {
+    final h = href?.trim() ?? '';
+    if (h.isEmpty || h.startsWith('#')) return null;
+    try {
+      final u = base.resolve(h);
+      return u.scheme == 'http' || u.scheme == 'https' ? u : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _host(Uri u) => u.host.toLowerCase().replaceFirst('www.', '');
+
+  static List<dom.Element> _select(dom.Document doc, String selector) {
+    try {
+      return doc.querySelectorAll(selector);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static String _label(dom.Element a) =>
+      a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static int? _number(String title, String url) {
+    final m = _titleNumberRe.firstMatch(title) ?? _urlNumberRe.firstMatch(url);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  List<WdeChapterLink> _links(_Page page) {
+    final base = _norm(page.uri.toString());
+    final seen = <String>{};
+    final links = <WdeChapterLink>[];
+    void collect(List<dom.Element> anchors, {required bool strict}) {
+      for (final a in anchors) {
+        final u = _abs(page.uri, a.attributes['href']);
+        if (u == null || _host(u) != _host(page.uri)) continue;
+        final url = u.toString();
+        final key = _norm(url);
+        if (key == base || seen.contains(key)) continue;
+        final label = _label(a);
+        if (label.length < 2 || label.length > 160) continue;
+        // Nút phân trang (2, », Trang sau…) không phải là chương.
+        if (_tocPageRe.hasMatch(_noFragment(url)) && _pagerRe.hasMatch(label)) {
+          continue;
+        }
+        if (strict &&
+            !_chapterUrlRe.hasMatch(url) &&
+            !_chapterTitleRe.hasMatch(label)) {
+          continue;
+        }
+        seen.add(key);
+        links.add(WdeChapterLink(index: links.length, title: label, url: url));
+      }
     }
 
-    // 1. Extract book title
-    final rawTitle = doc.querySelector('h1.title, h1[itemprop=name], h1')?.text.trim() ??
+    for (final selector in _tocSelectors) {
+      final found = _select(page.doc, selector);
+      if (found.length >= 3) {
+        collect(found, strict: false);
+        if (links.length >= 3) break;
+      }
+    }
+    if (links.length < 3) {
+      collect(_select(page.doc, 'a[href]'), strict: true);
+    }
+    return links;
+  }
+
+  /// Web chỉ cho link theo số (1, 2 … 161): lấy số lớn nhất rồi tự ghép đủ.
+  List<String> _numberedPages(_Page page, String tocUrl) {
+    final base = _noFragment(tocUrl)
+        .replaceFirst(_tocPageRe, '')
+        .replaceAll(RegExp(r'/+$'), '')
+        .toLowerCase();
+    String? template;
+    var last = 1;
+    for (final a in _select(page.doc, 'a[href]')) {
+      final u = _abs(page.uri, a.attributes['href']);
+      if (u == null) continue;
+      final href = _noFragment(u.toString());
+      final m = _tocPageRe.firstMatch(href);
+      if (m == null) continue;
+      final before =
+          href.substring(0, m.start).replaceAll(RegExp(r'/+$'), '').toLowerCase();
+      if (before != base) continue;
+      final number = int.parse((m.group(1) ?? m.group(2))!);
+      if (number > last) {
+        last = number;
+        template = href;
+      }
+    }
+    if (template == null) return const [];
+    final m = _tocPageRe.firstMatch(template)!;
+    final digits = (m.group(1) ?? m.group(2))!;
+    final at = m.start + m.group(0)!.lastIndexOf(digits);
+    return [
+      for (var n = 2; n <= last && n <= _maxTocPages; n++)
+        template.replaceRange(at, at + digits.length, '$n'),
+    ];
+  }
+
+  String? _nextTocPage(_Page page, Set<String> visited) {
+    String? valid(dom.Element a) {
+      final u = _abs(page.uri, a.attributes['href']);
+      if (u == null || _host(u) != _host(page.uri)) return null;
+      return visited.contains(_norm(u.toString())) ? null : u.toString();
+    }
+
+    for (final selector in _nextTocSelectors) {
+      for (final a in _select(page.doc, selector)) {
+        final next = valid(a);
+        if (next != null) return next;
+      }
+    }
+    const arrows = {'>', '»', '›', 'Next', 'Tiếp', 'Sau', 'Trang sau', 'Trang tiếp'};
+    for (final a in _select(page.doc, '.pagination a[href], .page-nav a[href]')) {
+      if (arrows.contains(_label(a))) {
+        final next = valid(a);
+        if (next != null) return next;
+      }
+    }
+    final active = _select(page.doc,
+        '.pagination li.active, .pagination .current, .page-numbers.current');
+    final now = active.isEmpty
+        ? null
+        : int.tryParse(RegExp(r'\d+').stringMatch(active.first.text) ?? '');
+    if (now != null) {
+      for (final a in _select(page.doc,
+          '.pagination a[href], .page-nav a[href], .nav-links a[href]')) {
+        if (_label(a) == '${now + 1}') {
+          final next = valid(a);
+          if (next != null) return next;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<List<WdeChapterLink>> _allTocPages(
+      _Page first, void Function(String)? onProgress) async {
+    final raw = <WdeChapterLink>[];
+    final seen = <String>{};
+    final firstUrl = first.uri.toString();
+    final visited = {_norm(firstUrl)};
+    var numbered = _numberedPages(first, firstUrl);
+    var page = first;
+    var index = 1;
+    while (true) {
+      final links = _links(page);
+      var added = 0;
+      for (final l in links) {
+        if (seen.add(_norm(l.url))) added++;
+      }
+      raw.addAll(links);
+      onProgress?.call('Mục lục trang $index · ${seen.length} chương');
+      if ((index > 1 && added == 0) || index >= _maxTocPages) break;
+      if (index > 1) {
+        final more = _numberedPages(page, firstUrl);
+        if (more.length > numbered.length) numbered = more;
+      }
+      final next = index - 1 < numbered.length
+          ? numbered[index - 1]
+          : _nextTocPage(page, visited);
+      if (next == null) break;
+      visited.add(_norm(next));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      // Lỗi một trang thì báo luôn, không âm thầm cắt cụt danh sách.
+      page = await _fetch(validateSafePublicHttpUrl(next));
+      index++;
+    }
+    return raw;
+  }
+
+  /// Mục lục do JavaScript nạp: mở bằng WebView ẩn, đi qua từng trang.
+  Future<(_Page, List<WdeChapterLink>)?> _renderedToc(
+      String url, void Function(String)? onProgress) async {
+    final browser = _HiddenBrowser();
+    try {
+      final first = await browser.load(url);
+      if (first == null) return null;
+      final raw = <WdeChapterLink>[];
+      final seen = <String>{};
+      var numbered = _numberedPages(first, url);
+      var page = first;
+      var index = 1;
+      while (true) {
+        final links = _links(page);
+        var added = 0;
+        for (final l in links) {
+          if (seen.add(_norm(l.url))) added++;
+        }
+        raw.addAll(links);
+        onProgress?.call('Mục lục (JavaScript) trang $index · ${seen.length} chương');
+        if (added == 0 || index >= _maxTocPages) break;
+        if (index > 1) {
+          final more = _numberedPages(page, url);
+          if (more.length > numbered.length) numbered = more;
+        }
+        final next = index - 1 < numbered.length
+            ? await browser.load(numbered[index - 1])
+            : await browser.clickNextPage();
+        if (next == null) break;
+        page = next;
+        index++;
+      }
+      return (first, raw);
+    } catch (_) {
+      return null;
+    } finally {
+      await browser.close();
+    }
+  }
+
+  /// Bỏ link trùng (giữ vị trí cuối để khối "chương mới nhất" không làm lệch)
+  /// rồi sắp theo số chương.
+  List<WdeChapterLink> _organize(List<WdeChapterLink> raw) {
+    final lastAt = <String, int>{};
+    for (var i = 0; i < raw.length; i++) {
+      lastAt[_norm(raw[i].url)] = i;
+    }
+    final unique = [
+      for (var i = 0; i < raw.length; i++)
+        if (lastAt[_norm(raw[i].url)] == i) raw[i],
+    ];
+    final numbers = [for (final l in unique) _number(l.title, l.url)];
+    final known = numbers.whereType<int>().toList();
+    final numbered = known.length >= 2 && known.length >= unique.length * 0.8;
+    var ordered = unique;
+    if (numbered && known.where((n) => n == 1).length > 1) {
+      var falling = 0;
+      for (var i = 1; i < known.length; i++) {
+        if (known[i] < known[i - 1]) falling++;
+      }
+      if (falling > known.length ~/ 2) ordered = unique.reversed.toList();
+    } else if (numbered) {
+      var previous = 0;
+      final keyed = <(int, int, WdeChapterLink)>[];
+      for (var i = 0; i < unique.length; i++) {
+        previous = numbers[i] ?? previous;
+        keyed.add((previous, i, unique[i]));
+      }
+      keyed.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+      ordered = [for (final k in keyed) k.$3];
+    }
+    return [
+      for (var i = 0; i < ordered.length; i++)
+        WdeChapterLink(index: i, title: ordered[i].title, url: ordered[i].url),
+    ];
+  }
+
+  String? _tocLinkOf(_Page page) {
+    final wanted = RegExp(
+        r'^[^\p{L}\p{N}]*(mục\s*lục|danh\s*sách\s*chương|ds\s*chương|table of contents|toc)[^\p{L}\p{N}]*$',
+        caseSensitive: false,
+        unicode: true);
+    for (final a in _select(page.doc, 'a[href]')) {
+      var label = _label(a);
+      if (label.isEmpty) label = a.attributes['title']?.trim() ?? '';
+      final u = _abs(page.uri, a.attributes['href']);
+      if (u != null &&
+          wanted.hasMatch(label) &&
+          _host(u) == _host(page.uri) &&
+          _norm(u.toString()) != _norm(page.uri.toString())) {
+        return u.toString();
+      }
+    }
+    return null;
+  }
+
+  /// Đọc thông tin truyện và TOÀN BỘ mục lục (mọi trang phân trang).
+  Future<WdeScannedToc> scanToc(String rawUrl,
+      {void Function(String)? onProgress}) async {
+    var start = validateSafePublicHttpUrl(rawUrl).toString();
+    // Dán link trang 3 của mục lục thì quay về trang đầu.
+    if (_explicitPageRe.hasMatch(_noFragment(start))) {
+      start = _noFragment(start).replaceFirst(_explicitPageRe, '');
+    }
+    onProgress?.call('Đang tải trang truyện…');
+    var page = await _fetch(validateSafePublicHttpUrl(start));
+    var chapterWithoutToc = false;
+
+    // Người dùng dán link một chương: tìm đường về mục lục.
+    if (_urlNumberRe.hasMatch(page.uri.toString())) {
+      final link = _tocLinkOf(page);
+      _Page? toc;
+      if (link != null) {
+        try {
+          toc = await _fetch(validateSafePublicHttpUrl(link));
+        } catch (_) {}
+      }
+      if (toc != null && _links(toc).length >= 3) {
+        page = toc;
+      } else {
+        chapterWithoutToc = true;
+      }
+    }
+
+    var raw = chapterWithoutToc
+        ? <WdeChapterLink>[]
+        : await _allTocPages(page, onProgress);
+    final declared = _declaredCount(page.doc);
+    final found = _organize(raw).length;
+    if (found < 3 || (declared != null && found < declared / 2)) {
+      onProgress?.call('Đang mở trang để đọc mục lục JavaScript…');
+      final rendered = await _renderedToc(page.uri.toString(), onProgress);
+      if (rendered != null &&
+          _organize(rendered.$2).length > (found > 2 ? found : 2)) {
+        page = rendered.$1;
+        raw = rendered.$2;
+        chapterWithoutToc = false;
+      }
+    }
+
+    final doc = page.doc;
+    final uri = page.uri;
+    final rawTitle = doc.querySelector('h1.title, h1[itemprop=name], h3.title, h1')?.text.trim() ??
         doc.querySelector('meta[property="og:title"]')?.attributes['content']?.trim() ??
         doc.querySelector('title')?.text.trim() ??
         uri.host;
     final cleanTitle = rawTitle
         .replaceAll(RegExp(r'\s*[-|–—]\s*(Truyện Full|Mê Truyện|Sstruyen|Tàng Thư Viện).*$', caseSensitive: false), '')
         .trim();
-
-    // 2. Extract author
     final author = doc
-            .querySelector('a[itemprop=author], .author a, .info a[href*="tac-gia"], meta[name=author]')
+            .querySelector('a[itemprop=author], .author a, .info a[href*="tac-gia"]')
             ?.text
             .trim() ??
         doc.querySelector('meta[name=author]')?.attributes['content']?.trim() ??
         'Sưu tầm Web';
 
-    // 3. Extract chapter links from common TOC containers or pattern matching
-    final links = <WdeChapterLink>[];
-    final seenUrls = <String>{};
-
-    final tocAnchors = doc.querySelectorAll(
-      '#list-chapter a[href], .list-chapter a[href], .chapter-list a[href], ul.chapters a[href], .l-chapters a[href]',
-    );
-    final candidateAnchors =
-        tocAnchors.isNotEmpty ? tocAnchors : doc.querySelectorAll('a[href]');
-
-    final chapterPattern = RegExp(
-      r'(chương|chuong|chapter|hồi|quyển|tập)\s*\d+|/chuong-\d+|/chapter-\d+',
-      caseSensitive: false,
-    );
-
-    for (final a in candidateAnchors) {
-      final href = (a.attributes['href'] ?? '').trim();
-      final label = a.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-      if (href.isEmpty || label.isEmpty) continue;
-      if (href.startsWith('#') ||
-          href.toLowerCase().startsWith('javascript:') ||
-          href.toLowerCase().startsWith('mailto:')) {
-        continue;
-      }
-
-      if (tocAnchors.isEmpty &&
-          !chapterPattern.hasMatch(label) &&
-          !chapterPattern.hasMatch(href)) {
-        continue;
-      }
-
-      final resolved = uri.resolve(href);
-      if (resolved.scheme != 'http' && resolved.scheme != 'https') continue;
-      if (resolved.host.toLowerCase() != uri.host.toLowerCase()) continue;
-
-      final fullUrl = resolved.toString();
-      if (seenUrls.add(fullUrl)) {
-        links.add(WdeChapterLink(
-          index: links.length,
-          title: label.length > 100 ? '${label.substring(0, 100)}…' : label,
-          url: fullUrl,
-        ));
-      }
-      if (links.length >= 2000) break;
-    }
-
-    // Fallback: if user pasted a direct chapter/article page with no TOC links,
-    // treat the pasted URL itself as a single-chapter document.
+    final links = chapterWithoutToc ? <WdeChapterLink>[] : _organize(raw);
     if (links.isEmpty) {
       links.add(WdeChapterLink(
         index: 0,
@@ -172,29 +518,56 @@ class WdeHtmlScraper {
     );
   }
 
-  /// Fetches and extracts clean paragraphs from a single chapter URL.
-  Future<WdeScrapedChapter> scrapeChapter(WdeChapterLink link) async {
-    final uri = validateSafePublicHttpUrl(link.url);
-    final html = await _fetchHtml(uri);
-    final doc = html_parser.parse(html);
+  int? _declaredCount(dom.Document doc) {
+    final text = doc.body?.text ?? '';
+    final m = RegExp(r'(?:số chương|tổng số chương|tổng cộng)\s*[:：]?\s*(\d{1,5})',
+                caseSensitive: false)
+            .firstMatch(text) ??
+        RegExp(r'(\d{2,5})\s+chương(?!\p{L})', caseSensitive: false, unicode: true)
+            .firstMatch(text);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
 
-    for (final noisy in doc.querySelectorAll(
-      'script, style, iframe, noscript, nav, header, footer, .ads, .advertisement, [class*="ads"], [id*="ads"]',
-    )) {
+  // ------------------------------------------------------------- nội dung chương
+
+  static final _splitSuffixes = [
+    RegExp(r'[?&](?:page|trang)=(\d{1,3})$', caseSensitive: false),
+    RegExp(r'(?:/|-)(?:trang|page)-?(\d{1,3})(?:\.html?)?/?$', caseSensitive: false),
+    RegExp(r'(?<=(?:chuong|chapter|chap)-\d{1,5})/(\d{1,3})/?$', caseSensitive: false),
+  ];
+
+  static (String, int) _splitPage(String url) {
+    final clean = _noFragment(url);
+    final ext = RegExp(r'\.html?/?$', caseSensitive: false);
+    for (final re in _splitSuffixes) {
+      final m = re.firstMatch(clean);
+      if (m == null) continue;
+      final rest = clean.replaceRange(m.start, m.end, '').replaceFirst(ext, '');
+      return (_norm(rest), int.parse(m.group(1)!));
+    }
+    return (_norm(clean.replaceFirst(ext, '')), 1);
+  }
+
+  List<String> _paragraphs(dom.Document doc) {
+    for (final noisy in _select(doc,
+        'script, style, iframe, noscript, nav, header, footer, .ads, .advertisement, [class^="ads"], [id^="ads"]')) {
       noisy.remove();
     }
-
-    // Locate main chapter text node
     dom.Element? container = doc.querySelector(
-      '#chapter-c, .chapter-c, .chapter-content, #chapter-content, #content, .reading-content, article',
+      '#chapter-c, .chapter-c, .chapter-content, #chapter-content, .box-chap, #content, .reading-content, article',
     );
-
     if (container == null) {
-      // Heuristic: pick the <div> with the longest cleaned text content
       dom.Element? best;
-      int bestLen = 0;
+      var bestLen = 0;
       for (final div in doc.querySelectorAll('div')) {
-        final len = div.text.trim().length;
+        // Chữ nằm trực tiếp trong khối, để không chọn nhầm khối bọc cả trang.
+        var len = 0;
+        for (final node in div.nodes) {
+          if (node is dom.Text) len += node.text.trim().length;
+          if (node is dom.Element && node.localName == 'p') {
+            len += node.text.trim().length;
+          }
+        }
         if (len > bestLen) {
           bestLen = len;
           best = div;
@@ -202,32 +575,73 @@ class WdeHtmlScraper {
       }
       container = best ?? doc.body;
     }
+    if (container == null) return [];
+    final out = <String>[];
+    if (container.querySelectorAll('p').length >= 2) {
+      for (final p in container.querySelectorAll('p')) {
+        final text = _sanitizeLine(p.text);
+        if (text.isNotEmpty) out.add(text);
+      }
+    } else {
+      final html = container.innerHtml
+          .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+          .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n');
+      final stripped = html_parser.parseFragment(html).text ?? '';
+      for (final line in stripped.split('\n')) {
+        final text = _sanitizeLine(line);
+        if (text.isNotEmpty) out.add(text);
+      }
+    }
+    return out;
+  }
 
-    final paragraphs = <String>[];
-    if (container != null) {
-      final pNodes = container.querySelectorAll('p');
-      if (pNodes.length >= 2) {
-        for (final p in pNodes) {
-          final text = _sanitizeLine(p.text);
-          if (text.isNotEmpty) paragraphs.add(text);
+  static int _size(List<String> p) => p.fold(0, (sum, line) => sum + line.length);
+
+  /// Tải một chương: gộp các trang nếu chương bị chia nhỏ, dựng trang nếu cần JavaScript.
+  Future<WdeScrapedChapter> scrapeChapter(WdeChapterLink link) async {
+    var page = await _fetch(validateSafePublicHttpUrl(link.url));
+    var url = link.url;
+    var hasScript = page.doc.querySelector('script') != null;
+    var paragraphs = _paragraphs(page.doc);
+    if (_size(paragraphs) < 300 && hasScript) {
+      final browser = _HiddenBrowser();
+      try {
+        final rendered = await browser.load(url);
+        if (rendered != null) {
+          final again = _paragraphs(rendered.doc);
+          if (_size(again) > _size(paragraphs)) paragraphs = again;
         }
-      } else {
-        // Handle <br>-delimited novel bodies
-        final rawHtml = container.innerHtml
-            .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-            .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n');
-        final stripped = html_parser.parseFragment(rawHtml).text ?? '';
-        for (final line in stripped.split('\n')) {
-          final text = _sanitizeLine(line);
-          if (text.isNotEmpty) paragraphs.add(text);
+      } catch (_) {
+      } finally {
+        await browser.close();
+      }
+      // Bản tải thô đã bị gỡ script khi lọc, tải lại để tìm link trang sau.
+      page = await _fetch(validateSafePublicHttpUrl(link.url));
+    }
+
+    for (var i = 1; i < _maxSplitPages; i++) {
+      final here = _splitPage(url);
+      String? next;
+      for (final a in _select(page.doc, 'a[href]')) {
+        final u = _abs(page.uri, a.attributes['href']);
+        if (u == null) continue;
+        final there = _splitPage(u.toString());
+        if (there.$1 == here.$1 && there.$2 == here.$2 + 1) {
+          next = u.toString();
+          break;
         }
       }
+      if (next == null) break;
+      page = await _fetch(validateSafePublicHttpUrl(next));
+      url = next;
+      final part = _paragraphs(page.doc);
+      if (part.isEmpty || part.every(paragraphs.contains)) break;
+      paragraphs.addAll(part);
     }
 
     if (paragraphs.isEmpty) {
       paragraphs.add('(Trang này không trích xuất được văn bản thuần HTML — có thể trang yêu cầu JavaScript.)');
     }
-
     return WdeScrapedChapter(
       index: link.index,
       title: link.title,
@@ -245,5 +659,97 @@ class WdeHtmlScraper {
     if (cleaned.length < 2) return '';
     if (cleaned.length < 110 && _junkLineRe.hasMatch(cleaned)) return '';
     return cleaned;
+  }
+}
+
+class _Page {
+  _Page(this.uri, String html) : doc = html_parser.parse(html);
+  final Uri uri;
+  final dom.Document doc;
+}
+
+/// Trang chặn truy cập tự động: không thử lại, không tìm cách lách.
+class _Blocked implements Exception {
+  const _Blocked(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// WebView ẩn cho trang chỉ hiện mục lục/nội dung sau khi chạy JavaScript.
+class _HiddenBrowser {
+  HeadlessInAppWebView? _view;
+
+  static const _signature =
+      "(function(){if(location.href==='about:blank')return '';"
+      'window.scrollTo(0,document.body?document.body.scrollHeight:0);'
+      "var a=document.querySelectorAll('a[href]');"
+      "return document.readyState+'|'+a.length+'|'+(document.body?document.body.innerText.length:0);})()";
+
+  static const _clickNext =
+      "(function(){var boxes=document.querySelectorAll('.pagination,[class*=paginat],[class*=page-nav],[class*=paging]');"
+      "var words=['>','»','›','sau','tiếp','trang sau','trang tiếp','next'];"
+      "function off(e){return !e||e.disabled||/disabled/.test((e.className||'')+' '+((e.parentElement||{}).className||''))}"
+      'for(var i=0;i<boxes.length;i++){var b=boxes[i];'
+      "var t=b.querySelector('li.active + li a, li.active + li button, .active + a, .active + button, a[rel=next], [aria-label=Next]');"
+      'if(!off(t)){t.click();return true}'
+      "var all=b.querySelectorAll('a,button');for(var j=0;j<all.length;j++){"
+      "var label=(all[j].textContent||'').trim().toLowerCase();"
+      'if(words.indexOf(label)>=0&&!off(all[j])){all[j].click();return true}}}'
+      'return false})()';
+
+  InAppWebViewController? get _web => _view?.webViewController;
+
+  Future<_Page?> load(String url) async {
+    if (_view == null) {
+      _view = HeadlessInAppWebView(
+        initialSize: const Size(393, 850),
+        initialUrlRequest: URLRequest(url: WebUri(url)),
+        initialSettings: InAppWebViewSettings(blockNetworkImage: true),
+      );
+      await _view!.run();
+    } else {
+      await _web?.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await _web?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+    }
+    await _waitStable();
+    return _snapshot(url);
+  }
+
+  /// Bấm nút sang trang của mục lục phân trang bằng script.
+  Future<_Page?> clickNextPage() async {
+    final url = (await _web?.getUrl())?.toString() ?? '';
+    if (await _web?.evaluateJavascript(source: _clickNext) != true) return null;
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await _waitStable();
+    return _snapshot(url);
+  }
+
+  /// Đợi số link và lượng chữ không đổi nữa (tối đa ~20 giây).
+  Future<void> _waitStable() async {
+    var last = '';
+    var same = 0;
+    for (var round = 0; round < 40; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final now = '${await _web?.evaluateJavascript(source: _signature) ?? ''}';
+      same = now.isNotEmpty && now == last ? same + 1 : 0;
+      last = now;
+      if (round >= 5 && same >= 3) return;
+    }
+  }
+
+  Future<_Page?> _snapshot(String url) async {
+    final html = await _web?.evaluateJavascript(
+        source: 'document.documentElement.outerHTML');
+    if (html is! String || html.isEmpty) return null;
+    final now = (await _web?.getUrl())?.toString() ?? url;
+    final uri = Uri.tryParse(now.startsWith('http') ? now : url);
+    return uri == null ? null : _Page(uri, html);
+  }
+
+  Future<void> close() async {
+    await _view?.dispose();
+    _view = null;
   }
 }

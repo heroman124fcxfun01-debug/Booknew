@@ -217,7 +217,10 @@ class WdeController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final toc = await _scraper.scanToc(rawUrl);
+      final toc = await _scraper.scanToc(rawUrl, onProgress: (message) {
+        _statusDetail = message;
+        notifyListeners();
+      });
       updateActiveTabUrl(toc.sourceUrl, title: toc.title);
       _scannedToc = toc;
       _activeBookTitle = toc.title;

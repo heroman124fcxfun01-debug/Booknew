@@ -446,7 +446,7 @@ class WdeOcrSession extends ChangeNotifier {
   Future<void> _runHtml(WdeScanOptions o, String url) async {
     final scraper = WdeHtmlScraper();
     say('Đang đọc mục lục HTML…');
-    final toc = await scraper.scanToc(url);
+    final toc = await scraper.scanToc(url, onProgress: say);
     if (bookTitle.isEmpty) bookTitle = toc.title;
     lastUrl = toc.sourceUrl;
     final have = {
