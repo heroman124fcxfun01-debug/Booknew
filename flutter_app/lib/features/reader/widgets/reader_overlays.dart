@@ -106,7 +106,6 @@ Future<void> showReaderQuickTranslateDialog({
 /// In-Book Search Sheet (Current chapter or Whole book, Vietnamese diacritic-insensitive).
 Future<void> showReaderSearchSheet({
   required BuildContext context,
-  required LibraryBook book,
   required List<LibraryChapterContent> chapters,
   required int currentChapterIndex,
   required void Function(int chapterIndex, int paragraphIndex) onJumpTo,
@@ -273,6 +272,7 @@ Future<void> showReaderSearchSheet({
 /// 3-Tab TOC / Bookmarks / Notes Sheet.
 Future<void> showReaderTocBookmarksNotesSheet({
   required BuildContext context,
+  required LibraryBook book,
   required List<LibraryChapterContent> chapters,
   required int currentChapterIndex,
   required List<ReaderBookmarkItem> bookmarks,

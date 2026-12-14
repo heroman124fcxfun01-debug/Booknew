@@ -279,6 +279,6 @@ class _LiquidDropletPainter extends CustomPainter {
     return oldDelegate.isDark != isDark ||
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.shadowOffset != shadowOffset ||
-      old.corner != corner;
+      oldDelegate.corner != corner;
   }
 }
