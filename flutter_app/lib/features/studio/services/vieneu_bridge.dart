@@ -467,8 +467,8 @@ class VieNeuBridge {
     return Timer.periodic(const Duration(milliseconds: 50), (_) => tick());
   }
 
-  /// Một luồng tạo trước tối đa [_ahead] cụm, một luồng phát lần lượt.
-  static const int _ahead = 4;
+  /// Một luồng tạo trước tối đa [_aheadSeconds] giây, một luồng phát lần lượt.
+  static const double _aheadSeconds = 90;
 
   static Future<void> _speak(Map<String, Object?> a, int generation) async {
     final token = a['token'];
@@ -477,6 +477,10 @@ class VieNeuBridge {
     var closed = false;
     Object? failure;
     Future<void>? producer;
+    // Đo máy tạo nhanh hay chậm để biết cần tạo trước bao nhiêu.
+    var spent = 0.0;
+    var made = 0.0;
+    var buffered = 0.0;
     try {
       await _prepare();
       final narrator = a['voice'] as String? ?? defaultVoice;
@@ -491,7 +495,7 @@ class VieNeuBridge {
         try {
           for (var p = start; p < count; p++) {
             for (final unit in await unitsFor(p)) {
-              while (ready.length >= _ahead &&
+              while (buffered >= _aheadSeconds &&
                   generation == _generation &&
                   !closed) {
                 await _changed();
@@ -499,10 +503,14 @@ class VieNeuBridge {
               if (generation != _generation || closed) return;
               final name = unit.voice ?? narrator;
               final voice = voices[name] ??= await _voice(name);
+              final watch = Stopwatch()..start();
               final file =
                   await _renderAll(unit.say, voice, generation, index++);
               if (file != null) {
                 final seconds = (await file.length() - 44) / 96000;
+                spent += watch.elapsedMilliseconds / 1000;
+                made += seconds;
+                buffered += seconds;
                 ready.add(_Clip(p, unit, file, seconds));
                 _signal();
               }
@@ -518,13 +526,36 @@ class VieNeuBridge {
 
       producer = produce();
       var announced = -1;
+      var dry = true;
+      var told = false;
+      // Số giây (khi phát) cần có sẵn để khỏi ngắt giữa chừng; 0 nếu máy đủ nhanh.
+      double need() {
+        if (made <= 0) return 0;
+        final slow = spent / made * speed;
+        if (slow <= 1) return 0;
+        final want = 40 * (1 - 1 / slow);
+        return want > 20 ? 20 : want;
+      }
+
       while (generation == _generation) {
         if (ready.isEmpty) {
           if (finished) break;
+          dry = true;
           await _changed();
           continue;
         }
+        // Vừa bắt đầu hoặc vừa cạn: gom đủ rồi mới đọc một mạch.
+        if (dry && !finished && buffered / speed < need()) {
+          if (!told) {
+            told = true;
+            _emit('buffering', {'token': token});
+          }
+          await _changed();
+          continue;
+        }
+        dry = false;
         final clip = ready.removeFirst();
+        buffered -= clip.seconds;
         _signal();
         if (clip.paragraph != announced) {
           announced = clip.paragraph;
