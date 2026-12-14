@@ -30,6 +30,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   final _search = TextEditingController();
   bool _searching = false;
 
+  /// Lọc theo loại: '' cả hai, 'text' truyện chữ, 'comic' truyện tranh.
+  String _kindFilter = '';
+
   // Bộ lọc tủ truyện.
   String _shelfKind = '';
   String _shelfSource = '';
@@ -150,8 +153,30 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
   }
 
+  bool _ofKind(bool comic) =>
+      _kindFilter.isEmpty || comic == (_kindFilter == 'comic');
+
+  Widget _kindRow() => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (kind, label) in const [
+              ('', 'Cả hai'),
+              ('text', 'Truyện chữ'),
+              ('comic', 'Truyện tranh'),
+            ])
+              ExtPill(
+                  label: label,
+                  selected: _kindFilter == kind,
+                  onTap: () => setState(() => _kindFilter = kind)),
+          ],
+        ),
+      );
+
   Widget _card({required Widget leading, required String title, required String subtitle,
-      required Widget trailing, VoidCallback? onTap, VoidCallback? onLongPress}) {
+      required Widget trailing, Widget? badge, VoidCallback? onTap, VoidCallback? onLongPress}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
@@ -172,10 +197,18 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                    Text(subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11)),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        if (badge != null) ...[badge, const SizedBox(width: 6)],
+                        Expanded(
+                          child: Text(subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11)),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -187,9 +220,10 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
   }
 
-  String _kind(ExtInfo e) => [
-        e.isComic ? 'Truyện tranh' : e.type == 'chinese_novel' ? 'Truyện Trung' : 'Truyện chữ',
+  String _meta(ExtInfo e, List<String> rest) => [
+        if (e.type == 'chinese_novel') 'Tiếng Trung',
         if (e.nsfw) '18+',
+        ...rest,
       ].join(' · ');
 
   List<Widget> _installedList() {
@@ -204,9 +238,10 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     }
     final list = [
       for (final e in store.ordered)
-        if (_matches('${e.name} ${e.source}')) e,
+        if (_ofKind(e.isComic) && _matches('${e.name} ${e.source}')) e,
     ];
     return [
+      _kindRow(),
       if (list.isEmpty)
         const Padding(
             padding: EdgeInsets.all(24),
@@ -215,7 +250,8 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         _card(
           leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
           title: e.name,
-          subtitle: '${_kind(e)} · ${Uri.tryParse(e.source)?.host ?? e.source}',
+          badge: ExtKindBadge(e.isComic),
+          subtitle: _meta(e, [Uri.tryParse(e.source)?.host ?? e.source]),
           onTap: () => _open(e),
           onLongPress: () => _manage(e),
           trailing: Row(
@@ -255,6 +291,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         ],
       ),
       const SizedBox(height: 10),
+      _kindRow(),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
@@ -273,11 +310,12 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
       else
         for (final e in items)
-          if ((store.showAdult || !e.nsfw) && _matches(e.name))
+          if ((store.showAdult || !e.nsfw) && _ofKind(e.isComic) && _matches(e.name))
             _card(
               leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
               title: e.name,
-              subtitle: '${_kind(e)} · ${e.author} · bản ${e.version}',
+              badge: ExtKindBadge(e.isComic),
+              subtitle: _meta(e, [e.author, 'bản ${e.version}']),
               trailing: _storeButton(e),
             ),
     ];
@@ -308,7 +346,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         id: i.key,
         title: i.title,
         author: i.author.isEmpty ? 'Chưa rõ tác giả' : i.author,
-        sourceType: store.byId(i.extId)?.isComic == true ? 'TRANH' : 'ONLINE',
+        sourceType: store.byId(i.extId)?.isComic == true ? 'TRANH' : 'CHỮ',
         genre: _sourceName(i),
         coverPath: store.coverFile(i),
         chapterCount: i.chapterCount,
@@ -332,6 +370,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     for (final i in _saved) {
       if (_shelfKind == 'online' && !i.online) continue;
       if (_shelfKind == 'favorite' && !i.favorite) continue;
+      if (!_ofKind(store.byId(i.extId)?.isComic == true)) continue;
       if (_shelfSource.isNotEmpty && _sourceName(i) != _shelfSource) continue;
       if (_shelfAuthor.isNotEmpty && i.author != _shelfAuthor) continue;
       if (!_matches('${i.title} ${i.author} ${_sourceName(i)}')) continue;
@@ -464,6 +503,18 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                             label: label,
                             selected: _shelfKind == kind,
                             onTap: () => setState(() => _shelfKind = kind)),
+                        const SizedBox(width: 8),
+                      ],
+                      // Bấm lại lần nữa để bỏ lọc loại.
+                      for (final (kind, label) in const [
+                        ('text', 'Truyện chữ'),
+                        ('comic', 'Truyện tranh'),
+                      ]) ...[
+                        ExtPill(
+                            label: label,
+                            selected: _kindFilter == kind,
+                            onTap: () => setState(() =>
+                                _kindFilter = _kindFilter == kind ? '' : kind)),
                         const SizedBox(width: 8),
                       ],
                     ],

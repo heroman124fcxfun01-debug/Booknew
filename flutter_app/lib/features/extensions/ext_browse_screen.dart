@@ -146,6 +146,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
         child: Column(
           children: [
             ExtHeader(title: widget.ext.name, actions: [
+              ExtKindBadge(widget.ext.isComic),
               if (widget.ext.scripts['genre'] != null)
                 NeoCircleIconButton(
                     onTap: _genres, child: const Icon(Icons.category_rounded, size: 18)),
@@ -404,6 +405,9 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                                           fontSize: 17, fontWeight: FontWeight.w900)),
                                   const SizedBox(height: 4),
                                   Text(item.author, style: const TextStyle(fontSize: 12.5)),
+                                  const SizedBox(height: 4),
+                                  ExtKindBadge(widget.ext.isComic),
+                                  const SizedBox(height: 4),
                                   if (chapters != null)
                                     Text('${chapters.length} chương',
                                         style: const TextStyle(fontSize: 12)),

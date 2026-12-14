@@ -39,6 +39,27 @@ class ExtHeader extends StatelessWidget {
   }
 }
 
+/// Nhãn phân biệt truyện tranh / truyện chữ.
+class ExtKindBadge extends StatelessWidget {
+  const ExtKindBadge(this.comic, {super.key});
+
+  final bool comic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: comic ? const Color(0xFFD32F2F) : const Color(0xFF2B56C5),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(comic ? 'TRANH' : 'CHỮ',
+          style: const TextStyle(
+              color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+    );
+  }
+}
+
 /// Viên chọn (tab).
 class ExtPill extends StatelessWidget {
   const ExtPill({super.key, required this.label, required this.selected, required this.onTap});
