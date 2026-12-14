@@ -9,9 +9,12 @@ import 'ext_store.dart';
 
 /// Thanh tiêu đề có nút quay lại kiểu khối nổi.
 class ExtHeader extends StatelessWidget {
-  const ExtHeader({super.key, required this.title, this.actions = const []});
+  const ExtHeader(
+      {super.key, required this.title, this.titleAction, this.actions = const []});
 
   final String title;
+  /// Nút nhỏ nằm ngay cạnh chữ tiêu đề.
+  final Widget? titleAction;
   final List<Widget> actions;
 
   @override
@@ -27,10 +30,21 @@ class ExtHeader extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+                if (titleAction != null) ...[
+                  const SizedBox(width: 8),
+                  titleAction!,
+                ],
+              ],
+            ),
           ),
           for (final a in actions) ...[const SizedBox(width: 8), a],
         ],

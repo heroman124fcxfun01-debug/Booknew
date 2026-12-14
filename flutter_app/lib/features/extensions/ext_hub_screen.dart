@@ -72,6 +72,61 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
 
   void _openStore() => _switchTab(1);
 
+  Future<void> _checkSources() async {
+    if (store.checking) {
+      store.stopCheck();
+      return;
+    }
+    if (store.installed.isEmpty) {
+      extToast(context, 'Chưa cài nguồn nào để quét.');
+      return;
+    }
+    if (_tab != 0) _switchTab(0);
+    final online = await store.checkSources();
+    if (!mounted) return;
+    if (!online) {
+      extToast(context, 'Mất mạng, chưa quét xong.');
+      return;
+    }
+    final bad = store.installed.where((e) => store.broken.containsKey(e.id));
+    extToast(
+        context,
+        bad.isEmpty
+            ? 'Đã quét ${store.checkDone} nguồn, không thấy lỗi.'
+            : 'Đã quét ${store.checkDone} nguồn, ${bad.length} nguồn đang lỗi.');
+  }
+
+  Widget _redMark(String reason) => IconButton(
+        tooltip: reason,
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.error_rounded, color: Color(0xFFD32F2F), size: 22),
+        onPressed: () => extToast(context, reason),
+      );
+
+  Widget _checkBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        child: Row(
+          children: [
+            const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                store.checkStopping
+                    ? 'Đang dừng…'
+                    : 'Đang quét ${store.checkDone + 1}/${store.checkTotal}: ${store.checkName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            TextButton(onPressed: store.stopCheck, child: const Text('Dừng')),
+          ],
+        ),
+      );
+
   Future<void> _loadRepo(String key, {bool force = false}) async {
     setState(() {
       _repo = key;
@@ -176,7 +231,8 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       );
 
   Widget _card({required Widget leading, required String title, required String subtitle,
-      required Widget trailing, Widget? badge, VoidCallback? onTap, VoidCallback? onLongPress}) {
+      required Widget trailing, Widget? badge, String? problem,
+      VoidCallback? onTap, VoidCallback? onLongPress}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
@@ -209,9 +265,18 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                         ),
                       ],
                     ),
+                    if (problem != null) ...[
+                      const SizedBox(height: 3),
+                      Text(problem,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFFD32F2F))),
+                    ],
                   ],
                 ),
               ),
+              if (problem != null) _redMark(problem),
               trailing,
             ],
           ),
@@ -252,6 +317,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           title: e.name,
           badge: ExtKindBadge(e.isComic),
           subtitle: _meta(e, [Uri.tryParse(e.source)?.host ?? e.source]),
+          problem: store.broken[e.id],
           onTap: () => _open(e),
           onLongPress: () => _manage(e),
           trailing: Row(
@@ -316,6 +382,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
               title: e.name,
               badge: ExtKindBadge(e.isComic),
               subtitle: _meta(e, [e.author, 'bản ${e.version}']),
+              problem: store.broken[e.id],
               trailing: _storeButton(e),
             ),
     ];
@@ -580,7 +647,15 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           animation: store,
           builder: (context, _) => Column(
             children: [
-              ExtHeader(title: 'Thư viện mở rộng', actions: [
+              ExtHeader(
+                  title: 'Thư viện mở rộng',
+                  titleAction: NeoCircleIconButton(
+                    size: 28,
+                    highlighted: store.checking,
+                    onTap: _checkSources,
+                    child: const Icon(Icons.priority_high_rounded, size: 16),
+                  ),
+                  actions: [
                 NeoCircleIconButton(
                   highlighted: _searching,
                   onTap: () => setState(() {
@@ -629,6 +704,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   ],
                 ),
               ),
+              if (store.checking) _checkBar(),
               ExtDownloadBanner(library: widget.library),
               Expanded(
                 child: _tab == 2

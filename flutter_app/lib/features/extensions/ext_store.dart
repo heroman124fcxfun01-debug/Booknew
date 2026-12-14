@@ -15,6 +15,7 @@ import '../library/models/library_models.dart';
 import '../library/state/library_controller.dart';
 import '../../services/background_keeper.dart';
 import '../wde/data/wde_html_scraper.dart';
+import 'ext_health.dart';
 
 /// Hai kho tiện ích VBook có sẵn.
 const kExtRepos = <({String key, String name, String url})>[
@@ -252,6 +253,13 @@ class ExtStore extends ChangeNotifier {
   final Set<String> pinned = {};
   LibraryViewMode shelfView = LibraryViewMode.list;
   ExtJob? job;
+  /// Nguồn quét thấy lỗi: id -> lý do.
+  final Map<String, String> broken = {};
+  bool checking = false;
+  bool _stopCheck = false;
+  int checkDone = 0;
+  int checkTotal = 0;
+  String checkName = '';
   final Map<String, String> _covers = {};
   final Set<String> _coverTried = {};
 
@@ -289,6 +297,7 @@ class ExtStore extends ChangeNotifier {
             Map<String, dynamic>.from(j['reader'] as Map? ?? const {});
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         shelfView = LibraryViewMode.fromStorageKey(j['shelfView'] as String?);
+        broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
         for (final raw in j['items'] as List) {
           final item = ExtItem.fromJson(raw as Map<String, dynamic>);
           shelf[item.key] = item;
@@ -307,6 +316,7 @@ class ExtStore extends ChangeNotifier {
       'reader': readerPrefs,
       'pinned': pinned.toList(),
       'shelfView': shelfView.storageKey,
+      'broken': broken,
       'items': [
         for (final i in shelf.values)
           if (i.favorite || i.online) i.toJson(),
@@ -452,20 +462,74 @@ class ExtStore extends ChangeNotifier {
       ..removeWhere((e) => e.id == full.id)
       ..add(full)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    notifyListeners();
+    await _clearBroken(full.id);
   }
 
   Future<void> saveConfig(ExtInfo ext) async {
     final dir = '${(await _root()).path}/${ext.id}';
     await File('$dir/meta.json').writeAsString(jsonEncode(ext.toJson()));
+    await _clearBroken(ext.id);
   }
 
   Future<void> uninstall(ExtInfo ext) async {
     final dir = Directory('${(await _root()).path}/${ext.id}');
     if (await dir.exists()) await dir.delete(recursive: true);
     installed.removeWhere((e) => e.id == ext.id);
+    await _clearBroken(ext.id);
+  }
+
+  Future<void> _clearBroken(String id) async {
+    if (broken.remove(id) != null) {
+      await saveShelf();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  // -------------------------------------------------------------- quét lỗi
+
+  /// Quét lần lượt mọi nguồn đã cài. Trả về false nếu mất mạng giữa chừng.
+  Future<bool> checkSources() async {
+    if (checking) return true;
+    checking = true;
+    _stopCheck = false;
+    checkDone = 0;
+    checkName = '';
+    final list = ordered;
+    checkTotal = list.length;
+    notifyListeners();
+    final health = ExtHealth(this);
+    try {
+      if (!await health.online()) return false;
+      for (final ext in list) {
+        if (_stopCheck) break;
+        if (byId(ext.id) == null) continue;
+        checkName = ext.name;
+        notifyListeners();
+        final problem = await health.check(ext, () => _stopCheck);
+        if (_stopCheck) break;
+        if (problem == null) {
+          broken.remove(ext.id);
+        } else {
+          if (!await health.online()) return false;
+          broken[ext.id] = problem;
+        }
+        checkDone++;
+        await saveShelf();
+      }
+      return true;
+    } finally {
+      checking = false;
+      notifyListeners();
+    }
+  }
+
+  void stopCheck() {
+    _stopCheck = true;
     notifyListeners();
   }
+
+  bool get checkStopping => checking && _stopCheck;
 
   // ------------------------------------------------------------- chạy script
 
