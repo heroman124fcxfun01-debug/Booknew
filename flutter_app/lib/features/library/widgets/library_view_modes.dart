@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
@@ -112,164 +113,35 @@ void _showBookActionSheet(
   LibraryBook book,
   LibraryBookCallbacks callbacks,
 ) {
-  final neo = context.neo;
-  showNeoFloatingDialog(
-    context: context,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              LibraryBookCoverThumbnail(
-                title: book.title,
-                author: book.author,
-                coverPath: book.coverPath,
-                coverTemplateKey: book.coverTemplateKey,
-                coverAccentArgb: book.coverAccentArgb,
-                width: 40,
-                height: 56,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      book.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      '${book.author} • ${book.sourceType} • ${book.chapterCount} chương',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: neo.inkBorder.withValues(alpha: 0.16)),
-          _MenuSheetTile(
-            icon: Icons.edit_rounded,
-            label: 'Sửa thông tin & bìa sách',
-            color: neo.accentBlue,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              callbacks.onEditBook(book);
-            },
-          ),
-          _MenuSheetTile(
-            icon: Icons.translate_rounded,
-            label: 'Dịch toàn bộ sách',
-            color: BooknewColors.emeraldGreen,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              callbacks.onPreTranslateBook(book);
-            },
-          ),
-          _MenuSheetTile(
-            icon: Icons.auto_fix_high_rounded,
-            label: 'Làm sạch tại chỗ (CleanBook)',
-            color: BooknewColors.cloudAccent,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              callbacks.onCleanBook(book);
-            },
-          ),
-          _MenuSheetTile(
-            icon: Icons.collections_bookmark_rounded,
-            label: 'Thêm vào bộ sưu tập',
-            color: BooknewColors.cobaltBlue,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              callbacks.onAddToCollection(book);
-            },
-          ),
-          _MenuSheetTile(
-            icon: Icons.share_rounded,
-            label: 'Xuất / Chia sẻ sách',
-            color: Theme.of(ctx).colorScheme.onSurface,
-            onTap: () {
-              Navigator.of(ctx).pop();
-              callbacks.onExportBook(book);
-            },
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Đóng'),
-              ),
-              TwoTapDeletePillButton(
-                label: callbacks.deleteLabel,
-                armedLabel: 'Bấm lại để xóa',
-                onConfirmedDelete: () {
-                  Navigator.of(ctx).pop();
-                  callbacks.onDeleteBook(book.id);
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
+  showNeoMenu(context, [
+    NeoMenuItem('Đọc sách', Icons.menu_book_rounded,
+        () => callbacks.onOpenBook(book),
+        color: BooknewColors.cobaltBlue),
+    NeoMenuItem('Sửa', Icons.edit_rounded, () => callbacks.onEditBook(book),
+        color: BooknewColors.cobaltBlue),
+    NeoMenuItem('Dịch sách', Icons.translate_rounded,
+        () => callbacks.onPreTranslateBook(book),
+        color: BooknewColors.cobaltBlue),
+    NeoMenuItem('Làm sạch', Icons.auto_fix_high_rounded,
+        () => callbacks.onCleanBook(book),
+        color: BooknewColors.amberGold),
+    NeoMenuItem('Xuất sách (EPUB) / Chia sẻ', Icons.share_rounded,
+        () => callbacks.onExportBook(book),
+        color: BooknewColors.emeraldGreen),
+    NeoMenuItem('Thêm vào bộ sưu tập', Icons.collections_bookmark_rounded,
+        () => callbacks.onAddToCollection(book),
+        color: BooknewColors.cobaltBlue),
+    NeoMenuItem(callbacks.deleteLabel, Icons.delete_outline_rounded, () {
+      showNeoMenu(context, [
+        NeoMenuItem('Xác nhận: ${callbacks.deleteLabel}',
+            Icons.delete_forever_rounded,
+            () => callbacks.onDeleteBook(book.id),
+            color: BooknewColors.coralRed, tintText: true),
+        NeoMenuItem('Hủy', Icons.close_rounded, () {}),
+      ]);
+    }, color: BooknewColors.coralRed, tintText: true),
+  ]);
 }
-
-class _MenuSheetTile extends StatelessWidget {
-  const _MenuSheetTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 1. LIST VIEW ("Danh sách")
-// -----------------------------------------------------------------------------
-
 class _LibraryListView extends StatelessWidget {
   const _LibraryListView({
     required this.books,

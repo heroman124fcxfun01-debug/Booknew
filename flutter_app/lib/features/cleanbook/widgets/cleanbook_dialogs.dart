@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
@@ -510,58 +511,52 @@ void showCleanbookSaveModeDialog({
 }) {
   showNeoFloatingDialog(
     context: context,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Lưu sách đã làm sạch',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Chọn cách đóng gói và lưu cuốn sách sạch EPUB:',
-            style: TextStyle(
-                fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 14),
-          NeoPrimaryButton(
-            text: 'Lưu & Nhập thẳng vào Thư viện',
-            leadingIcon:
-                const Icon(Icons.auto_stories_rounded, size: 16, color: Colors.white),
-            onTap: () {
-              Navigator.of(ctx).pop();
-              onSelectMode(CleanbookSaveMode.importToLibrary);
-            },
-          ),
-          const SizedBox(height: 8),
-          NeoSurfacePillButton(
-            text: 'Xuất / Chia sẻ tệp EPUB mới',
-            leadingIcon: const Icon(Icons.share_rounded, size: 16),
-            onTap: () {
-              Navigator.of(ctx).pop();
-              onSelectMode(CleanbookSaveMode.saveNewFile);
-            },
-          ),
-          const SizedBox(height: 8),
-          NeoSurfacePillButton(
-            text: 'Chỉ lưu vào Lịch sử xử lý',
-            leadingIcon: const Icon(Icons.save_rounded, size: 16),
-            onTap: () {
-              Navigator.of(ctx).pop();
-              onSelectMode(CleanbookSaveMode.overwriteOriginal);
-            },
-          ),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Hủy'),
-          ),
-        ],
-      ),
-    ),
+    builder: (ctx) {
+      final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      void pick(CleanbookSaveMode mode) {
+        Navigator.of(ctx).pop();
+        onSelectMode(mode);
+      }
+
+      return Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Lưu file EPUB',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 19)),
+            const SizedBox(height: 14),
+            NeoBlockButton(
+              text: 'Lưu thành file mới',
+              icon: Icons.file_copy_rounded,
+              fill: BooknewColors.cobaltBlue,
+              onTap: () => pick(CleanbookSaveMode.saveNewFile),
+            ),
+            const SizedBox(height: 12),
+            NeoBlockButton(
+              text: 'Lưu ghi đè file gốc',
+              icon: Icons.save_as_rounded,
+              fill: isDark ? const Color(0xFF47211B) : const Color(0xFFFDE8E6),
+              foreground:
+                  isDark ? const Color(0xFFFF7A6B) : const Color(0xFFDC2626),
+              onTap: () => pick(CleanbookSaveMode.overwriteOriginal),
+            ),
+            const SizedBox(height: 12),
+            NeoBlockButton(
+              text: 'Lưu vào Thư viện',
+              icon: Icons.auto_stories_rounded,
+              onTap: () => pick(CleanbookSaveMode.importToLibrary),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 

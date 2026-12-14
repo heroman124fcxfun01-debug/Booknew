@@ -240,7 +240,7 @@ class LibraryController extends ChangeNotifier {
     String? savedCoverPath = _books[idx].coverPath;
     if (customCoverPath != null && customCoverPath.isNotEmpty) {
       savedCoverPath = await _repo.copyCoverImageForBook(bookId, customCoverPath);
-    } else if (template != null) {
+    } else if (template != null && !template.keepsImage) {
       savedCoverPath = null;
     }
 
@@ -250,7 +250,9 @@ class LibraryController extends ChangeNotifier {
       genre: genre.trim(),
       readingStatus: readingStatus,
       coverPath: savedCoverPath,
-      clearCoverPath: template != null && customCoverPath == null,
+      clearCoverPath: template != null &&
+          !template.keepsImage &&
+          customCoverPath == null,
       coverTemplateKey: template?.keyName,
       clearCoverTemplate: customCoverPath != null && template == null,
       coverAccentArgb: coverAccentArgb,
@@ -284,8 +286,7 @@ class LibraryController extends ChangeNotifier {
       genre: genre.trim(),
       coverPath: savedCover,
       coverTemplateKey: savedCover == null
-          ? BookCoverTemplate
-              .values[title.hashCode.abs() % BookCoverTemplate.values.length]
+          ? BookCoverTemplate.forTitle(title)
               .keyName
           : null,
       chapterCount: chapters.length.clamp(1, 99999),
@@ -895,7 +896,9 @@ class LibraryController extends ChangeNotifier {
       genre: genre.trim(),
       readingStatus: readingStatus,
       coverPath: savedCover,
-      clearCoverPath: template != null && customCoverPath == null,
+      clearCoverPath: template != null &&
+          !template.keepsImage &&
+          customCoverPath == null,
       coverTemplateKey: template?.keyName,
       clearCoverTemplate: customCoverPath != null && template == null,
       coverAccentArgb: coverAccentArgb,

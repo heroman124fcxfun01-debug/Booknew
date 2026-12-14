@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
@@ -210,7 +211,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'Kết quả làm sạch',
+                                  'Kiểm tra & Lưu',
                                   style: TextStyle(
                                       fontSize: 18, fontWeight: FontWeight.w900),
                                 ),
@@ -224,19 +225,16 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                               ],
                             ),
                           ),
-                          SizedBox(
-                            width: 104,
-                            child: NeoSurfacePillButton(
-                              text: 'Metadata',
-                              height: 32,
-                              leadingIcon: Icon(Icons.edit_rounded,
-                                  size: 13, color: cs.primary),
-                              onTap: () => showCleanbookMetadataDialog(
-                                context: context,
-                                initialMetadata: meta,
-                                confirmButtonLabel: 'Cập nhật',
-                                onConfirm: c.updateReviewMetadata,
-                              ),
+                          NeoBlockButton(
+                            text: 'Metadata',
+                            icon: Icons.edit_rounded,
+                            fill: BooknewColors.cobaltBlue,
+                            height: 38,
+                            onTap: () => showCleanbookMetadataDialog(
+                              context: context,
+                              initialMetadata: meta,
+                              confirmButtonLabel: 'Cập nhật',
+                              onConfirm: c.updateReviewMetadata,
                             ),
                           ),
                         ],
@@ -425,30 +423,17 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                               ],
                             ),
                             ...spelling.map((fix) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 7),
-                                  child: NeoCard(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    child: CheckboxListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      activeColor: BooknewColors.coralRed,
-                                      value: fix.selected,
-                                      onChanged: (_) =>
-                                          c.toggleGroupedSpelling(fix.id),
-                                      title: Text(
-                                        '${fix.wrongWord}  →  ${fix.correctWord}  (×${fix.occurrenceCount})',
-                                        style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w800),
-                                      ),
-                                      subtitle: Text(
+                                  key: ValueKey(fix.id),
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _SpellingCard(
+                                    wrong: fix.wrongWord,
+                                    right: fix.correctWord,
+                                    count: fix.occurrenceCount,
+                                    detail:
                                         '${fix.sourceLabel} · ${fix.sampleContext}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                    ),
+                                    selected: fix.selected,
+                                    onToggle: () =>
+                                        c.toggleGroupedSpelling(fix.id),
                                   ),
                                 )),
                             const SizedBox(height: 8),
@@ -696,12 +681,11 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: NeoPrimaryButton(
+                            child: NeoBlockButton(
                               text: c.isSaving ? 'Đang lưu…' : 'Lưu',
                               enabled: !c.isSaving,
-                              height: 46,
-                              leadingIcon: const Icon(Icons.save_rounded,
-                                  size: 17, color: Colors.white),
+                              fill: BooknewColors.cobaltBlue,
+                              icon: Icons.save_rounded,
                               onTap: () => showCleanbookSaveModeDialog(
                                 context: context,
                                 onSelectMode: (mode) async {
@@ -724,11 +708,9 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: NeoSurfacePillButton(
+                            child: NeoBlockButton(
                               text: 'Sửa tiếp',
-                              height: 46,
-                              leadingIcon: Icon(Icons.edit_note_rounded,
-                                  size: 18, color: cs.primary),
+                              icon: Icons.edit_note_rounded,
                               onTap: _showContinueEditModeChoice,
                             ),
                           ),
@@ -807,6 +789,99 @@ class _ReviewFilterChip extends StatelessWidget {
               ? BooknewColors.neoInkLight
               : Theme.of(context).colorScheme.onSurface,
         ),
+      ),
+    );
+  }
+}
+
+class _SpellingCard extends StatefulWidget {
+  const _SpellingCard({
+    required this.wrong,
+    required this.right,
+    required this.count,
+    required this.detail,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final String wrong;
+  final String right;
+  final int count;
+  final String detail;
+  final bool selected;
+  final VoidCallback onToggle;
+
+  @override
+  State<_SpellingCard> createState() => _SpellingCardState();
+}
+
+class _SpellingCardState extends State<_SpellingCard> {
+  bool _open = false;
+
+  Widget _chip(String text, Color fill, Color ink) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: neoRaised(context, color: fill, radius: 99),
+        child: Text(text, style: TextStyle(fontSize: 12.5, color: ink)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: neoRaised(context, radius: 18),
+      child: Row(
+        children: [
+          NeoDropletButton(
+            icon: _open
+                ? Icons.expand_less_rounded
+                : Icons.expand_more_rounded,
+            size: 34,
+            iconColor: BooknewColors.amberGold,
+            onTap: () => setState(() => _open = !_open),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _open = !_open),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _chip(widget.wrong, BooknewColors.coralRedSoft,
+                          BooknewColors.coralRed),
+                      _chip('${widget.count} lần', context.neo.secondaryPaper,
+                          Theme.of(context).colorScheme.onSurfaceVariant),
+                      Text('→ ${widget.right}',
+                          style: const TextStyle(
+                              fontSize: 14,
+                              color: BooknewColors.cobaltBlue)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    widget.detail,
+                    maxLines: _open ? 8 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Checkbox(
+            value: widget.selected,
+            shape: const CircleBorder(),
+            activeColor: BooknewColors.coralRed,
+            onChanged: (_) => widget.onToggle(),
+          ),
+        ],
       ),
     );
   }

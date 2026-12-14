@@ -77,26 +77,61 @@ enum LibraryViewMode {
   }
 }
 
+/// Mẫu bìa như bản Kotlin: [keepsImage] phủ khung lên ảnh cũ, còn lại vẽ mới.
 enum BookCoverTemplate {
-  classicArchival('classic_archival', 'Cổ điển', Color(0xFF1B2845), Color(0xFF3E5C76)),
-  swissPoster('swiss_poster', 'Thụy Sĩ', Color(0xFF1D5CD6), Color(0xFF0E2C6E)),
-  editorialSepia('editorial_sepia', 'Giấy cổ', Color(0xFF8B5E34), Color(0xFF4A2E14)),
-  botanicalGreen('botanical_green', 'Rừng xanh', Color(0xFF1F6F54), Color(0xFF0D3B2C)),
-  crimsonCloth('crimson_cloth', 'Bìa vải đỏ', Color(0xFF991B1B), Color(0xFF450A0A)),
-  midnightInk('midnight_ink', 'Đêm mực', Color(0xFF27272A), Color(0xFF09090B));
+  frame('photo_classic_frame', 'Khung ảnh', 0xFF2B241E, 0xFFE3C07B, true),
+  bottomBand('photo_bottom_band', 'Dải đáy', 0xFF1F2A38, 0xFFE86A33, true),
+  plaque('photo_frosted_plaque', 'Thẻ nổi', 0xFFF7F2E8, 0xFF2E5A4C, true),
+  magazine('photo_magazine_top', 'Tạp chí', 0xFF1C2331, 0xFFD9463E, true),
+  hardcover3d('photo_3d_hardcover', 'Bìa 3D', 0xFF231D1A, 0xFFD9A648, true),
+  floating3d('photo_3d_floating_card', 'Nổi 3D', 0xFF1A2230, 0xFF56CCF2, true),
+  poster('photo_cinema_poster', 'Poster', 0xFF14161D, 0xFFF2C94C, true),
+  royal('photo_gold_royal', 'Hoàng kim', 0xFF2A1C16, 0xFFE5B84B, true),
+  gallery('photo_polaroid_gallery', 'Triển lãm', 0xFFF5EFE4, 0xFF7A3E24, true),
+  slipcase3d(
+      'photo_3d_collector_slipcase', 'Hộp 3D', 0xFF1D2A27, 0xFFD9AE5F, true),
+  crystal3d('photo_3d_crystal_prism', 'Kính 3D', 0xFF161E2E, 0xFF7DD3FC, true),
+  classicPaper('classic_paper', 'Cổ điển', 0xFFF3E6CE, 0xFF7A3E24, false),
+  minimal('modern_minimal', 'Tối giản', 0xFF1F2733, 0xFFE86A33, false),
+  mystic('mystic_warm', 'Huyền huyễn', 0xFF2B1C24, 0xFFD9A648, false),
+  literary('elegant_literary', 'Văn học', 0xFFEAF0EA, 0xFF2E5A4C, false),
+  leather('handcrafted_leather', 'Bìa da', 0xFF5A2B1D, 0xFFE3C07B, false),
+  tome3d('collector_3d_gilded_tome', 'Cổ thư 3D', 0xFF17362D, 0xFFE5BE67, false),
+  relief3d(
+      'sculpted_3d_relief_edition', 'Phù điêu 3D', 0xFF1E293B, 0xFFE6A95C, false);
 
-  const BookCoverTemplate(this.keyName, this.label, this.topColor, this.bottomColor);
+  const BookCoverTemplate(
+      this.keyName, this.label, this.swatchHex, this.accentHex, this.keepsImage);
   final String keyName;
   final String label;
-  final Color topColor;
-  final Color bottomColor;
+  final int swatchHex;
+  final int accentHex;
+  final bool keepsImage;
+
+  Color get swatch => Color(swatchHex);
+  Color get accent => Color(accentHex);
+
+  /// Mẫu vẽ mới mặc định cho sách không có ảnh bìa.
+  static BookCoverTemplate forTitle(String title) {
+    final drawn = values.where((t) => !t.keepsImage).toList();
+    return drawn[title.hashCode.abs() % drawn.length];
+  }
+
+  static const _legacy = {
+    'classic_archival': minimal,
+    'swiss_poster': minimal,
+    'editorial_sepia': classicPaper,
+    'botanical_green': tome3d,
+    'crimson_cloth': leather,
+    'midnight_ink': mystic,
+  };
 
   static BookCoverTemplate? fromKey(String? key) {
     if (key == null || key.isEmpty) return null;
     for (final t in values) {
       if (t.keyName == key) return t;
     }
-    return null;
+    return _legacy[key];
   }
 }
 

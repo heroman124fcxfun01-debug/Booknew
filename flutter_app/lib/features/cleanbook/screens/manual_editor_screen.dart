@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../../library/models/library_models.dart';
@@ -103,6 +104,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
   final TextEditingController _bulkFindCtrl = TextEditingController();
   final TextEditingController _bulkReplaceCtrl = TextEditingController();
   bool _bulkWholeBook = true;
+  bool _bulkOpen = true;
 
   // Find & Replace overlay
   final TextEditingController _searchFindCtrl = TextEditingController();
@@ -912,6 +914,10 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       return;
     }
 
+    _openSaveModeDialog();
+  }
+
+  void _openSaveModeDialog() {
     showCleanbookSaveModeDialog(
       context: context,
       onSelectMode: (mode) async {
@@ -933,6 +939,257 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
     );
   }
 
+  void _openMoreMenu() {
+    showNeoMenu(context, [
+      NeoMenuItem('So sánh bản gốc', Icons.compare_rounded, () {
+        _commitInlineParagraphEdit();
+        setState(() {
+          _isCompareMode = !_isCompareMode;
+          if (_isCompareMode) _isEditMode = false;
+        });
+      }),
+      NeoMenuItem(
+          'Tăng cỡ chữ',
+          Icons.text_increase_rounded,
+          () => setState(() => _fontSize = (_fontSize + 1.5).clamp(13, 28))),
+      NeoMenuItem(
+          'Giảm cỡ chữ',
+          Icons.text_decrease_rounded,
+          () => setState(() => _fontSize = (_fontSize - 1.5).clamp(13, 28))),
+      NeoMenuItem(
+          _readingMode == ManualReadingMode.verticalScroll
+              ? 'Chuyển chế độ Lướt ngang'
+              : 'Chuyển chế độ Cuộn dọc',
+          Icons.swap_horiz_rounded,
+          () => setState(() {
+                _readingMode = _readingMode == ManualReadingMode.verticalScroll
+                    ? ManualReadingMode.horizontalSwipe
+                    : ManualReadingMode.verticalScroll;
+              })),
+      NeoMenuItem('Sửa Metadata sách', Icons.edit_rounded, () {
+        showCleanbookMetadataDialog(
+          context: context,
+          initialMetadata: _metadata,
+          confirmButtonLabel: 'Cập nhật',
+          onConfirm: (m) => setState(() {
+            _metadata = m;
+            _hasUnsavedChanges = true;
+          }),
+        );
+      }),
+      if (widget.libraryBookId == null)
+        NeoMenuItem('Lưu bản nháp', Icons.save_outlined, () async {
+          await widget.cleanbookController.saveChaptersOutput(
+            chapters: _chapters,
+            metadata: _metadata,
+            mode: CleanbookSaveMode.historyOnly,
+            sourceFilePath: widget.sourceFilePath,
+            sourceType: widget.sourceType,
+            isDraft: true,
+          );
+          _hasUnsavedChanges = false;
+          _showToast('Đã lưu bản nháp');
+        }),
+    ]);
+  }
+
+  void _applyLibraryRules() {
+    final rules = widget.cleanbookController.errorMemoryRules;
+    if (rules.isEmpty) {
+      _showToast('Thư viện thay thế đang trống');
+      return;
+    }
+    _commitInlineParagraphEdit();
+    _pushUndo('Thay bằng Thư viện thay thế');
+    var count = 0;
+    for (var ci = 0; ci < _chapters.length; ci++) {
+      final paras = List<String>.from(_chapters[ci].currentParagraphs);
+      for (var pi = 0; pi < paras.length; pi++) {
+        for (final rule in rules) {
+          final found = rule.wrongText.allMatches(paras[pi]).length;
+          if (found == 0) continue;
+          count += found;
+          paras[pi] = paras[pi].replaceAll(rule.wrongText, rule.correctText);
+        }
+      }
+      _chapters[ci] = _chapters[ci].copyWith(currentParagraphs: paras);
+    }
+    setState(() {});
+    _showToast('Đã thay thế $count vị trí bằng Thư viện');
+  }
+
+  Future<void> _openRuleLibrary() async {
+    final c = widget.cleanbookController;
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => AnimatedBuilder(
+        animation: c,
+        builder: (ctx, _) => ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text('Thư viện thay thế (${c.errorMemoryRules.length})',
+                  style: const TextStyle(fontSize: 17)),
+              const SizedBox(height: 8),
+              for (final rule in c.errorMemoryRules)
+                Row(
+                  children: [
+                    Expanded(
+                        child:
+                            Text('${rule.wrongText} → ${rule.correctText}')),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                      onPressed: () => c.deleteErrorMemoryRule(rule.id),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 8),
+              NeoBlockButton(
+                text: 'Nhập từ tệp JSON',
+                icon: Icons.file_open_rounded,
+                height: 42,
+                onTap: c.importErrorMemoryJson,
+              ),
+              const SizedBox(height: 10),
+              NeoBlockButton(
+                text: 'Xuất ra tệp JSON',
+                icon: Icons.ios_share_rounded,
+                height: 42,
+                onTap: c.exportErrorMemoryJson,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget _bulkField(TextEditingController ctrl, String hint) => Container(
+        decoration:
+            neoRaised(context, color: _sepiaBg, radius: 12),
+        child: TextField(
+          controller: ctrl,
+          style: const TextStyle(fontSize: 13, color: _sepiaInk),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: false,
+            hintText: hint,
+            hintStyle: const TextStyle(color: _sepiaSubtle),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+          ),
+        ),
+      );
+
+  Widget _buildBulkCard() {
+    final ruleCount = widget.cleanbookController.errorMemoryRules.length;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 8, 12, 4),
+      padding: const EdgeInsets.all(10),
+      decoration: neoRaised(context, color: _sepiaActivePara, radius: 18),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Thay thế hàng loạt',
+                    style: TextStyle(fontSize: 14, color: _sepiaInk)),
+              ),
+              NeoBlockButton(
+                text: 'Thư viện ($ruleCount)',
+                height: 32,
+                onTap: _openRuleLibrary,
+              ),
+              const SizedBox(width: 8),
+              NeoBlockButton(
+                icon: _bulkOpen
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                height: 32,
+                onTap: () => setState(() => _bulkOpen = !_bulkOpen),
+              ),
+            ],
+          ),
+          if (_bulkOpen) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                    child: _bulkField(_bulkFindCtrl, 'Ô nhập từ lỗi...')),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(Icons.arrow_forward_rounded,
+                      size: 16, color: _sepiaSubtle),
+                ),
+                Expanded(
+                    child:
+                        _bulkField(_bulkReplaceCtrl, 'Thay thế thành...')),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                NeoBlockButton(
+                  text: _bulkWholeBook ? 'Cả sách' : 'Chương',
+                  height: 38,
+                  onTap: () =>
+                      setState(() => _bulkWholeBook = !_bulkWholeBook),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: NeoBlockButton(
+                    text: 'Thay hàng loạt',
+                    fill: BooknewColors.cobaltBlue,
+                    height: 38,
+                    onTap: () => _applyBulkReplace(
+                      _bulkFindCtrl.text,
+                      _bulkReplaceCtrl.text,
+                      wholeBook: _bulkWholeBook,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: NeoBlockButton(
+                    text: 'Lưu thư viện',
+                    height: 38,
+                    onTap: () async {
+                      final added = await widget.cleanbookController
+                          .memorizeErrorPairs([
+                        (_bulkFindCtrl.text, _bulkReplaceCtrl.text)
+                      ]);
+                      if (!mounted) return;
+                      setState(() {});
+                      _showToast(added > 0
+                          ? 'Đã lưu vào Thư viện thay thế'
+                          : 'Chưa lưu: từ trống hoặc đã có');
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: NeoBlockButton(
+                text: 'Thay thế toàn bộ với Thư viện thay thế ($ruleCount)',
+                height: 40,
+                onTap: _applyLibraryRules,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chapter = _currentChapter;
@@ -941,106 +1198,122 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top Sepia Editor Toolbar
+            // Thanh công cụ khối nổi
             Container(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              width: double.infinity,
+              color: _sepiaCard,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Row(
+                  children: [
+                    NeoBlockButton(
+                      icon: Icons.menu_rounded,
+                      height: 42,
+                      radius: 12,
+                      onTap: _openTocSheet,
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      text: 'Lưu',
+                      fill: BooknewColors.cobaltBlue,
+                      height: 42,
+                      radius: 12,
+                      onTap: _handleSavePressed,
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      icon: Icons.save_as_rounded,
+                      height: 42,
+                      radius: 12,
+                      onTap: () {
+                        _commitInlineParagraphEdit();
+                        _openSaveModeDialog();
+                      },
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      icon: Icons.home_rounded,
+                      height: 42,
+                      radius: 12,
+                      onTap: () {
+                        _commitInlineParagraphEdit();
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
+                      },
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      icon: Icons.undo_rounded,
+                      height: 42,
+                      radius: 12,
+                      enabled: _undoStack.isNotEmpty,
+                      onTap: _performUndo,
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      text: 'Sửa',
+                      fill: _isEditMode ? BooknewColors.cobaltBlue : null,
+                      height: 42,
+                      radius: 12,
+                      onTap: () {
+                        _commitInlineParagraphEdit();
+                        setState(() {
+                          _isEditMode = !_isEditMode;
+                          if (_isEditMode) _isCompareMode = false;
+                        });
+                      },
+                    ),
+                    const SizedBox(width: 9),
+                    NeoBlockButton(
+                      text: 'Khoảng trắng',
+                      icon: Icons.auto_fix_high_rounded,
+                      fill: BooknewColors.amberGold,
+                      height: 42,
+                      radius: 12,
+                      onTap: _openSpacingRepairScanner,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Dòng vị trí chương và công cụ phụ
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 0, 4, 4),
               decoration: const BoxDecoration(
                 color: _sepiaCard,
                 border: Border(
-                  bottom: BorderSide(color: _sepiaDivider, width: 1.2),
-                ),
+                    bottom: BorderSide(color: _sepiaDivider, width: 1.2)),
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Quay lại',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 17, color: _sepiaInk),
-                    onPressed: () {
-                      _commitInlineParagraphEdit();
-                      Navigator.of(context).pop();
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Mục lục & Dấu trang',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.menu_book_rounded,
-                        size: 19, color: _sepiaInk),
-                    onPressed: _openTocSheet,
-                  ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _metadata.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: _sepiaInk,
-                          ),
-                        ),
-                        Text(
-                          '${chapter.title} (${_chapterIndex + 1}/${_chapters.length})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: _sepiaSubtle,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      '${_chapterIndex + 1}/${_chapters.length} · ${chapter.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: _sepiaInk),
                     ),
                   ),
-                  _SepiaToolChip(
-                    label: 'Sửa',
-                    active: _isEditMode,
-                    onTap: () {
-                      _commitInlineParagraphEdit();
-                      setState(() {
-                        _isEditMode = !_isEditMode;
-                        if (_isEditMode) _isCompareMode = false;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 4),
-                  _SepiaToolChip(
-                    label: 'So sánh',
-                    active: _isCompareMode,
-                    onTap: () {
-                      _commitInlineParagraphEdit();
-                      setState(() {
-                        _isCompareMode = !_isCompareMode;
-                        if (_isCompareMode) _isEditMode = false;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 4),
+                  if (_isEditMode)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: neoRaised(context,
+                          color: BooknewColors.amberGold, radius: 99),
+                      child: const Text('Đang sửa',
+                          style:
+                              TextStyle(fontSize: 11, color: Colors.black87)),
+                    ),
                   IconButton(
                     tooltip: 'Tìm & Thay thế',
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.search_rounded,
-                      size: 19,
-                      color: _showSearchBar ? _sepiaAccent : _sepiaInk,
-                    ),
+                    icon: Icon(Icons.search_rounded,
+                        size: 19,
+                        color: _showSearchBar ? _sepiaAccent : _sepiaInk),
                     onPressed: () =>
                         setState(() => _showSearchBar = !_showSearchBar),
-                  ),
-                  IconButton(
-                    tooltip: 'Hoàn tác (Undo)',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.undo_rounded,
-                      size: 19,
-                      color: _undoStack.isEmpty
-                          ? _sepiaDivider
-                          : _sepiaInk,
-                    ),
-                    onPressed: _performUndo,
                   ),
                   IconButton(
                     tooltip: _isSpeaking ? 'Dừng đọc' : 'Đọc đoạn đang chọn',
@@ -1054,89 +1327,12 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                     ),
                     onPressed: _toggleSpeakActiveParagraph,
                   ),
-                  _SepiaToolChip(
-                    label: 'Lưu',
-                    active: true,
-                    onTap: _handleSavePressed,
-                  ),
-                  PopupMenuButton<String>(
+                  IconButton(
+                    tooltip: 'Tùy chọn khác',
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.more_vert_rounded,
                         size: 19, color: _sepiaInk),
-                    onSelected: (v) async {
-                      switch (v) {
-                        case 'spacing':
-                          await _openSpacingRepairScanner();
-                          break;
-                        case 'font_inc':
-                          setState(() => _fontSize = (_fontSize + 1.5).clamp(13, 28));
-                          break;
-                        case 'font_dec':
-                          setState(() => _fontSize = (_fontSize - 1.5).clamp(13, 28));
-                          break;
-                        case 'mode':
-                          setState(() {
-                            _readingMode = _readingMode ==
-                                    ManualReadingMode.verticalScroll
-                                ? ManualReadingMode.horizontalSwipe
-                                : ManualReadingMode.verticalScroll;
-                          });
-                          break;
-                        case 'meta':
-                          showCleanbookMetadataDialog(
-                            context: context,
-                            initialMetadata: _metadata,
-                            confirmButtonLabel: 'Cập nhật',
-                            onConfirm: (m) => setState(() {
-                              _metadata = m;
-                              _hasUnsavedChanges = true;
-                            }),
-                          );
-                          break;
-                        case 'save_draft':
-                          await widget.cleanbookController.saveChaptersOutput(
-                            chapters: _chapters,
-                            metadata: _metadata,
-                            mode: CleanbookSaveMode.overwriteOriginal,
-                            sourceFilePath: widget.sourceFilePath,
-                            sourceType: widget.sourceType,
-                            isDraft: true,
-                          );
-                          _hasUnsavedChanges = false;
-                          _showToast('Đã lưu bản nháp');
-                          break;
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'spacing',
-                        child: Text('Quét & sửa lỗi khoảng trắng'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'font_inc',
-                        child: Text('Tăng cỡ chữ (A+)'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'font_dec',
-                        child: Text('Giảm cỡ chữ (A-)'),
-                      ),
-                      PopupMenuItem(
-                        value: 'mode',
-                        child: Text(
-                          _readingMode == ManualReadingMode.verticalScroll
-                              ? 'Chuyển chế độ Lướt ngang'
-                              : 'Chuyển chế độ Cuộn dọc',
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'meta',
-                        child: Text('Chỉnh sửa Metadata sách'),
-                      ),
-                      if (widget.libraryBookId == null)
-                        const PopupMenuItem(
-                          value: 'save_draft',
-                          child: Text('Lưu bản nháp vào Cleanbook'),
-                        ),
-                    ],
+                    onPressed: _openMoreMenu,
                   ),
                 ],
               ),
@@ -1272,64 +1468,8 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                 ),
               ),
 
-            // Bulk Quick Replace Panel (visible in Edit Mode)
-            if (_isEditMode && !_showSearchBar)
-              Container(
-                padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
-                decoration: const BoxDecoration(
-                  color: _sepiaActivePara,
-                  border: Border(
-                      bottom: BorderSide(color: _sepiaDivider, width: 1)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _bulkFindCtrl,
-                        style: const TextStyle(fontSize: 12, color: _sepiaInk),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: 'Tìm nhanh…',
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: TextField(
-                        controller: _bulkReplaceCtrl,
-                        style: const TextStyle(fontSize: 12, color: _sepiaInk),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: 'Đổi thành…',
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _SepiaToolChip(
-                      label: _bulkWholeBook ? 'Sách' : 'Chương',
-                      active: false,
-                      onTap: () =>
-                          setState(() => _bulkWholeBook = !_bulkWholeBook),
-                    ),
-                    const SizedBox(width: 4),
-                    _SepiaToolChip(
-                      label: 'Đổi',
-                      active: true,
-                      onTap: () => _applyBulkReplace(
-                        _bulkFindCtrl.text,
-                        _bulkReplaceCtrl.text,
-                        wholeBook: _bulkWholeBook,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            // Thẻ thay thế hàng loạt
+            if (_isEditMode && !_showSearchBar) _buildBulkCard(),
 
             // Main Reading / Editing / Compare Body
             Expanded(
@@ -1361,13 +1501,12 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
               ),
               child: Row(
                 children: [
-                  TextButton.icon(
-                    onPressed: _chapterIndex > 0
-                        ? () => _jumpToChapter(_chapterIndex - 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                    label: const Text('Chương trước',
-                        style: TextStyle(fontSize: 11.5)),
+                  NeoBlockButton(
+                    text: 'Chương trước',
+                    icon: Icons.chevron_left_rounded,
+                    height: 40,
+                    enabled: _chapterIndex > 0,
+                    onTap: () => _jumpToChapter(_chapterIndex - 1),
                   ),
                   Expanded(
                     child: Text(
@@ -1375,18 +1514,16 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
                         color: _sepiaSubtle,
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _chapterIndex + 1 < _chapters.length
-                        ? () => _jumpToChapter(_chapterIndex + 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    label: const Text('Chương sau',
-                        style: TextStyle(fontSize: 11.5)),
+                  NeoBlockButton(
+                    text: 'Chương sau',
+                    icon: Icons.chevron_right_rounded,
+                    height: 40,
+                    enabled: _chapterIndex + 1 < _chapters.length,
+                    onTap: () => _jumpToChapter(_chapterIndex + 1),
                   ),
                 ],
               ),

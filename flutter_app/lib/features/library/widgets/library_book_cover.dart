@@ -58,18 +58,15 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
         coverPath!.isNotEmpty &&
         File(coverPath!).existsSync();
 
-    final template = BookCoverTemplate.fromKey(coverTemplateKey) ??
-        BookCoverTemplate.values[title.hashCode.abs() % BookCoverTemplate.values.length];
-    final topColor = coverAccentArgb != null
-        ? Color(coverAccentArgb!)
-        : template.topColor;
-    final bottomColor = coverAccentArgb != null
-        ? Color.lerp(Color(coverAccentArgb!), Colors.black, 0.45)!
-        : template.bottomColor;
-
-    final initial = title.trim().isNotEmpty
-        ? title.trim().characters.first.toUpperCase()
-        : 'S';
+    final chosen = BookCoverTemplate.fromKey(coverTemplateKey);
+    final framed = chosen != null && chosen.keepsImage;
+    final drawn =
+        chosen != null && !framed ? chosen : BookCoverTemplate.forTitle(title);
+    final tint = coverAccentArgb != null ? Color(coverAccentArgb!) : null;
+    final Widget base = hasFile
+        ? Image.file(File(coverPath!), fit: BoxFit.cover)
+        : BookCoverArt(
+            template: drawn, title: title, author: author, tint: tint);
 
     return Padding(
       padding: const EdgeInsets.only(right: 2, bottom: 2),
@@ -86,128 +83,295 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
               blurRadius: 0,
             ),
           ],
-          gradient: hasFile
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [topColor, bottomColor],
-                ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: hasFile
-            ? Image.file(
-                File(coverPath!),
-                fit: BoxFit.cover,
-                width: width,
-                height: height,
-              )
-            : _TemplateCoverArt(
+        child: framed
+            ? BookCoverArt(
+                template: chosen!,
                 title: title,
                 author: author,
-                initial: initial,
-                compact: !showFullTypography && width < 82,
-              ),
+                tint: tint,
+                image: base)
+            : base,
       ),
     );
   }
 }
 
-class _TemplateCoverArt extends StatelessWidget {
-  const _TemplateCoverArt({
+/// Vẽ bìa trên khung chuẩn 200x290 rồi co giãn theo chỗ hiển thị.
+class BookCoverArt extends StatelessWidget {
+  const BookCoverArt({
+    super.key,
+    required this.template,
     required this.title,
     required this.author,
-    required this.initial,
-    required this.compact,
+    this.tint,
+    this.image,
   });
 
+  final BookCoverTemplate template;
   final String title;
   final String author;
-  final String initial;
-  final bool compact;
+  final Color? tint;
+  final Widget? image;
 
   @override
   Widget build(BuildContext context) {
-    if (compact) {
-      return Stack(
-        children: [
-          Positioned(
-            right: -6,
-            top: -6,
-            child: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.14),
-              ),
-            ),
-          ),
-          Center(
-            child: Text(
-              initial,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(width: 200, height: 290, child: _art()),
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFF6DF9F).withValues(alpha: 0.9),
-                ),
-              ),
-              const Spacer(),
-              Container(
-                width: 18,
-                height: 2,
-                color: Colors.white.withValues(alpha: 0.45),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
+  Widget _title(Color color,
+          {double size = 22, TextAlign align = TextAlign.center}) =>
+      Text(title,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          textAlign: align,
+          style: TextStyle(
+              fontFamily: 'Literata',
+              fontSize: size,
               height: 1.2,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              color: color));
+
+  Widget _author(Color color) => Text(author,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontFamily: 'Literata', fontSize: 12, color: color));
+
+  Widget _art() {
+    final accent = tint ?? template.accent;
+    final back = template.swatch;
+    final light = back.computeLuminance() > 0.5;
+    final ink = light ? const Color(0xFF2A211B) : const Color(0xFFF6EBD6);
+    Widget framedImage(EdgeInsets pad, {Color? border, double turn = 0}) =>
+        Padding(
+          padding: pad,
+          child: Transform.rotate(
+            angle: turn,
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: border ?? accent, width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black54,
+                      blurRadius: 10,
+                      offset: Offset(5, 7)),
+                ],
+              ),
+              child: SizedBox.expand(child: image),
             ),
           ),
-          const SizedBox(height: 5),
-          Container(width: 26, height: 1.8, color: const Color(0xFFE6C880)),
-          if (author.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              author,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9.5,
-                color: Colors.white.withValues(alpha: 0.85),
+        );
+    Widget caption(Color color) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _title(color, size: 17),
+            const SizedBox(height: 3),
+            _author(color),
+          ],
+        );
+    Widget boxed(Widget image, {Color? fill, bool top = false}) => Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            Positioned(
+              left: top ? 0 : 12,
+              right: top ? 0 : 12,
+              top: top ? 0 : null,
+              bottom: top ? null : 12,
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: (fill ?? back).withValues(alpha: 0.92),
+                  border: Border(left: BorderSide(color: accent, width: 5)),
+                ),
+                child: caption(ink),
               ),
             ),
           ],
-        ],
-      ),
-    );
+        );
+    Widget mounted(double imageHeight, EdgeInsets pad, {double turn = 0}) =>
+        ColoredBox(
+          color: back,
+          child: Column(
+            children: [
+              SizedBox(
+                  height: imageHeight,
+                  child: framedImage(pad, turn: turn)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Center(child: caption(ink)),
+                ),
+              ),
+            ],
+          ),
+        );
+    Widget drawn({
+      required List<Color> colors,
+      required Color text,
+      IconData? emblem,
+      bool border = true,
+      bool spine = false,
+      CrossAxisAlignment align = CrossAxisAlignment.center,
+    }) =>
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: colors),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (spine)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 18,
+                  child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.35)),
+                ),
+              if (border)
+                Container(
+                  margin: EdgeInsets.fromLTRB(spine ? 26 : 12, 12, 12, 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: accent, width: 1.6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(spine ? 34 : 22, 26, 22, 24),
+                child: Column(
+                  crossAxisAlignment: align,
+                  children: [
+                    if (emblem != null)
+                      Icon(emblem, color: accent, size: 34),
+                    const SizedBox(height: 18),
+                    _title(text,
+                        align: align == CrossAxisAlignment.start
+                            ? TextAlign.left
+                            : TextAlign.center),
+                    const Spacer(),
+                    Container(width: 60, height: 2.5, color: accent),
+                    const SizedBox(height: 8),
+                    _author(text),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+    final deep = Color.lerp(tint ?? back, Colors.black, 0.45)!;
+    final base = tint == null ? back : Color.lerp(tint, Colors.black, 0.2)!;
+
+    return switch (template) {
+      BookCoverTemplate.frame => ColoredBox(
+          color: back, child: framedImage(const EdgeInsets.all(14))),
+      BookCoverTemplate.bottomBand => Column(
+          children: [
+            Expanded(child: SizedBox.expand(child: image)),
+            Container(height: 4, color: accent),
+            Container(
+                width: double.infinity,
+                color: back,
+                padding: const EdgeInsets.all(10),
+                child: caption(ink)),
+          ],
+        ),
+      BookCoverTemplate.plaque => boxed(image!),
+      BookCoverTemplate.magazine => boxed(image!, top: true),
+      BookCoverTemplate.hardcover3d => ColoredBox(
+          color: back,
+          child: Row(
+            children: [
+              Container(width: 18, color: accent.withValues(alpha: 0.85)),
+              Expanded(
+                  child: framedImage(const EdgeInsets.fromLTRB(8, 10, 12, 14))),
+            ],
+          ),
+        ),
+      BookCoverTemplate.floating3d =>
+        mounted(188, const EdgeInsets.fromLTRB(22, 16, 22, 8)),
+      BookCoverTemplate.poster => Stack(
+          fit: StackFit.expand,
+          children: [
+            image!,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.center,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xF214161D)],
+                ),
+              ),
+            ),
+            Positioned(
+                left: 12, right: 12, bottom: 14, child: caption(accent)),
+          ],
+        ),
+      BookCoverTemplate.royal => Stack(
+          fit: StackFit.expand,
+          children: [
+            image!,
+            for (final inset in const [6.0, 13.0])
+              Padding(
+                padding: EdgeInsets.all(inset),
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        border: Border.all(color: accent, width: 3))),
+              ),
+          ],
+        ),
+      BookCoverTemplate.gallery =>
+        mounted(210, const EdgeInsets.fromLTRB(16, 16, 16, 4)),
+      BookCoverTemplate.slipcase3d =>
+        mounted(190, const EdgeInsets.fromLTRB(18, 14, 30, 6), turn: -0.035),
+      BookCoverTemplate.crystal3d => DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [accent.withValues(alpha: 0.75), back]),
+          ),
+          child: framedImage(const EdgeInsets.all(20),
+              border: Colors.white70),
+        ),
+      BookCoverTemplate.classicPaper => drawn(
+          colors: [base, Color.lerp(base, const Color(0xFFB89A6A), 0.35)!],
+          text: const Color(0xFF3A2A1C),
+          emblem: Icons.local_florist_outlined),
+      BookCoverTemplate.minimal => drawn(
+          colors: [base, deep],
+          text: Colors.white,
+          border: false,
+          align: CrossAxisAlignment.start),
+      BookCoverTemplate.mystic => drawn(
+          colors: [base, deep],
+          text: ink,
+          emblem: Icons.auto_awesome_rounded),
+      BookCoverTemplate.literary => drawn(
+          colors: [base, base],
+          text: const Color(0xFF203A30),
+          emblem: Icons.menu_book_rounded,
+          border: false),
+      BookCoverTemplate.leather => drawn(
+          colors: [base, deep], text: ink, spine: true),
+      BookCoverTemplate.tome3d => drawn(
+          colors: [base, deep],
+          text: accent,
+          spine: true,
+          emblem: Icons.diamond_outlined),
+      BookCoverTemplate.relief3d => drawn(
+          colors: [Color.lerp(base, Colors.white, 0.18)!, deep],
+          text: ink,
+          emblem: Icons.stars_rounded),
+    };
   }
 }

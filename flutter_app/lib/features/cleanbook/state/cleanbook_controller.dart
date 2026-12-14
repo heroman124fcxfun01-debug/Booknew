@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
+import '../../../services/background_keeper.dart';
 import '../data/cleanbook_pipeline.dart';
 import '../models/cleanbook_models.dart';
 
@@ -48,6 +49,13 @@ class _StagedBatchResult {
 
 /// Full Cleanbook State Controller matching `MainViewModel.kt`.
 class CleanbookController extends ChangeNotifier {
+  @override
+  void notifyListeners() {
+    BackgroundKeeper.set(
+        'cleanbook', _snapshot.phase == ProcessingPhase.running);
+    super.notifyListeners();
+  }
+
   CleanbookController({
     required this.libraryController,
     CleanbookPipeline? pipeline,
@@ -275,6 +283,13 @@ class CleanbookController extends ChangeNotifier {
     await _persistPrefs();
     notifyListeners();
     return added;
+  }
+
+  Future<void> deleteErrorMemoryRule(String id) async {
+    _errorMemoryRules =
+        _errorMemoryRules.where((r) => r.id != id).toList();
+    notifyListeners();
+    await _persistPrefs();
   }
 
   Future<void> exportErrorMemoryJson() async {
@@ -660,6 +675,39 @@ class CleanbookController extends ChangeNotifier {
         }
       }
 
+      // Ghi đè chỉ làm được với bản sách nằm trong Thư viện của app; tệp chọn
+      // từ máy chỉ là bản sao tạm nên phải xuất ra tệp mới.
+      var overwritten = false;
+      if (mode == CleanbookSaveMode.overwriteOriginal && !isDraft) {
+        final source = sourceFilePath ?? _snapshot.sourceFilePath;
+        for (final book in libraryController.books) {
+          if (source == null || book.sourceFilePath != source) continue;
+          await libraryController.saveEditedChaptersForBook(
+            bookId: book.id,
+            chapters: chapters
+                .map((c) => LibraryChapterContent(
+                      index: c.index,
+                      title: c.title,
+                      paragraphs: c.currentParagraphs
+                          .where((p) => p.trim().isNotEmpty)
+                          .toList(),
+                    ))
+                .toList(),
+            title: metadata.title,
+            author: metadata.author,
+          );
+          if (source.toLowerCase().endsWith('.epub')) {
+            await epubFile.copy(source);
+          }
+          libraryBookId = book.id;
+          overwritten = true;
+          break;
+        }
+      }
+      final shareNewFile = !isDraft &&
+          (mode == CleanbookSaveMode.saveNewFile ||
+              (mode == CleanbookSaveMode.overwriteOriginal && !overwritten));
+
       final st = stats ?? _snapshot.stats;
       final entry = CleanedFileHistory(
         id: historyId,
@@ -680,7 +728,7 @@ class CleanbookController extends ChangeNotifier {
       _recentFiles = [entry, ..._recentFiles];
       await _persistPrefs();
 
-      if (mode == CleanbookSaveMode.saveNewFile && !isDraft) {
+      if (shareNewFile) {
         await Share.shareXFiles(
           [XFile(epubFile.path)],
           text: 'Sách sạch EPUB: ${metadata.title} (Booknew)',
@@ -690,7 +738,11 @@ class CleanbookController extends ChangeNotifier {
       _toast(
         isDraft
             ? 'Đã lưu bản nháp "${metadata.title}"'
-            : mode == CleanbookSaveMode.importToLibrary
+            : overwritten
+                ? 'Đã ghi đè sách gốc trong Thư viện'
+                : mode == CleanbookSaveMode.overwriteOriginal
+                    ? 'Không ghi đè được tệp ngoài app, đã xuất tệp mới'
+                    : mode == CleanbookSaveMode.importToLibrary
                 ? 'Đã lưu & thêm "${metadata.title}" vào Thư viện sách'
                 : 'Đã đóng gói thành công "${metadata.title}.epub"',
       );
@@ -904,7 +956,7 @@ class CleanbookController extends ChangeNotifier {
         metadata: item.metadata,
         mode: importToLibrary
             ? CleanbookSaveMode.importToLibrary
-            : CleanbookSaveMode.overwriteOriginal,
+            : CleanbookSaveMode.historyOnly,
         sourceType: item.sourceType,
         stats: item.stats,
       );

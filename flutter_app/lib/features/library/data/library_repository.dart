@@ -335,7 +335,7 @@ class LibraryRepository {
       readingMode: readingMode,
       fileSizeBytes: sizeBytes,
       sourceFilePath: archivedFile.path,
-      coverTemplateKey: BookCoverTemplate.values[title.hashCode.abs() % BookCoverTemplate.values.length].keyName,
+      coverTemplateKey: BookCoverTemplate.forTitle(title).keyName,
     );
   }
 
@@ -364,7 +364,7 @@ class LibraryRepository {
       durationMs: 0,
       positionMs: 0,
       addedAtMillis: DateTime.now().millisecondsSinceEpoch,
-      coverTemplateKey: BookCoverTemplate.values[baseTitle.hashCode.abs() % BookCoverTemplate.values.length].keyName,
+      coverTemplateKey: BookCoverTemplate.forTitle(baseTitle).keyName,
     );
   }
 

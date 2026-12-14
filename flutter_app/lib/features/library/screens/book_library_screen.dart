@@ -1,3 +1,4 @@
+import '../../../ui/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
@@ -585,71 +586,36 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     iconColor: BooknewColors.cobaltBlue,
                     onTap: () => c.pickAndImportBooks(asCollection: false),
                   ),
-                  PopupMenuButton<String>(
+                  _QuickPillIconBtn(
+                    icon: Icons.link_rounded,
                     tooltip: 'Tùy chọn thư viện',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 195),
-                    icon: const Icon(Icons.link_rounded, size: 18),
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'reader_settings':
-                          showReaderGeneralSettingsSheet(
-                            context: context,
-                            controller: c,
-                          );
-                        case 'new_collection':
-                          showCreateCollectionDialog(
-                            context: context,
-                            onConfirm: (name) => c.createCollection(name),
-                          );
-                        case 'import_multi':
-                          c.pickAndImportBooks(asCollection: false);
-                        case 'import_collection':
-                          c.pickAndImportBooks(asCollection: true);
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'reader_settings',
-                        child: Row(
-                          children: [
-                            Icon(Icons.settings_rounded, size: 18),
-                            SizedBox(width: 8),
-                            Text('Cài đặt đọc sách', style: TextStyle(fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'new_collection',
-                        child: Row(
-                          children: [
-                            Icon(Icons.create_new_folder_rounded, size: 18),
-                            SizedBox(width: 8),
-                            Text('Tạo bộ sưu tập', style: TextStyle(fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'import_multi',
-                        child: Row(
-                          children: [
-                            Icon(Icons.library_add_rounded, size: 18),
-                            SizedBox(width: 8),
-                            Text('Nhập nhiều sách', style: TextStyle(fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'import_collection',
-                        child: Row(
-                          children: [
-                            Icon(Icons.folder_zip_rounded, size: 18),
-                            SizedBox(width: 8),
-                            Text('Nhập bộ sưu tập', style: TextStyle(fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                    ],
+                    onTap: () => showNeoMenu(context, [
+                      NeoMenuItem('Cài đặt đọc sách', Icons.settings_rounded,
+                          () => showReaderGeneralSettingsSheet(
+                                context: context,
+                                controller: c,
+                              ),
+                          color: BooknewColors.cobaltBlue),
+                      NeoMenuItem(
+                          'Tạo bộ sưu tập',
+                          Icons.create_new_folder_rounded,
+                          () => showCreateCollectionDialog(
+                                context: context,
+                                onConfirm: (name) => c.createCollection(name),
+                              )),
+                      NeoMenuItem(
+                          'Nhập nhiều sách',
+                          Icons.library_add_rounded,
+                          () => c.pickAndImportBooks(asCollection: false),
+                          color: BooknewColors.cobaltBlue,
+                          tintText: true),
+                      NeoMenuItem(
+                          'Nhập bộ sưu tập',
+                          Icons.folder_zip_rounded,
+                          () => c.pickAndImportBooks(asCollection: true),
+                          color: BooknewColors.coralRed,
+                          tintText: true),
+                    ]),
                   ),
                 ],
               ),

@@ -66,7 +66,7 @@ class SampleBookSeeder {
       title: sampleBookTitle,
       author: sampleBookAuthor,
       sourceType: 'EPUB',
-      coverTemplateKey: BookCoverTemplate.classicArchival.keyName,
+      coverTemplateKey: BookCoverTemplate.minimal.keyName,
       chapterCount: sampleChapters.length,
       addedAtMillis: DateTime.now().millisecondsSinceEpoch,
       genre: sampleBookGenre,

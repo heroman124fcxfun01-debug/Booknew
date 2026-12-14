@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide StepState;
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
@@ -85,7 +86,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                               children: [
                                 const Expanded(
                                   child: Text(
-                                    'Đang làm sạch sách',
+                                    'Quét & Xử lý',
                                     style: TextStyle(
                                         fontSize: 21, fontWeight: FontWeight.w900),
                                   ),
@@ -101,7 +102,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                                           color: neo.inkBorder, width: 1.4),
                                     ),
                                     child: Text(
-                                      'Ngoại tuyến 100%',
+                                      'Chạy nền trên máy',
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
@@ -229,7 +230,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                                     tint: cs.tertiary,
                                     bg: cs.tertiaryContainer,
                                     count: snap.stats.junkLinksRemoved,
-                                    label: 'Rác & Link',
+                                    label: 'Link rác',
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -273,12 +274,15 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                             ],
 
                             // 5-Step Pipeline Checklist
-                            const Text(
-                              'TIẾN TRÌNH 5 BƯỚC CLEANBOOK',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 5),
+                                decoration: neoRaised(context, radius: 99),
+                                child: const Text('TIẾN TRÌNH 5 BƯỚC',
+                                    style: TextStyle(fontSize: 11.5)),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             NeoCard(
@@ -341,9 +345,10 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
                         child: snap.phase == ProcessingPhase.running
-                            ? NeoSurfacePillButton(
+                            ? NeoBlockButton(
                                 text: 'Hủy xử lý',
-                                height: 46,
+                                fill: BooknewColors.coralRedSoft,
+                                foreground: BooknewColors.coralRed,
                                 onTap: () {
                                   widget.controller.cancelSingleClean();
                                   Navigator.of(context).pop();

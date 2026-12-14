@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
+import 'neo_components.dart';
 import 'neo_liquid_droplet.dart';
 
 /// Bộ điều khiển khối nổi + giọt nước giống giao diện Kotlin cũ.
@@ -380,4 +381,118 @@ class NeoSheetHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Nút khối nổi lớn (viên thuốc) như bản cũ.
+class NeoBlockButton extends StatelessWidget {
+  const NeoBlockButton({
+    super.key,
+    required this.onTap,
+    this.text,
+    this.icon,
+    this.fill,
+    this.foreground,
+    this.height = 48,
+    this.radius = 99,
+    this.enabled = true,
+  });
+
+  final VoidCallback onTap;
+  final String? text;
+  final IconData? icon;
+  final Color? fill;
+  final Color? foreground;
+  final double height;
+  final double radius;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = foreground ??
+        (fill == BooknewColors.cobaltBlue
+            ? Colors.white
+            : fill == BooknewColors.amberGold
+                ? Colors.black87
+                : Theme.of(context).colorScheme.onSurface);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onTap : null,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Container(
+          height: height,
+          constraints: BoxConstraints(minWidth: height),
+          padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 14),
+          decoration: neoRaised(context,
+              color: fill, radius: radius, enabled: enabled),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) Icon(icon, size: 19, color: fg),
+              if (icon != null && text != null) const SizedBox(width: 7),
+              if (text != null)
+                Flexible(
+                  child: Text(text!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13.5, color: fg)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class NeoMenuItem {
+  const NeoMenuItem(this.label, this.icon, this.onTap,
+      {this.color, this.tintText = false});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color? color;
+  final bool tintText;
+}
+
+/// Menu thẻ nổi, mỗi mục một dòng lớn.
+Future<void> showNeoMenu(BuildContext context, List<NeoMenuItem> items) async {
+  final picked = await showNeoFloatingDialog<NeoMenuItem>(
+    context: context,
+    builder: (ctx) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, i) {
+          final item = items[i];
+          return InkWell(
+            onTap: () => Navigator.pop(ctx, item),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                children: [
+                  Icon(item.icon, size: 22, color: item.color),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(item.label,
+                        style: TextStyle(
+                            fontSize: 16.5,
+                            color: item.tintText ? item.color : null)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+  picked?.onTap();
 }

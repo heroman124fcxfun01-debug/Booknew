@@ -56,11 +56,11 @@ class CleaningOptions {
 }
 
 enum PipelineStep {
-  step0UnpackContext('Bước 0: Giải nén & Nhận diện bối cảnh sách'),
-  step1CleanJunk('Bước 1: Dọn link quảng cáo, rác & chú thích lỗi'),
-  step2UnifyFont('Bước 2: Chuẩn hóa phông chữ, hội thoại & nối đoạn'),
-  step3NormalizeWhitespace('Bước 3: Chuẩn hóa khoảng trắng & dấu câu'),
-  step4ProofreadPack('Bước 4: Hiệu đính chính tả & Đóng gói bản sạch');
+  step0UnpackContext('Bước 0 · Giải nén & Ngữ cảnh'),
+  step1CleanJunk('Bước 1 · Dọn link rác & quảng cáo'),
+  step2UnifyFont('Bước 2 · Phông chữ, hội thoại & nối đoạn'),
+  step3NormalizeWhitespace('Bước 3 · Khoảng trắng & dấu câu'),
+  step4ProofreadPack('Bước 4 · Hiệu đính tiếng Việt & Đóng gói');
 
   const PipelineStep(this.label);
   final String label;
@@ -73,7 +73,8 @@ enum ProcessingPhase { idle, running, completed, error, cancelled }
 enum CleanbookSaveMode {
   saveNewFile('Lưu thành tệp EPUB mới'),
   importToLibrary('Lưu & Nhập thẳng vào Thư viện sách'),
-  overwriteOriginal('Ghi đè lên sách gốc');
+  overwriteOriginal('Ghi đè lên sách gốc'),
+  historyOnly('Chỉ lưu vào lịch sử');
 
   const CleanbookSaveMode(this.label);
   final String label;
