@@ -105,7 +105,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
       _stop = false;
       _menuOpen = false;
     });
-    await BackgroundKeeper.set('wde_ocr', true);
+    BackgroundKeeper.set('wde_ocr', true);
     try {
       while (!_stop && mounted) {
         if (!await _scanPage()) {
@@ -132,7 +132,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     } catch (e) {
       _say('Lỗi quét: $e');
     } finally {
-      await BackgroundKeeper.set('wde_ocr', false);
+      BackgroundKeeper.set('wde_ocr', false);
       if (mounted) setState(() => _busy = false);
     }
   }
