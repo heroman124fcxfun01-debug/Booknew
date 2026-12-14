@@ -47,22 +47,28 @@ class WdeChapterLink {
     required this.index,
     required this.title,
     required this.url,
+    this.guessed = false,
   });
 
   final int index;
   final String title;
   final String url;
 
+  /// Địa chỉ đoán bằng cách tăng số chương (trang không cho link thật).
+  final bool guessed;
+
   Map<String, dynamic> toJson() => {
         'index': index,
         'title': title,
         'url': url,
+        'guessed': guessed,
       };
 
   factory WdeChapterLink.fromJson(Map<String, dynamic> j) => WdeChapterLink(
         index: (j['index'] as int?) ?? 0,
         title: (j['title'] as String?) ?? '',
         url: (j['url'] as String?) ?? '',
+        guessed: j['guessed'] == true,
       );
 }
 
@@ -73,7 +79,11 @@ class WdeScannedToc {
     required this.author,
     required this.genre,
     required this.chapters,
+    this.chain = false,
   });
+
+  /// Không có mục lục: đi theo nút "Chương sau" từ link đã dán.
+  final bool chain;
 
   final String sourceUrl;
   final String title;
@@ -127,8 +137,12 @@ class WdeScanCheckpoint {
     required this.scrapedChapters,
     required this.remainingLinks,
     required this.savedAtMillis,
+    this.chain = false,
+    this.chainLimit = 0,
   });
 
+  final bool chain;
+  final int chainLimit;
   final String bookTitle;
   final String author;
   final String sourceUrl;
@@ -143,6 +157,8 @@ class WdeScanCheckpoint {
         'scrapedChapters': scrapedChapters.map((e) => e.toJson()).toList(),
         'remainingLinks': remainingLinks.map((e) => e.toJson()).toList(),
         'savedAtMillis': savedAtMillis,
+        'chain': chain,
+        'chainLimit': chainLimit,
       };
 
   factory WdeScanCheckpoint.fromJson(Map<String, dynamic> j) =>
@@ -159,6 +175,8 @@ class WdeScanCheckpoint {
             .map(WdeChapterLink.fromJson)
             .toList(),
         savedAtMillis: (j['savedAtMillis'] as int?) ?? 0,
+        chain: j['chain'] == true,
+        chainLimit: (j['chainLimit'] as int?) ?? 0,
       );
 }
 

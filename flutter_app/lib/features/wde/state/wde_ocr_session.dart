@@ -454,14 +454,35 @@ class WdeOcrSession extends ChangeNotifier {
       for (final c in chapters) c.title.trim().toLowerCase(),
     };
     var added = 0;
-    for (final link in toc.chapters) {
+    final links = List.of(toc.chapters);
+    final visited = {for (final l in links) l.url};
+    for (var i = 0; i < links.length; i++) {
+      final link = links[i];
       if (_halted || (o.chapters > 0 && added >= o.chapters)) break;
       if (have.contains(link.title.trim().toLowerCase())) continue;
-      say('Đang tải chương ${added + 1}/${toc.chapters.length}');
-      final chapter = await scraper.scrapeChapter(link);
+      say(toc.chain
+          ? 'Đang tải chương ${chapters.length + 1}'
+          : 'Đang tải chương ${added + 1}/${toc.chapters.length}');
+      WdeScrapedChapter chapter;
+      WdeChapterLink? next;
+      try {
+        (chapter, next) = await scraper.scrapeChapterAndNext(link);
+      } catch (_) {
+        // Địa chỉ đoán không tồn tại: hết truyện.
+        if (link.guessed) break;
+        rethrow;
+      }
+      if (toc.chain) {
+        if (next != null && visited.add(next.url)) links.add(next);
+        if (!WdeHtmlScraper.isReadable(chapter) && chapters.isNotEmpty) break;
+      }
       if (chapter.paragraphs.length == 1 &&
           chapter.paragraphs.first.startsWith('(Trang này không trích xuất')) {
         throw 'trang này cần JavaScript, hãy dùng chế độ OCR';
+      }
+      // Đi từng chương thì chỉ biết tên sau khi tải: chương đã có thì bỏ qua.
+      if (toc.chain && have.contains(chapter.title.trim().toLowerCase())) {
+        continue;
       }
       chapters.add(WdeScrapedChapter(
         index: chapters.length,

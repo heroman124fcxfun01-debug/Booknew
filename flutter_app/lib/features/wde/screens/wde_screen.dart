@@ -70,8 +70,9 @@ class _WdeScreenState extends State<WdeScreen> {
     if (toc != null &&
         widget.controller.phase == WdeScrapePhase.selectingRange) {
       _fromChapCtrl.text = '1';
-      _toChapCtrl.text =
-          '${toc.chapters.length > 50 ? 50 : toc.chapters.length}';
+      _toChapCtrl.text = toc.chain
+          ? '0'
+          : '${toc.chapters.length > 50 ? 50 : toc.chapters.length}';
     }
   }
 
@@ -582,67 +583,81 @@ class _WdeScreenState extends State<WdeScreen> {
                   const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
             Text(
-              '${toc.author} · Phát hiện ${toc.chapters.length} chương',
+              toc.chain
+                  ? 'Không thấy mục lục: sẽ đi từ link đã dán, theo nút “Chương sau” đến hết.'
+                  : '${toc.author} · Phát hiện ${toc.chapters.length} chương',
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _fromChapCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Từ chương',
+            if (toc.chain) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _toChapCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Số chương tối đa (0 = đến hết)',
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _fromChapCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        labelText: 'Từ chương',
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _toChapCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'Đến chương',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _toChapCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        labelText: 'Đến chương',
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              children: [
-                ActionChip(
-                  label: Text('Tất cả (${toc.chapters.length})',
-                      style: const TextStyle(fontSize: 11)),
-                  onPressed: () {
-                    _fromChapCtrl.text = '1';
-                    _toChapCtrl.text = '${toc.chapters.length}';
-                  },
-                ),
-                if (toc.chapters.length > 50)
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [
                   ActionChip(
-                    label: const Text('50 chương đầu',
-                        style: TextStyle(fontSize: 11)),
+                    label: Text('Tất cả (${toc.chapters.length})',
+                        style: const TextStyle(fontSize: 11)),
                     onPressed: () {
                       _fromChapCtrl.text = '1';
-                      _toChapCtrl.text = '50';
+                      _toChapCtrl.text = '${toc.chapters.length}';
                     },
                   ),
-                if (toc.chapters.length > 100)
-                  ActionChip(
-                    label: const Text('100 chương đầu',
-                        style: TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      _fromChapCtrl.text = '1';
-                      _toChapCtrl.text = '100';
-                    },
-                  ),
-              ],
-            ),
+                  if (toc.chapters.length > 50)
+                    ActionChip(
+                      label: const Text('50 chương đầu',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () {
+                        _fromChapCtrl.text = '1';
+                        _toChapCtrl.text = '50';
+                      },
+                    ),
+                  if (toc.chapters.length > 100)
+                    ActionChip(
+                      label: const Text('100 chương đầu',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () {
+                        _fromChapCtrl.text = '1';
+                        _toChapCtrl.text = '100';
+                      },
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               children: [
@@ -664,7 +679,15 @@ class _WdeScreenState extends State<WdeScreen> {
                       final to =
                           (int.tryParse(_toChapCtrl.text) ?? toc.chapters.length) -
                               1;
-                      c.startScrapingRange(startIndex: from, endIndex: to);
+                      if (toc.chain) {
+                        c.startScrapingRange(
+                          startIndex: 0,
+                          endIndex: 0,
+                          chainLimit: int.tryParse(_toChapCtrl.text) ?? 0,
+                        );
+                      } else {
+                        c.startScrapingRange(startIndex: from, endIndex: to);
+                      }
                     },
                   ),
                 ),

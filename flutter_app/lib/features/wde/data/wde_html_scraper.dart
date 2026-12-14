@@ -486,12 +486,25 @@ class WdeHtmlScraper {
 
     final doc = page.doc;
     final uri = page.uri;
-    final rawTitle = doc.querySelector('h1.title, h1[itemprop=name], h3.title, h1')?.text.trim() ??
+    // Không có mục lục (dán link chương 1): đi theo nút "Chương sau".
+    final listed = chapterWithoutToc ? <WdeChapterLink>[] : _organize(raw);
+    final chain = listed.length < 2;
+
+    final rawTitle = (chain
+            ? doc.querySelector('.truyen-title, .story-title, .book-title')?.text.trim()
+            : null) ??
+        doc.querySelector('h1.title, h1[itemprop=name], h3.title, h1')?.text.trim() ??
         doc.querySelector('meta[property="og:title"]')?.attributes['content']?.trim() ??
         doc.querySelector('title')?.text.trim() ??
         uri.host;
     final cleanTitle = rawTitle
         .replaceAll(RegExp(r'\s*[-|–—]\s*(Truyện Full|Mê Truyện|Sstruyen|Tàng Thư Viện).*$', caseSensitive: false), '')
+        .replaceAll(
+            chain
+                ? RegExp(r'\s*[-|–—:,]?\s*(chương|chuong|chapter)\s*\d+.*$',
+                    caseSensitive: false)
+                : RegExp(r'$^'),
+            '')
         .trim();
     final author = doc
             .querySelector('a[itemprop=author], .author a, .info a[href*="tac-gia"]')
@@ -500,14 +513,9 @@ class WdeHtmlScraper {
         doc.querySelector('meta[name=author]')?.attributes['content']?.trim() ??
         'Sưu tầm Web';
 
-    final links = chapterWithoutToc ? <WdeChapterLink>[] : _organize(raw);
-    if (links.isEmpty) {
-      links.add(WdeChapterLink(
-        index: 0,
-        title: cleanTitle.isEmpty ? 'Chương 1' : cleanTitle,
-        url: uri.toString(),
-      ));
-    }
+    final links = chain
+        ? [WdeChapterLink(index: 0, title: '', url: uri.toString())]
+        : listed;
 
     return WdeScannedToc(
       sourceUrl: uri.toString(),
@@ -515,6 +523,7 @@ class WdeHtmlScraper {
       author: author.isEmpty ? 'Sưu tầm Web' : author,
       genre: 'Truyện Web',
       chapters: links,
+      chain: chain,
     );
   }
 
@@ -597,17 +606,119 @@ class WdeHtmlScraper {
 
   static int _size(List<String> p) => p.fold(0, (sum, line) => sum + line.length);
 
-  /// Tải một chương: gộp các trang nếu chương bị chia nhỏ, dựng trang nếu cần JavaScript.
-  Future<WdeScrapedChapter> scrapeChapter(WdeChapterLink link) async {
+  static const _nextSelectors = [
+    'a[rel=next]', '#next_chap', '#next-chap', '#nextChap', 'a#btn-next',
+    'a.btn-next', 'a.next-chap', 'a.next_chap', 'a.chap-next',
+    'a.next-chapter', '#next_chapter', 'a[title*="Chương sau"]',
+    'a[title*="Chương tiếp"]', 'a[title*="Next"]',
+  ];
+
+  static final _nextLabelRe = RegExp(
+      r'^(chương\s*(sau|tiếp(\s*theo)?|kế(\s*tiếp)?)|chuong\s*(sau|tiep)|next(\s*chapter)?|tiếp\s*theo|sau|tiếp|»|→|>>)$',
+      caseSensitive: false);
+
+  /// Link "Chương sau" thật trên trang; null nếu không có.
+  String? _nextChapterHref(_Page page) {
+    final here = _norm(page.uri.toString());
+    String? valid(dom.Element a) {
+      final css = a.attributes['class'] ?? '';
+      if (RegExp(r'\b(disabled|btn-disabled|is-disabled|inactive)\b')
+          .hasMatch(css)) {
+        return null;
+      }
+      final u = _abs(page.uri, a.attributes['href']);
+      if (u == null || _host(u) != _host(page.uri)) return null;
+      final url = u.toString();
+      if (_norm(url) == here) return null;
+      // Đang ở trang chương thì link sau cũng phải là chương (không quay về giới thiệu).
+      if (_urlNumberRe.hasMatch(page.uri.toString()) &&
+          !_urlNumberRe.hasMatch(url)) {
+        return null;
+      }
+      return url;
+    }
+
+    for (final selector in _nextSelectors) {
+      for (final a in _select(page.doc, selector)) {
+        final url = valid(a);
+        if (url != null) return url;
+      }
+    }
+    for (final a in _select(page.doc, 'a[href]')) {
+      final text = _label(a);
+      if (text.length > 32) continue;
+      var core = text.replaceAll(RegExp(r'^[\s»→>›]+|[\s»→>›]+$'), '');
+      if (core.isEmpty) core = text;
+      if (_nextLabelRe.hasMatch(core)) {
+        final url = valid(a);
+        if (url != null) return url;
+      }
+    }
+    return null;
+  }
+
+  /// `.../chuong-5` -> `.../chuong-6`.
+  static String? _guessNext(String url) {
+    final matches = _urlNumberRe.allMatches(_noFragment(url)).toList();
+    if (matches.isEmpty) return null;
+    final m = matches.last;
+    final digits = m.group(1)!;
+    final next = '${int.parse(digits) + 1}'.padLeft(digits.length, '0');
+    return _noFragment(url).replaceRange(m.end - digits.length, m.end, next);
+  }
+
+  /// Tên chương lấy từ tiêu đề trong trang (dùng khi không có mục lục).
+  String _heading(_Page page) {
+    for (final selector in const ['.chapter-title', '.chapter h2', 'h2', 'h1', 'h3']) {
+      for (final e in _select(page.doc, selector)) {
+        final text = _label(e);
+        if (text.length <= 160 && _chapterTitleRe.hasMatch(text)) return text;
+      }
+    }
+    return '';
+  }
+
+  String? _continuation(_Page page, String url) {
+    final here = _splitPage(url);
+    for (final a in _select(page.doc, 'a[href]')) {
+      final u = _abs(page.uri, a.attributes['href']);
+      if (u == null) continue;
+      final there = _splitPage(u.toString());
+      if (there.$1 == here.$1 && there.$2 == here.$2 + 1) return u.toString();
+    }
+    return null;
+  }
+
+  Future<WdeScrapedChapter> scrapeChapter(WdeChapterLink link) async =>
+      (await scrapeChapterAndNext(link)).$1;
+
+  /// Tải một chương (gộp các trang nếu bị chia nhỏ, dựng trang nếu cần
+  /// JavaScript) và tìm link chương kế tiếp.
+  Future<(WdeScrapedChapter, WdeChapterLink?)> scrapeChapterAndNext(
+      WdeChapterLink link) async {
     var page = await _fetch(validateSafePublicHttpUrl(link.url));
     var url = link.url;
-    var hasScript = page.doc.querySelector('script') != null;
+    // Đoán địa chỉ mà bị đẩy sang trang khác nghĩa là đã hết truyện.
+    if (link.guessed && _norm(page.uri.toString()) != _norm(url)) {
+      return (
+        WdeScrapedChapter(index: link.index, title: '', paragraphs: const []),
+        null
+      );
+    }
+    final heading = _heading(page);
+    // Tìm link trước khi lọc rác, vì nút chuyển chương hay nằm trong <nav>.
+    var next = _nextChapterHref(page);
+    var part = _continuation(page, url);
+    final hasScript = page.doc.querySelector('script') != null;
     var paragraphs = _paragraphs(page.doc);
+
     if (_size(paragraphs) < 300 && hasScript) {
       final browser = _HiddenBrowser();
       try {
         final rendered = await browser.load(url);
         if (rendered != null) {
+          next ??= _nextChapterHref(rendered);
+          part ??= _continuation(rendered, url);
           final again = _paragraphs(rendered.doc);
           if (_size(again) > _size(paragraphs)) paragraphs = again;
         }
@@ -615,39 +726,52 @@ class WdeHtmlScraper {
       } finally {
         await browser.close();
       }
-      // Bản tải thô đã bị gỡ script khi lọc, tải lại để tìm link trang sau.
-      page = await _fetch(validateSafePublicHttpUrl(link.url));
     }
 
-    for (var i = 1; i < _maxSplitPages; i++) {
-      final here = _splitPage(url);
-      String? next;
-      for (final a in _select(page.doc, 'a[href]')) {
-        final u = _abs(page.uri, a.attributes['href']);
-        if (u == null) continue;
-        final there = _splitPage(u.toString());
-        if (there.$1 == here.$1 && there.$2 == here.$2 + 1) {
-          next = u.toString();
-          break;
-        }
-      }
-      if (next == null) break;
-      page = await _fetch(validateSafePublicHttpUrl(next));
-      url = next;
-      final part = _paragraphs(page.doc);
-      if (part.isEmpty || part.every(paragraphs.contains)) break;
-      paragraphs.addAll(part);
+    for (var i = 1; i < _maxSplitPages && part != null; i++) {
+      page = await _fetch(validateSafePublicHttpUrl(part));
+      url = part;
+      final found = _nextChapterHref(page);
+      part = _continuation(page, url);
+      final more = _paragraphs(page.doc);
+      if (more.isEmpty || more.every(paragraphs.contains)) break;
+      paragraphs.addAll(more);
+      next = found ?? next;
+    }
+    // Nút "sau" trỏ sang trang chia nhỏ thì không phải chương mới.
+    if (next != null && _splitPage(next).$1 == _splitPage(link.url).$1) {
+      next = null;
     }
 
-    if (paragraphs.isEmpty) {
+    var guessed = false;
+    if (next == null) {
+      next = _guessNext(link.url);
+      guessed = next != null;
+    }
+    if (link.guessed && _size(paragraphs) < 300) paragraphs = [];
+
+    final number = _number('', link.url);
+    final title = link.title.isNotEmpty
+        ? link.title
+        : heading.isNotEmpty
+            ? heading
+            : 'Chương ${number ?? link.index + 1}';
+    if (paragraphs.isEmpty && !link.guessed) {
       paragraphs.add('(Trang này không trích xuất được văn bản thuần HTML — có thể trang yêu cầu JavaScript.)');
     }
-    return WdeScrapedChapter(
-      index: link.index,
-      title: link.title,
-      paragraphs: paragraphs,
+    return (
+      WdeScrapedChapter(
+          index: link.index, title: title, paragraphs: paragraphs),
+      next == null
+          ? null
+          : WdeChapterLink(
+              index: link.index + 1, title: '', url: next, guessed: guessed)
     );
   }
+
+  /// Trang đọc được thật, không phải trang lỗi hay trang khóa.
+  static bool isReadable(WdeScrapedChapter chapter) =>
+      _size(chapter.paragraphs) >= 200;
 
   static final _junkLineRe = RegExp(
     r'(truyenfull|metruyencv|tangthuvien|sstruyen|wikidich|đọc truyện tại|nguồn truyện|bạn đang đọc truyện tại)',

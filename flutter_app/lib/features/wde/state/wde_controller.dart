@@ -225,7 +225,9 @@ class WdeController extends ChangeNotifier {
       _scannedToc = toc;
       _activeBookTitle = toc.title;
       _phase = WdeScrapePhase.selectingRange;
-      _statusDetail = 'Đã tìm thấy ${toc.chapters.length} chương.';
+      _statusDetail = toc.chain
+          ? 'Không thấy mục lục, sẽ đi từng chương.'
+          : 'Đã tìm thấy ${toc.chapters.length} chương.';
     } catch (e) {
       _phase = WdeScrapePhase.error;
       _errorMessage = e.toString().replaceFirst('FormatException: ', '').replaceFirst('Exception: ', '');
@@ -244,6 +246,7 @@ class WdeController extends ChangeNotifier {
   Future<void> startScrapingRange({
     required int startIndex,
     required int endIndex,
+    int chainLimit = 0,
   }) async {
     final toc = _scannedToc;
     if (toc == null || toc.chapters.isEmpty) return;
@@ -257,6 +260,8 @@ class WdeController extends ChangeNotifier {
       sourceUrl: toc.sourceUrl,
       existingChapters: const [],
       linksToFetch: slice,
+      chain: toc.chain,
+      chainLimit: chainLimit,
     );
   }
 
@@ -270,6 +275,8 @@ class WdeController extends ChangeNotifier {
       sourceUrl: cp.sourceUrl,
       existingChapters: cp.scrapedChapters,
       linksToFetch: cp.remainingLinks,
+      chain: cp.chain,
+      chainLimit: cp.chainLimit,
     );
   }
 
@@ -303,16 +310,24 @@ class WdeController extends ChangeNotifier {
     required String sourceUrl,
     required List<WdeScrapedChapter> existingChapters,
     required List<WdeChapterLink> linksToFetch,
+    bool chain = false,
+    int chainLimit = 0,
   }) async {
+    // Không có mục lục thì danh sách dài dần theo nút "Chương sau".
+    linksToFetch = List.of(linksToFetch);
+    final visited = {for (final l in linksToFetch) l.url};
     _stopAndSaveRequested = false;
     _cancelRequested = false;
     _errorMessage = null;
     _activeBookTitle = bookTitle;
     final collected = List<WdeScrapedChapter>.from(existingChapters);
     _scrapedCount = collected.length;
-    _totalTargetCount = collected.length + linksToFetch.length;
+    _totalTargetCount =
+        chain ? chainLimit : collected.length + linksToFetch.length;
     _phase = WdeScrapePhase.scrapingChapters;
-    _statusDetail = 'Bắt đầu tải ${linksToFetch.length} chương…';
+    _statusDetail = chain
+        ? 'Đang đi theo từng chương…'
+        : 'Bắt đầu tải ${linksToFetch.length} chương…';
     notifyListeners();
 
     for (var i = 0; i < linksToFetch.length; i++) {
@@ -328,15 +343,31 @@ class WdeController extends ChangeNotifier {
       }
 
       final link = linksToFetch[i];
-      _statusDetail =
-          'Đang tải (${collected.length + 1}/$_totalTargetCount): ${link.title}';
+      _statusDetail = chain
+          ? 'Đang tải chương ${collected.length + 1}'
+          : 'Đang tải (${collected.length + 1}/$_totalTargetCount): ${link.title}';
       notifyListeners();
 
       try {
-        final scraped = await _scraper.scrapeChapter(link);
+        final (scraped, next) = await _scraper.scrapeChapterAndNext(link);
+        if (chain) {
+          // Trang đoán không có chữ nghĩa là đã hết truyện.
+          if (!WdeHtmlScraper.isReadable(scraped) && collected.isNotEmpty) break;
+          if (next != null &&
+              (chainLimit == 0 || collected.length + 1 < chainLimit) &&
+              visited.add(next.url)) {
+            linksToFetch.add(next);
+          }
+        }
         collected.add(scraped);
         _scrapedCount = collected.length;
-      } catch (_) {
+      } catch (e) {
+        if (chain) {
+          if (!link.guessed) {
+            _toast('Dừng ở chương ${collected.length + 1}: $e');
+          }
+          break;
+        }
         collected.add(WdeScrapedChapter(
           index: link.index,
           title: link.title,
@@ -354,6 +385,8 @@ class WdeController extends ChangeNotifier {
           scrapedChapters: collected,
           remainingLinks: linksToFetch.sublist(i + 1),
           savedAtMillis: DateTime.now().millisecondsSinceEpoch,
+          chain: chain,
+          chainLimit: chainLimit,
         ));
       }
 
