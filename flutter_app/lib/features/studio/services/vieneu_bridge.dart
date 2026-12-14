@@ -381,12 +381,23 @@ class VieNeuBridge {
     }
   }
 
+  /// Luồng âm thanh liền mạch bên Android (null trên máy khác).
+  static const _audio = MethodChannel('booknew/vieneu_audio');
+
+  static Future<void> _stopStream() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _audio.invokeMethod<void>('stop');
+    } catch (_) {}
+  }
+
   static Future<void> _stop() async {
     _generation++;
     final done = _playing;
     if (done != null && !done.isCompleted) done.complete();
     _signal();
     await VieNeuEngine.cancelNative();
+    await _stopStream();
     await _player?.stop();
   }
 
@@ -431,23 +442,21 @@ class VieNeuBridge {
   }
 
   /// Bôi từng chữ: VieNeu không báo vị trí nên chia thời lượng theo độ dài chữ.
-  static Timer _trackWords(_Clip clip, double speed, Object? token) {
+  static void Function(double) _wordsOf(_Clip clip, Object? token) {
     final words = RegExp(r'\S+').allMatches(clip.unit.show).toList();
     final weights = [
       for (final w in words)
         4 + w[0]!.length + (RegExp(r'[,.;:!?…]$').hasMatch(w[0]!) ? 6 : 0)
     ];
     final total = weights.fold<int>(0, (x, y) => x + y);
-    final watch = Stopwatch()..start();
     var shown = -1;
     // Tệp có khoảng lặng ở đầu và đuôi, không tính vào thời gian đọc chữ.
     final ended = RegExp(r'[.!?…]["”’»)]*$').hasMatch(clip.unit.say.trimRight());
     final voiced =
         (clip.seconds - 0.1 - (ended ? 0.22 : 0.09)).clamp(0.2, clip.seconds + 0.2);
-    void tick() {
+    return (double seconds) {
       if (words.isEmpty || clip.seconds <= 0) return;
-      final at =
-          (watch.elapsedMicroseconds / 1e6 * speed - 0.04) / voiced * total;
+      final at = (seconds - 0.04) / voiced * total;
       var i = 0;
       var sum = weights.first;
       while (i < words.length - 1 && sum <= at) {
@@ -461,8 +470,13 @@ class VieNeuBridge {
         'end': clip.unit.offset + words[i].end,
         'token': token,
       });
-    }
+    };
+  }
 
+  static Timer _trackWords(_Clip clip, double speed, Object? token) {
+    final show = _wordsOf(clip, token);
+    final watch = Stopwatch()..start();
+    void tick() => show(watch.elapsedMicroseconds / 1e6 * speed);
     tick();
     return Timer.periodic(const Duration(milliseconds: 50), (_) => tick());
   }
@@ -517,26 +531,40 @@ class VieNeuBridge {
       }
 
       producer = produce();
-      var announced = -1;
-      while (generation == _generation) {
-        if (ready.isEmpty) {
-          if (finished) break;
-          await _changed();
-          continue;
-        }
-        final clip = ready.removeFirst();
-        _signal();
-        if (clip.paragraph != announced) {
-          announced = clip.paragraph;
-          _emit('paragraph', {'index': clip.paragraph, 'token': token});
-        }
-        Timer? words;
+      var stream = false;
+      if (Platform.isAndroid) {
         try {
-          await _play(clip.file, speed.toDouble(), generation,
-              onStart: () =>
-                  words = _trackWords(clip, speed.toDouble(), token));
-        } finally {
-          words?.cancel();
+          stream = await _audio
+                  .invokeMethod<bool>('start', {'speed': speed.toDouble()}) ??
+              false;
+        } catch (_) {}
+      }
+      if (stream) {
+        await _playStream(
+            ready, () => finished || generation != _generation, generation,
+            token);
+      } else {
+        var announced = -1;
+        while (generation == _generation) {
+          if (ready.isEmpty) {
+            if (finished) break;
+            await _changed();
+            continue;
+          }
+          final clip = ready.removeFirst();
+          _signal();
+          if (clip.paragraph != announced) {
+            announced = clip.paragraph;
+            _emit('paragraph', {'index': clip.paragraph, 'token': token});
+          }
+          Timer? words;
+          try {
+            await _play(clip.file, speed.toDouble(), generation,
+                onStart: () =>
+                    words = _trackWords(clip, speed.toDouble(), token));
+          } finally {
+            words?.cancel();
+          }
         }
       }
       await producer;
@@ -551,6 +579,81 @@ class VieNeuBridge {
       for (final clip in ready) {
         if (await clip.file.exists()) await clip.file.delete();
       }
+    }
+  }
+
+  /// Phát như app cũ: có câu nào là ghi nối ngay vào luồng âm thanh, trong lúc
+  /// đó câu sau tiếp tục được tạo. Chữ được bôi theo vị trí đang phát thật.
+  static Future<void> _playStream(Queue<_Clip> ready, bool Function() finished,
+      int generation, Object? token) async {
+    const rate = VieNeuEngine.sampleRate;
+    final playing = <({_Clip clip, int from, void Function(double) words})>[];
+    var written = 0;
+    var announced = -1;
+    var asking = false;
+
+    Future<int> position() async =>
+        await _audio.invokeMethod<int>('position') ?? 0;
+
+    final ticker =
+        Timer.periodic(const Duration(milliseconds: 60), (_) async {
+      if (asking || playing.isEmpty) return;
+      asking = true;
+      try {
+        final head = await position();
+        if (generation != _generation) return;
+        while (playing.length > 1 && head >= playing[1].from) {
+          playing.removeAt(0);
+        }
+        if (playing.isEmpty || head < playing.first.from) return;
+        final now = playing.first;
+        if (now.clip.paragraph != announced) {
+          announced = now.clip.paragraph;
+          _emit('paragraph', {'index': announced, 'token': token});
+        }
+        now.words((head - now.from) / rate);
+      } finally {
+        asking = false;
+      }
+    });
+
+    try {
+      // Câu mở đầu quá ngắn thì đợi thêm câu kế cho khỏi hụt.
+      while (generation == _generation &&
+          !finished() &&
+          (ready.isEmpty ||
+              (ready.length < 2 && ready.first.seconds < 2.2))) {
+        await _changed();
+      }
+      while (generation == _generation) {
+        if (ready.isEmpty) {
+          if (finished()) break;
+          await _changed();
+          continue;
+        }
+        final clip = ready.removeFirst();
+        _signal();
+        final bytes = await clip.file.readAsBytes();
+        await clip.file.delete();
+        final pcm = Uint8List.sublistView(bytes, 44);
+        playing.add((clip: clip, from: written, words: _wordsOf(clip, token)));
+        written += pcm.length ~/ 2;
+        // Trả về khi đã ghi xong, gần lúc câu này phát hết.
+        await _audio.invokeMethod<void>('write', {'pcm': pcm});
+      }
+      // Đợi phát nốt đuôi âm thanh.
+      var last = -1;
+      var still = 0;
+      while (generation == _generation && still < 10) {
+        final head = await position();
+        if (head >= written - 1024) break;
+        still = head == last ? still + 1 : 0;
+        last = head;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    } finally {
+      ticker.cancel();
+      if (generation == _generation) await _stopStream();
     }
   }
 }

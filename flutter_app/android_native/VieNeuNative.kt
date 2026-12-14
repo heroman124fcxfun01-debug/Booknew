@@ -3,6 +3,10 @@ package com.booknew.booknew
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
@@ -416,6 +420,7 @@ class VieNeuNative(dir: String) {
         private var loaded: String? = null
 
         fun register(messenger: BinaryMessenger) {
+            registerAudio(messenger)
             MethodChannel(messenger, "booknew/vieneu").setMethodCallHandler { call, result ->
                 if (call.method == "cancel") {
                     epoch.incrementAndGet()
@@ -461,6 +466,88 @@ class VieNeuNative(dir: String) {
                     }
                 }
             }
+        }
+
+        private val writer = Executors.newSingleThreadExecutor()
+        private val playEpoch = AtomicInteger()
+        private var track: AudioTrack? = null
+
+        /** Một luồng âm thanh liền mạch như app cũ: câu sau ghi nối ngay vào câu trước. */
+        private fun registerAudio(messenger: BinaryMessenger) {
+            MethodChannel(messenger, "booknew/vieneu_audio").setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "start" -> {
+                            release()
+                            track = newTrack((call.argument<Double>("speed") ?: 1.0).toFloat())
+                            result.success(true)
+                        }
+                        "write" -> {
+                            val pcm = call.argument<ByteArray>("pcm")!!
+                            val target = track
+                            val mine = playEpoch.get()
+                            writer.execute {
+                                try {
+                                    var offset = 0
+                                    while (target != null && offset < pcm.size && playEpoch.get() == mine) {
+                                        val n = target.write(pcm, offset, min(4096, pcm.size - offset))
+                                        if (n <= 0) break
+                                        offset += n
+                                    }
+                                } catch (_: Throwable) {
+                                }
+                                main.post { result.success(null) }
+                            }
+                        }
+                        "position" -> result.success(track?.playbackHeadPosition ?: 0)
+                        "stop" -> {
+                            release()
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Throwable) {
+                    result.error("vieneu_audio", e.toString(), null)
+                }
+            }
+        }
+
+        private fun newTrack(speed: Float): AudioTrack {
+            val rate = 48000
+            val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val created = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(rate)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(minimum * 4)
+                .build()
+            created.play()
+            if (speed != 1f) created.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
+            return created
+        }
+
+        private fun release() {
+            playEpoch.incrementAndGet()
+            val old = track ?: return
+            track = null
+            try {
+                old.pause()
+                old.flush()
+            } catch (_: Throwable) {
+            }
+            // Đợi lệnh ghi đang dở thoát ra rồi mới giải phóng.
+            writer.execute { old.release() }
         }
     }
 }
