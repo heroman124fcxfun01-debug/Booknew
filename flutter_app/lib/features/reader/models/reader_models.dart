@@ -239,6 +239,7 @@ class AdvancedReaderSettings {
     this.ttsHighlightWord = true,
     this.ambientSound = ReaderAmbientSound.none,
     this.ambientVolume = 0.28,
+    this.ambientCustomPath,
     this.sleepTimerMinutes = 0,
   });
 
@@ -269,6 +270,9 @@ class AdvancedReaderSettings {
   final bool ttsHighlightWord;
   final ReaderAmbientSound ambientSound;
   final double ambientVolume;
+
+  /// Tệp nhạc tự nhập đang chọn làm nền.
+  final String? ambientCustomPath;
   final int sleepTimerMinutes;
 
   Color get resolvedBackground => theme.background;
@@ -326,6 +330,7 @@ class AdvancedReaderSettings {
     bool? ttsHighlightWord,
     ReaderAmbientSound? ambientSound,
     double? ambientVolume,
+    String? ambientCustomPath,
     int? sleepTimerMinutes,
   }) =>
       AdvancedReaderSettings(
@@ -356,6 +361,7 @@ class AdvancedReaderSettings {
         ttsHighlightWord: ttsHighlightWord ?? this.ttsHighlightWord,
         ambientSound: ambientSound ?? this.ambientSound,
         ambientVolume: ambientVolume ?? this.ambientVolume,
+        ambientCustomPath: ambientCustomPath ?? this.ambientCustomPath,
         sleepTimerMinutes: sleepTimerMinutes ?? this.sleepTimerMinutes,
       );
 
@@ -387,6 +393,7 @@ class AdvancedReaderSettings {
         'ttsHighlightWord': ttsHighlightWord,
         'ambientSound': ambientSound.name,
         'ambientVolume': ambientVolume,
+        'ambientCustomPath': ambientCustomPath,
         'sleepTimerMinutes': sleepTimerMinutes,
       };
 
@@ -457,6 +464,7 @@ class AdvancedReaderSettings {
           ReaderAmbientSound.none,
         ),
         ambientVolume: ((j['ambientVolume'] as num?) ?? 0.28).toDouble(),
+        ambientCustomPath: j['ambientCustomPath'] as String?,
         sleepTimerMinutes: (j['sleepTimerMinutes'] as int?) ?? 0,
       );
 

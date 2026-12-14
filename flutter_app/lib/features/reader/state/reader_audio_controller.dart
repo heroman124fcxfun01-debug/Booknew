@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
@@ -338,13 +339,16 @@ class ReaderAudioController extends ChangeNotifier {
   Future<void> updateSettings(AdvancedReaderSettings next) async {
     final prevAmbient = _settings.ambientSound;
     final prevVol = _settings.ambientVolume;
+    final prevPath = _settings.ambientCustomPath;
     final prevSleep = _settings.sleepTimerMinutes;
     final prevEngine = _settings.ttsEngine;
     _settings = next;
     // Danh sách nhân vật lưu riêng cho từng bộ máy giọng.
     if (prevEngine != next.ttsEngine) await _loadCast();
     await _applyTtsParams();
-    if (prevAmbient != next.ambientSound || prevVol != next.ambientVolume) {
+    if (prevAmbient != next.ambientSound ||
+        prevVol != next.ambientVolume ||
+        prevPath != next.ambientCustomPath) {
       await _syncAmbientSound();
     }
     if (prevSleep != next.sleepTimerMinutes) {
@@ -410,6 +414,8 @@ class ReaderAudioController extends ChangeNotifier {
   }
 
   Future<String?> _customAmbientPath() async {
+    final chosen = _settings.ambientCustomPath;
+    if (chosen != null && await File(chosen).exists()) return chosen;
     final prefs = await SharedPreferences.getInstance();
     final settings = prefs.getString('booknew_studio_settings_v1');
     final tracks = prefs.getString('booknew_custom_ambient_v1');

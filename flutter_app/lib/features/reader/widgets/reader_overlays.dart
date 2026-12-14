@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'reader_cast_section.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
 import '../../studio/services/vieneu_bridge.dart';
+import '../../studio/state/studio_controller.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
@@ -494,9 +495,9 @@ Future<void> showReaderAppearanceSheet({
               );
 
           return DraggableScrollableSheet(
-            initialChildSize: 0.62,
-            minChildSize: 0.4,
-            maxChildSize: 0.92,
+            initialChildSize: 0.5,
+            minChildSize: 0.3,
+            maxChildSize: 0.5,
             expand: false,
             builder: (_, scrollCtrl) => Column(
               children: [
@@ -803,10 +804,13 @@ Future<void> showReaderAudioSettingsSheet({
 
           return AnimatedBuilder(
             animation: audioController,
-            builder: (_, __) => DraggableScrollableSheet(
-              initialChildSize: 0.8,
-              minChildSize: 0.45,
-              maxChildSize: 0.95,
+            builder: (_, __) => Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              child: DraggableScrollableSheet(
+              initialChildSize: 0.5,
+              minChildSize: 0.3,
+              maxChildSize: 0.5,
               expand: false,
               builder: (_, scrollCtrl) => Column(
                 children: [
@@ -818,12 +822,7 @@ Future<void> showReaderAudioSettingsSheet({
                   Expanded(
                     child: ListView(
                       controller: scrollCtrl,
-                      padding: EdgeInsets.fromLTRB(
-                        18,
-                        14,
-                        20,
-                        MediaQuery.of(ctx).viewInsets.bottom + 24,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(18, 14, 20, 24),
                       children: [
                   NeoDropletSegmented<ReaderTtsEngine>(
                     height: 52,
@@ -925,13 +924,9 @@ Future<void> showReaderAudioSettingsSheet({
                             ? ReaderAmbientSound.eveningPiano
                             : ReaderAmbientSound.none)),
                   ),
-                  NeoDropdown<ReaderAmbientSound>(
-                    expand: true,
-                    title: 'Âm thanh nền',
-                    values: ReaderAmbientSound.values,
-                    selected: local.ambientSound,
-                    labelOf: (v) => v.label,
-                    onChanged: (v) => emit(local.copyWith(ambientSound: v)),
+                  _AmbientPicker(
+                    settings: local,
+                    onChanged: emit,
                   ),
                   if (local.ambientSound != ReaderAmbientSound.none)
                     NeoStepper(
@@ -1032,11 +1027,80 @@ Future<void> showReaderAudioSettingsSheet({
                 ],
               ),
             ),
+            ),
           );
         },
       );
     },
   );
+}
+
+/// Một danh sách duy nhất: nhạc nền có sẵn rồi tới nhạc tự nhập.
+class _AmbientPicker extends StatelessWidget {
+  const _AmbientPicker({required this.settings, required this.onChanged});
+
+  final AdvancedReaderSettings settings;
+  final ValueChanged<AdvancedReaderSettings> onChanged;
+
+  static const _file = 'file:';
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = StudioController.current;
+    if (studio == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: studio,
+      builder: (context, _) {
+        final tracks = {
+          for (final t in studio.customAmbientTracks)
+            '$_file${t.filePath}': t.title,
+        };
+        final builtin = {
+          for (final v in ReaderAmbientSound.values)
+            if (v != ReaderAmbientSound.custom) v.name: v,
+        };
+        var selected = settings.ambientSound.name;
+        if (settings.ambientSound == ReaderAmbientSound.custom) {
+          final key = '$_file${settings.ambientCustomPath}';
+          selected = tracks.containsKey(key) ? key : ReaderAmbientSound.none.name;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NeoDropdown<String>(
+              expand: true,
+              title: 'Âm thanh nền',
+              values: [...builtin.keys, ...tracks.keys],
+              selected: selected,
+              labelOf: (k) => tracks[k] ?? builtin[k]?.label ?? '',
+              onChanged: (k) => onChanged(k.startsWith(_file)
+                  ? settings.copyWith(
+                      ambientSound: ReaderAmbientSound.custom,
+                      ambientCustomPath: k.substring(_file.length),
+                    )
+                  : settings.copyWith(ambientSound: builtin[k])),
+            ),
+            const SizedBox(height: 10),
+            NeoBlockButton(
+              text: 'Nhập nhạc nền từ máy',
+              icon: Icons.upload_file_rounded,
+              height: 40,
+              enabled: !studio.isImportingAmbient,
+              onTap: () async {
+                final before = studio.customAmbientTracks.length;
+                await studio.importCustomAmbientTrack();
+                if (studio.customAmbientTracks.length == before) return;
+                onChanged(settings.copyWith(
+                  ambientSound: ReaderAmbientSound.custom,
+                  ambientCustomPath: studio.customAmbientTracks.first.filePath,
+                ));
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _LabeledSlider extends StatelessWidget {

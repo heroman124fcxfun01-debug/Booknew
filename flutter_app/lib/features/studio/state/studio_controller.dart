@@ -15,6 +15,13 @@ import '../services/vieneu_bridge.dart';
 
 /// Complete Voice Studio Controller ported from Studio & VieNeu sections in `MainViewModel.kt`.
 class StudioController extends ChangeNotifier {
+  StudioController() {
+    current = this;
+  }
+
+  /// Để màn đọc sách dùng chung danh sách nhạc nền đã nhập.
+  static StudioController? current;
+
   static const _uuid = Uuid();
   static const _keyStudioSettings = 'booknew_studio_settings_v1';
   static const _keyCustomAmbientTracks = 'booknew_custom_ambient_v1';
