@@ -188,6 +188,10 @@ jobs:
               coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
               // VieNeuNative.kt gọi thẳng ONNX Runtime (cùng bản với gói Flutter).
               implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+              // Nhận chữ Trung, Nhật, Hàn trên truyện tranh để dịch đè.
+              implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+              implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+              implementation("com.google.mlkit:text-recognition-korean:16.0.1")
           }
           android {
               compileOptions { isCoreLibraryDesugaringEnabled = true }

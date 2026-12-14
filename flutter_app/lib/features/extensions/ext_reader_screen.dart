@@ -3,12 +3,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../ui/widgets/neo_components.dart';
 import '../../ui/widgets/neo_controls.dart';
+import '../reader/services/translation_service.dart';
+import '../reader/utils/reader_paginator.dart';
+import '../reader/widgets/reader_page_turn_engine.dart';
+import 'ext_comic_translate.dart';
+import 'ext_reader_options.dart';
 import 'ext_store.dart';
 import 'ext_widgets.dart';
 
-/// Đọc online: truyện chữ trên nền giấy, truyện tranh nền đen tràn màn hình.
-/// Nhớ chương đang đọc.
+/// Đọc online: truyện chữ trên nền giấy (cuộn dọc hoặc lướt ngang), truyện
+/// tranh nền đen tràn màn hình. Cả hai có mục lục và dịch đè.
 class ExtReaderScreen extends StatefulWidget {
   const ExtReaderScreen({
     super.key,
@@ -28,8 +34,8 @@ class ExtReaderScreen extends StatefulWidget {
 }
 
 class _ExtReaderScreenState extends State<ExtReaderScreen> {
-  static const _ink = Color(0xFF2B2118);
   final store = ExtStore.instance;
+  late final _settings = ExtReaderSettings.fromMap(store.readerPrefs);
   late int _index = widget.start;
   List<String>? _content;
   String? _error;
@@ -38,11 +44,31 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   /// Truyện tranh: chạm màn hình để hiện/ẩn thanh nút.
   bool _bars = true;
   int _retry = 0;
+  ComicTranslator? _comicTranslator;
+  bool _comicTranslate = false;
+
+  // Dịch đè truyện chữ.
+  bool _translate = false;
+  BookTranslator? _translator;
+  List<String>? _translated;
+  String? _translatedTitle;
+  String? _status;
+  int _translateRun = 0;
+
+  // Lướt ngang.
+  List<ReaderPageData> _pages = const [];
+  String _layout = '';
+  int _page = 0;
+  bool _openAtEnd = false;
+
+  bool get _comic => widget.ext.isComic;
+  bool get _hasPrev => _index > 0;
+  bool get _hasNext => _index < widget.chapters.length - 1;
 
   @override
   void initState() {
     super.initState();
-    if (widget.ext.isComic) {
+    if (_comic) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
     _load();
@@ -50,82 +76,191 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
 
   @override
   void dispose() {
-    if (widget.ext.isComic) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
+    if (_comic) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _translator?.close();
+    _comicTranslator?.close();
     super.dispose();
   }
 
   Future<void> _load() async {
     final request = ++_request;
+    _translateRun++;
     setState(() {
       _content = null;
+      _translated = null;
+      _translatedTitle = null;
+      _status = null;
       _error = null;
+      _page = 0;
+      _layout = '';
     });
     widget.item.chapterIndex = _index;
     widget.item.openedAt = DateTime.now().millisecondsSinceEpoch;
     if (store.shelf.containsKey(widget.item.key)) store.saveShelf();
     try {
       final chapter = widget.chapters[_index];
-      final content = widget.ext.isComic
+      final content = _comic
           ? await store.chapterImages(widget.ext, chapter)
           : await store.chapterText(widget.ext, chapter);
-      if (mounted && request == _request) setState(() => _content = content);
+      if (!mounted || request != _request) return;
+      setState(() => _content = content);
+      if (!_comic && _translate) _runTranslate();
     } catch (e) {
       if (mounted && request == _request) setState(() => _error = '$e');
     }
   }
 
-  void _go(int index) {
+  void _go(int index, {bool atEnd = false}) {
+    if (index < 0 || index >= widget.chapters.length) return;
     _index = index;
+    _openAtEnd = atEnd;
     _load();
   }
 
+  Future<void> _openToc() async {
+    final picked = await showExtToc(context, widget.chapters, _index);
+    if (picked != null && mounted && picked != _index) _go(picked);
+  }
+
   void _size(double delta) {
-    setState(() => store.fontSize = math.min(48, math.max(13, store.fontSize + delta)));
+    setState(() =>
+        store.fontSize = math.min(48, math.max(13, store.fontSize + delta)));
     store.saveShelf();
   }
 
-  // ------------------------------------------------------------ truyện tranh
+  // --------------------------------------------------------------- dịch đè
 
-  Widget _comicPages(BuildContext context) {
+  void _toggleTextTranslate() {
+    _translateRun++;
+    setState(() {
+      _translate = !_translate;
+      _translated = null;
+      _translatedTitle = null;
+      _status = null;
+      _layout = '';
+    });
+    if (_translate) _runTranslate();
+  }
+
+  Future<void> _runTranslate() async {
     final content = _content;
-    if (_error != null) {
-      return Center(
+    if (content == null) return;
+    final run = ++_translateRun;
+    final translator = _translator ??= BookTranslator(
+      extBookId(widget.item),
+      source: widget.ext.type == 'chinese_novel' ? 'zh' : null,
+    );
+    bool stale() => !mounted || run != _translateRun;
+    setState(() => _status = 'Đang dịch… (lần đầu phải tải gói dịch)');
+    final out = List<String>.of(content);
+    var changed = false;
+    try {
+      final title =
+          await translator.translate(widget.chapters[_index].title, 'vi');
+      if (stale()) return;
+      setState(() => _translatedTitle = title);
+      for (var i = 0; i < content.length; i++) {
+        out[i] = await translator.translate(content[i], 'vi');
+        if (stale()) return;
+        changed = changed || out[i] != content[i];
+        // Cập nhật theo đợt để trang không nhảy liên tục.
+        if (i == 5 || i % 15 == 14 || i == content.length - 1) {
+          setState(() {
+            _translated = List.of(out);
+            _status = 'Đang dịch ${i + 1}/${content.length}';
+          });
+        }
+      }
+      setState(() => _status = null);
+      if (!changed) extToast(context, 'Chương này đã là tiếng Việt.');
+      await translator.save();
+    } catch (e) {
+      if (stale()) return;
+      extToast(context, 'Không dịch được: $e');
+      _toggleTextTranslate();
+    }
+  }
+
+  void _toggleComicTranslate() {
+    if (_comicTranslate) {
+      setState(() => _comicTranslate = false);
+      return;
+    }
+    showNeoMenu(context, [
+      for (final source in ComicSource.values)
+        NeoMenuItem('Truyện gốc ${source.label}', Icons.translate_rounded, () {
+          if (_comicTranslator?.source != source) {
+            _comicTranslator?.close();
+            _comicTranslator =
+                ComicTranslator(source, extBookId(widget.item));
+          }
+          setState(() => _comicTranslate = true);
+        }),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- chung
+
+  Widget _round(IconData icon, VoidCallback onTap,
+          {bool enabled = true, bool highlighted = false}) =>
+      NeoCircleIconButton(
+        size: 34,
+        enabled: enabled,
+        highlighted: highlighted,
+        onTap: onTap,
+        child: Icon(icon, size: 18),
+      );
+
+  Widget _failed(Color color) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(_error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white)),
+                  textAlign: TextAlign.center, style: TextStyle(color: color)),
               const SizedBox(height: 12),
               NeoBlockButton(text: 'Thử lại', onTap: _load),
             ],
           ),
         ),
       );
-    }
+
+  @override
+  Widget build(BuildContext context) =>
+      _comic ? _comicScreen(context) : _textScreen(context);
+
+  // ------------------------------------------------------------ truyện tranh
+
+  Widget _comicPages(BuildContext context) {
+    final content = _content;
+    if (_error != null) return _failed(Colors.white);
     if (content == null) return const Center(child: CircularProgressIndicator());
     final size = MediaQuery.sizeOf(context);
     final pixels = (size.width * MediaQuery.devicePixelRatioOf(context)).round();
-    final last = _index >= widget.chapters.length - 1;
+    final translator = _comicTranslate ? _comicTranslator : null;
     return ListView.builder(
       key: ValueKey(_index),
       padding: EdgeInsets.zero,
       // Tải trước vài màn hình để lướt không phải chờ.
-      cacheExtent: size.height * 3,
+      cacheExtent: size.height * (translator == null ? 3 : 1),
       itemCount: content.length + 1,
       itemBuilder: (context, i) {
         if (i == content.length) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 80),
             child: NeoBlockButton(
-              text: last ? 'Hết truyện' : 'Chương sau',
-              enabled: !last,
+              text: _hasNext ? 'Chương sau' : 'Hết truyện',
+              enabled: _hasNext,
               onTap: () => _go(_index + 1),
             ),
+          );
+        }
+        if (translator != null) {
+          return ExtTranslatedPage(
+            translator: translator,
+            url: content[i],
+            referer: widget.ext.source,
           );
         }
         return Image.network(
@@ -156,14 +291,8 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     );
   }
 
-  Widget _comic(BuildContext context) {
+  Widget _comicScreen(BuildContext context) {
     const shade = Color(0xCC000000);
-    Widget button(IconData icon, VoidCallback? onTap) => IconButton(
-          icon: Icon(icon, size: 30),
-          color: Colors.white,
-          disabledColor: Colors.white30,
-          onPressed: onTap,
-        );
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -193,8 +322,11 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
                   bottom: false,
                   child: Row(
                     children: [
-                      button(Icons.arrow_back_rounded,
-                          () => Navigator.of(context).pop()),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        color: Colors.white,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
                       Expanded(
                         child: Text(widget.chapters[_index].title,
                             maxLines: 1,
@@ -203,7 +335,10 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800)),
                       ),
-                      const SizedBox(width: 12),
+                      Text('${_index + 1}/${widget.chapters.length}',
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 12)),
+                      const SizedBox(width: 14),
                     ],
                   ),
                 ),
@@ -217,19 +352,22 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
                 color: shade,
                 child: SafeArea(
                   top: false,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      button(Icons.skip_previous_rounded,
-                          _index > 0 ? () => _go(_index - 1) : null),
-                      Text('${_index + 1}/${widget.chapters.length}',
-                          style: const TextStyle(color: Colors.white)),
-                      button(
-                          Icons.skip_next_rounded,
-                          _index < widget.chapters.length - 1
-                              ? () => _go(_index + 1)
-                              : null),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _round(Icons.skip_previous_rounded,
+                            () => _go(_index - 1),
+                            enabled: _hasPrev),
+                        _round(Icons.format_list_bulleted_rounded, _openToc),
+                        _round(Icons.translate_rounded, _toggleComicTranslate,
+                            highlighted: _comicTranslate),
+                        _round(
+                            Icons.skip_next_rounded, () => _go(_index + 1),
+                            enabled: _hasNext),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -242,76 +380,172 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
 
   // -------------------------------------------------------------- truyện chữ
 
-  @override
-  Widget build(BuildContext context) {
-    if (widget.ext.isComic) return _comic(context);
-    final content = _content;
-    Widget button(IconData icon, VoidCallback onTap, {bool enabled = true}) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: NeoBlockButton(icon: icon, height: 42, enabled: enabled, onTap: onTap),
-          ),
+  TextStyle get _bodyStyle => TextStyle(
+        fontFamily: _settings.font.fontFamily,
+        fontSize: store.fontSize,
+        height: 1.55,
+        color: _settings.paper.textColor,
+      );
+
+  TextStyle get _titleStyle => _bodyStyle.copyWith(
+      fontSize: store.fontSize + 3, fontWeight: FontWeight.w800);
+
+  TextAlign get _align =>
+      _settings.justify ? TextAlign.justify : TextAlign.start;
+
+  String get _title => _translatedTitle ?? widget.chapters[_index].title;
+
+  Widget _vertical(List<String> lines) => ListView.builder(
+        key: ValueKey(_index),
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+        itemCount: lines.length,
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(lines[i], textAlign: _align, style: _bodyStyle),
+        ),
+      );
+
+  Widget _horizontal(List<String> lines) =>
+      LayoutBuilder(builder: (context, box) {
+        final layout = '$_index|${identityHashCode(lines)}|${box.maxWidth}|'
+            '${box.maxHeight}|${store.fontSize}|${_settings.font.name}|$_title';
+        if (layout != _layout) {
+          _layout = layout;
+          _pages = ReaderLinePaginator.paginateChapter(
+            chapterTitle: _title,
+            paragraphs: lines,
+            maxWidth: box.maxWidth - 36,
+            maxHeight: box.maxHeight - 40,
+            bodyStyle: _bodyStyle,
+            titleStyle: _titleStyle,
+            paragraphSpacing: 12,
+            firstLineIndent: false,
+          );
+          if (_openAtEnd) {
+            _page = _pages.length - 1;
+            _openAtEnd = false;
+          }
+        }
+        if (_pages.isEmpty) return const SizedBox.shrink();
+        _page = _page.clamp(0, _pages.length - 1).toInt();
+        return ReaderPageTurnEngine(
+          key: ValueKey(_index),
+          currentPage: _page,
+          totalPages: _pages.length,
+          effect: _settings.effect,
+          turnDurationMs: 340,
+          paperColor: _settings.paper.background,
+          isDarkPaper: _settings.paper.isDark,
+          canGoPrev: _page > 0 || _hasPrev,
+          canGoNext: _page + 1 < _pages.length || _hasNext,
+          onGoPrev: () {
+            if (_page > 0) {
+              setState(() => _page--);
+            } else {
+              _go(_index - 1, atEnd: true);
+            }
+          },
+          onGoNext: () {
+            if (_page + 1 < _pages.length) {
+              setState(() => _page++);
+            } else {
+              _go(_index + 1);
+            }
+          },
+          onToggleHud: () {},
+          pageBuilder: _buildPage,
         );
+      });
+
+  Widget _buildPage(int index) {
+    final i = index.clamp(0, _pages.length - 1).toInt();
+    return Container(
+      decoration: _settings.decoration,
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final s in _pages[i].slices)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          bottom: s.isChapterTitle ? 16.8 : 12),
+                      // RichText để cỡ chữ khớp với lúc chia trang.
+                      child: RichText(
+                        textAlign: s.isChapterTitle ? TextAlign.start : _align,
+                        text: TextSpan(
+                            text: s.text,
+                            style: s.isChapterTitle ? _titleStyle : _bodyStyle),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Text('${i + 1}/${_pages.length}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 11, color: _settings.paper.mutedColor)),
+        ],
+      ),
+    );
+  }
+
+  Widget _textScreen(BuildContext context) {
+    final content = _content;
+    final lines = _translate ? (_translated ?? content) : content;
+    final ink = _settings.paper.textColor;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFFF1E6CE),
-          image: DecorationImage(image: AssetImage('assets/paper/old.jpg'), fit: BoxFit.cover),
-        ),
+        decoration: _settings.decoration,
         child: SafeArea(
           child: Column(
             children: [
               DefaultTextStyle.merge(
-                style: const TextStyle(color: _ink),
-                child: ExtHeader(title: widget.chapters[_index].title),
+                style: TextStyle(color: ink),
+                child: ExtHeader(title: _title, actions: [
+                  _round(
+                    Icons.add_rounded,
+                    () => showExtReaderOptions(context, _settings, () {
+                      setState(() => _layout = '');
+                      store.readerPrefs = _settings.toMap();
+                      store.saveShelf();
+                    }),
+                  ),
+                ]),
               ),
               Expanded(
                 child: _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_error!,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(color: _ink)),
-                              const SizedBox(height: 12),
-                              NeoBlockButton(text: 'Thử lại', onTap: _load),
-                            ],
-                          ),
-                        ),
-                      )
-                    : content == null
+                    ? _failed(ink)
+                    : lines == null
                         ? const Center(child: CircularProgressIndicator())
-                        : ListView.builder(
-                            key: ValueKey(_index),
-                            padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
-                            itemCount: content.length,
-                            itemBuilder: (context, i) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                content[i],
-                                style: TextStyle(
-                                  fontFamily: 'Literata',
-                                  fontSize: store.fontSize,
-                                  height: 1.55,
-                                  color: _ink,
-                                ),
-                              ),
-                            ),
-                          ),
+                        : _settings.horizontal
+                            ? _horizontal(lines)
+                            : _vertical(lines),
               ),
+              if (_status != null)
+                Text(_status!,
+                    style: TextStyle(
+                        fontSize: 11, color: _settings.paper.mutedColor)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(9, 6, 9, 10),
+                padding: const EdgeInsets.fromLTRB(9, 4, 9, 8),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    button(Icons.skip_previous_rounded, () => _go(_index - 1),
-                        enabled: _index > 0),
-                    button(Icons.text_decrease_rounded, () => _size(-2)),
-                    button(Icons.text_increase_rounded, () => _size(2)),
-                    button(Icons.skip_next_rounded, () => _go(_index + 1),
-                        enabled: _index < widget.chapters.length - 1),
+                    _round(Icons.skip_previous_rounded, () => _go(_index - 1),
+                        enabled: _hasPrev),
+                    _round(Icons.text_decrease_rounded, () => _size(-2)),
+                    _round(Icons.text_increase_rounded, () => _size(2)),
+                    _round(Icons.translate_rounded, _toggleTextTranslate,
+                        highlighted: _translate),
+                    _round(Icons.format_list_bulleted_rounded, _openToc),
+                    _round(Icons.skip_next_rounded, () => _go(_index + 1),
+                        enabled: _hasNext),
                   ],
                 ),
               ),

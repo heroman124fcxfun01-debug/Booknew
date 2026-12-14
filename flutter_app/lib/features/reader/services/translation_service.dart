@@ -7,7 +7,8 @@ import 'package:path_provider/path_provider.dart';
 /// Dịch ngay trên máy bằng Google ML Kit (cần mạng ở lần tải gói đầu tiên),
 /// lưu bản dịch theo từng sách để lần sau mở ra có ngay.
 class BookTranslator {
-  BookTranslator(this.bookId);
+  /// [source] cố định tiếng gốc; bỏ trống thì tự đoán.
+  BookTranslator(this.bookId, {String? source}) : _source = source;
 
   final String bookId;
   final Map<String, String> _cache = {};

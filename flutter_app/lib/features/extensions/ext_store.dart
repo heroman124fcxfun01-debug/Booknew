@@ -232,6 +232,9 @@ List<String> extParagraphs(String html) {
   ];
 }
 
+/// Mã riêng của một truyện online, dùng đặt tên tệp lưu bản dịch.
+String extBookId(ExtItem item) => 'ext_${_hashName(item.key)}';
+
 class ExtStore extends ChangeNotifier {
   ExtStore._();
   static final ExtStore instance = ExtStore._();
@@ -242,6 +245,8 @@ class ExtStore extends ChangeNotifier {
   final Map<String, List<ExtInfo>> repoItems = {};
   final Map<String, ExtItem> shelf = {};
   double fontSize = 20;
+  /// Tùy chọn trình đọc truyện chữ online.
+  Map<String, dynamic> readerPrefs = {};
   bool showAdult = false;
   /// Nguồn được ghim lên đầu.
   final Set<String> pinned = {};
@@ -280,6 +285,8 @@ class ExtStore extends ChangeNotifier {
         final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         fontSize = (j['fontSize'] as num?)?.toDouble() ?? 20;
         showAdult = j['showAdult'] == true;
+        readerPrefs =
+            Map<String, dynamic>.from(j['reader'] as Map? ?? const {});
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         shelfView = LibraryViewMode.fromStorageKey(j['shelfView'] as String?);
         for (final raw in j['items'] as List) {
@@ -297,6 +304,7 @@ class ExtStore extends ChangeNotifier {
     await File('${root.path}/shelf.json').writeAsString(jsonEncode({
       'fontSize': fontSize,
       'showAdult': showAdult,
+      'reader': readerPrefs,
       'pinned': pinned.toList(),
       'shelfView': shelfView.storageKey,
       'items': [
@@ -356,13 +364,27 @@ class ExtStore extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List> _download(String url, {String referer = ''}) async {
+  /// Tải một trang truyện tranh về bộ nhớ tạm để nhận chữ.
+  Future<File> fetchPage(String url, String referer) async {
+    final dir =
+        Directory('${(await getTemporaryDirectory()).path}/booknew_pages');
+    await dir.create(recursive: true);
+    final file = File('${dir.path}/${_hashName(url)}.img');
+    if (!await file.exists()) {
+      await file.writeAsBytes(
+          await _download(url, referer: referer, limit: 20 * 1024 * 1024));
+    }
+    return file;
+  }
+
+  Future<Uint8List> _download(String url,
+      {String referer = '', int limit = 6 * 1024 * 1024}) async {
     final uri = WdeHtmlScraper.validateSafePublicHttpUrl(url);
     final res = await http
         .get(uri, headers: referer.isEmpty ? null : {'Referer': '$referer/'})
         .timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw ExtError('Tải lỗi (HTTP ${res.statusCode})');
-    if (res.bodyBytes.length > 6 * 1024 * 1024) throw const ExtError('Tệp quá lớn.');
+    if (res.bodyBytes.length > limit) throw const ExtError('Tệp quá lớn.');
     return res.bodyBytes;
   }
 
