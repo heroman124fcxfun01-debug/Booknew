@@ -11,6 +11,9 @@ class BackgroundKeeper {
   static Future<void> _queue = Future<void>.value();
   static bool _initialized = false;
 
+  /// Còn việc đang chạy (nghe, quét, làm sạch) thì Back không được đóng app.
+  static bool get busy => _reasons.isNotEmpty;
+
   static void set(String reason, bool active) {
     final changed = active ? _reasons.add(reason) : _reasons.remove(reason);
     if (!changed || !Platform.isAndroid) return;

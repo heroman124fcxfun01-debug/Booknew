@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_controls.dart';
@@ -20,6 +21,9 @@ class WdeBrowserScreen extends StatefulWidget {
   final WdeController controller;
   final String initialUrl;
 
+  /// Số trình duyệt đang mở, để chạm thông báo không mở chồng thêm.
+  static int openCount = 0;
+
   @override
   State<WdeBrowserScreen> createState() => _WdeBrowserScreenState();
 }
@@ -36,8 +40,10 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
   @override
   void initState() {
     super.initState();
+    WdeBrowserScreen.openCount++;
     _session.addListener(_refresh);
     _reading.load().then((_) {
+      _syncSystemBars();
       _applyReading();
       _refresh();
     });
@@ -50,6 +56,8 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
 
   @override
   void dispose() {
+    WdeBrowserScreen.openCount--;
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _session.removeListener(_refresh);
     if (!_session.busy) _session.web = null;
     _url.dispose();
@@ -107,6 +115,10 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
       _session.say('Chạm vào nút "chương sau" trên trang');
       return;
     }
+    _session.viewSize = MediaQuery.of(context).size;
+    _session.readingScript =
+        _reading.enabled ? await _reading.script() : null;
+    if (!mounted) return;
     if (!request.hidden) {
       _session.web = _web;
       await _session.run(request.options, pageUrl: url);
@@ -119,6 +131,23 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     _session.runHidden(request.options, url,
         size: size, readingScript: script);
     if (mounted) Navigator.pop(context);
+  }
+
+  /// Đang quét tại chỗ mà muốn thoát: chuyển phần còn lại sang chạy ẩn.
+  Future<void> _goHidden() async {
+    if (!_session.busy || _session.hidden) return;
+    final size = MediaQuery.of(context).size;
+    final options = _session.remainingOptions();
+    final url = (await _web?.getUrl())?.toString() ?? _session.lastUrl;
+    final script = _reading.enabled ? await _reading.script() : null;
+    _session.stop();
+    while (_session.busy && mounted) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    if (!mounted) return;
+    _session.web = null;
+    _session.runHidden(options, url, size: size, readingScript: script);
+    Navigator.pop(context);
   }
 
   Future<void> _scanMore() async {
@@ -189,7 +218,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${busy ? 'Đang quét' : 'Đã quét'} · $count chương',
+              '${busy ? (_session.hidden ? 'Đang quét ẩn' : 'Đang quét') : 'Đã quét'} · $count chương',
               style:
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
@@ -224,10 +253,27 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
                 ),
               ],
             ),
+            if (busy && !_session.hidden) ...[
+              const SizedBox(height: 8),
+              NeoBlockButton(
+                text: 'Chạy ẩn và thoát ra',
+                icon: Icons.visibility_off_rounded,
+                height: 40,
+                fill: BooknewColors.emeraldGreen,
+                onTap: _goHidden,
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  /// Đang "Đọc web" thì ẩn thanh đồng hồ và thanh điều hướng cho giấy phủ kín.
+  void _syncSystemBars() {
+    SystemChrome.setEnabledSystemUIMode(_reading.enabled
+        ? SystemUiMode.immersiveSticky
+        : SystemUiMode.edgeToEdge);
   }
 
   Future<void> _applyReading() async {
@@ -238,6 +284,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     setState(() => _menuOpen = false);
     if (!_reading.enabled) {
       _reading.enabled = true;
+      _syncSystemBars();
       await _applyReading();
       await _reading.save();
     }
@@ -245,6 +292,8 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     await showWdeReadingSheet(context, _reading, () {
       _reading.save();
       _applyReading();
+      _syncSystemBars();
+      _refresh();
     });
     _refresh();
   }
@@ -407,7 +456,18 @@ filled: false,
         if (!didPop) _session.say('Đang quét, bấm tạm dừng trước khi thoát');
       },
       child: Scaffold(
-        body: SafeArea(
+        backgroundColor: _reading.enabled ? _reading.theme.background : null,
+        body: Container(
+          // Giấy phủ cả vùng ngoài trang web (tai thỏ, chân màn hình).
+          decoration: _reading.enabled && _reading.theme.textureAsset != null
+              ? BoxDecoration(
+                  image: DecorationImage(
+                    image: AssetImage(_reading.theme.textureAsset!),
+                    repeat: ImageRepeat.repeat,
+                  ),
+                )
+              : null,
+          child: SafeArea(
           child: Column(
             children: [
               if (_menuOpen) _addressBar(),
@@ -493,10 +553,9 @@ filled: false,
                   ],
                 ),
               ),
-              if (scanningHere ||
-                  (!_session.busy && _session.chapters.isNotEmpty))
-                _scanPanel(),
+              if (_session.busy || _session.chapters.isNotEmpty) _scanPanel(),
             ],
+          ),
           ),
         ),
       ),

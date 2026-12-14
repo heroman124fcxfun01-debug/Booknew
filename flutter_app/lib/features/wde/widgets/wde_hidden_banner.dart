@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../ui/widgets/neo_components.dart';
 import '../../../ui/widgets/neo_controls.dart';
+import '../screens/wde_browser_screen.dart';
 import '../state/wde_controller.dart';
 import '../state/wde_ocr_session.dart';
 
@@ -41,6 +42,19 @@ class WdeHiddenScanBanner extends StatelessWidget {
                     ? session.stop
                     : () => session.saveToLibrary(
                         controller, session.bookTitle),
+              ),
+              const SizedBox(height: 8),
+              NeoPrimaryButton(
+                text: 'Xem trong trình duyệt',
+                height: 40,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => WdeBrowserScreen(
+                    controller: controller,
+                    initialUrl: session.lastUrl.isEmpty
+                        ? 'https://www.google.com'
+                        : session.lastUrl,
+                  ),
+                )),
               ),
             ],
           ),

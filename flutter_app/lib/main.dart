@@ -21,6 +21,9 @@ import 'features/cleanbook/models/cleanbook_models.dart';
 import 'features/wde/models/wde_models.dart';
 import 'services/background_keeper.dart';
 import 'services/media_bridge.dart';
+import 'services/wde_notice.dart';
+
+final appNavigator = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +93,8 @@ Future<void> main() async {
       'cleanbook',
       cleanbookController.batchState.phase == BatchCleanPhase.running));
 
+  WdeNotice.attach(controller: wdeController, navigator: appNavigator);
+
   runApp(BooknewApp(
     libraryController: libraryController,
     cleanbookController: cleanbookController,
@@ -121,6 +126,7 @@ class BooknewApp extends StatelessWidget {
     return _DarkModeWatcher(
       controller: libraryController,
       builder: () => MaterialApp(
+          navigatorKey: appNavigator,
           title: 'Booknew',
           debugShowCheckedModeBanner: false,
           // Khóa cỡ chữ hệ thống ở 1.0 như bản cũ để chữ không tràn khung.
@@ -246,7 +252,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (MediaBridge.active) {
+        if (MediaBridge.active || BackgroundKeeper.busy) {
           MediaBridge.moveToBack();
         } else {
           SystemNavigator.pop();

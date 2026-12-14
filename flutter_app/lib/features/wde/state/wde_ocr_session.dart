@@ -72,6 +72,58 @@ class WdeOcrSession extends ChangeNotifier {
   DateTime? _deadline;
   int _turnMethod = 0;
 
+  /// Cài đặt lượt quét gần nhất, để "Quét tiếp" từ thông báo hay "Chạy ẩn".
+  WdeScanOptions? lastOptions;
+  Size viewSize = const Size(393, 780);
+  String? readingScript;
+  int _added = 0;
+  String _partialUrl = '';
+  String _doneUrl = '';
+
+  /// Phần còn lại (số chương, thời gian) của lượt đang chạy.
+  WdeScanOptions remainingOptions() {
+    final o = lastOptions ?? const WdeScanOptions();
+    final left = _deadline?.difference(DateTime.now()).inMinutes ?? 0;
+    return WdeScanOptions(
+      mode: o.mode,
+      delayMs: o.delayMs,
+      byPages: o.byPages,
+      chapters: o.chapters == 0
+          ? 0
+          : o.byPages
+              ? (_pagesLeft ?? o.chapters).clamp(1, o.chapters).toInt()
+              : (o.chapters - _added).clamp(1, o.chapters).toInt(),
+      maxMinutes: o.maxMinutes == 0 ? 0 : (left < 1 ? 1 : left),
+    );
+  }
+
+  /// Quét tiếp từ thông báo: dùng trình duyệt nếu đang mở, không thì quét ẩn.
+  Future<void> resume() async {
+    if (busy) return;
+    final o = lastOptions ?? const WdeScanOptions();
+    if (web != null) {
+      await run(o, pageUrl: lastUrl);
+    } else if (lastUrl.isNotEmpty) {
+      await runHidden(o, lastUrl, size: viewSize, readingScript: readingScript);
+    }
+  }
+
+  /// Chữ lấy thẳng từ trang: dùng khi WebView ẩn không chụp được màn hình.
+  Future<List<String>> _domParagraphs({required bool wholePage}) async {
+    final value = await web?.evaluateJavascript(
+        source: '(function(){var e=document.querySelector('
+            "'#chapter-c,.chapter-c,#chapter-content,.chapter-content,"
+            ".reading-content,.box-chap,article');"
+            '${wholePage ? 'e=e||document.body;' : ''}'
+            "return e?e.innerText:'';})()");
+    final text = value is String ? value.trim() : '';
+    if (text.length < (wholePage ? 80 : 500)) return const [];
+    return [
+      for (final line in text.split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+  }
+
   void say(String message) {
     status = message;
     if (!_closed) notifyListeners();
@@ -132,6 +184,7 @@ class WdeOcrSession extends ChangeNotifier {
     if (paragraphs.isEmpty) return;
     if (bookTitle.isEmpty) bookTitle = (await web?.getTitle()) ?? '';
     lastUrl = (await web?.getUrl())?.toString() ?? lastUrl;
+    _partialUrl = lastUrl;
     final title = isChapterHeading(paragraphs.first)
         ? paragraphs.first
         : 'Chương ${chapters.length + 1}';
@@ -341,6 +394,13 @@ class WdeOcrSession extends ChangeNotifier {
   }) async {
     if (busy) return;
     hidden = true;
+    // Lượt trước đã bấm tạm dừng thì cờ dừng còn bật, phải hạ xuống.
+    _stop = false;
+    _deadline = null;
+    lastOptions = o;
+    viewSize = size;
+    this.readingScript = readingScript;
+    lastUrl = url;
     if (o.mode == WdeTurnMode.html) {
       await run(o, pageUrl: url);
       hidden = false;
@@ -364,7 +424,9 @@ class WdeOcrSession extends ChangeNotifier {
     final before = web;
     try {
       await headless.run();
-      await loaded.future.timeout(const Duration(seconds: 30));
+      // Trang nhiều quảng cáo có thể không bao giờ báo tải xong: cứ quét tiếp.
+      await loaded.future
+          .timeout(const Duration(seconds: 30), onTimeout: () {});
       web = headless.webViewController;
       busy = false;
       if (!_stop) await run(o);
@@ -407,6 +469,7 @@ class WdeOcrSession extends ChangeNotifier {
         paragraphs: chapter.paragraphs,
       ));
       added++;
+      _added = added;
       await _saveCheckpoint();
       say('Đã tải $added chương');
       await Future<void>.delayed(Duration(milliseconds: o.delayMs));
@@ -427,8 +490,10 @@ class WdeOcrSession extends ChangeNotifier {
         ? DateTime.now().add(Duration(minutes: o.maxMinutes))
         : null;
     BackgroundKeeper.set('wde_ocr', true);
-    var added = 0;
+    lastOptions = o;
+    _added = 0;
     var duplicates = 0;
+    var first = true;
     var end = 'Đã dừng';
     say('Đang quét…');
     try {
@@ -438,27 +503,49 @@ class WdeOcrSession extends ChangeNotifier {
       }
       while (o.mode != WdeTurnMode.html && !_halted) {
         var atNext = false;
-        var pages = <List<ScanLine>>[];
-        if (o.mode == WdeTurnMode.vertical) {
-          pages = await _readVertical(o);
-        } else {
-          (pages, atNext) = await _readSwipe(o);
+        var paragraphs = <String>[];
+        if (hidden) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          paragraphs = await _domParagraphs(wholePage: false);
+          if (paragraphs.isNotEmpty) {
+            _pageUsedUp();
+            say('Đang quét ẩn chương ${chapters.length + 1}');
+          }
         }
-        // Đang đọc dở thì dừng: vẫn giữ phần đã đọc được
-        if (_halted) {
-          if (_partial != null) chapters.add(_partial!);
-          _partial = null;
-          break;
+        if (paragraphs.isEmpty) {
+          var pages = <List<ScanLine>>[];
+          if (o.mode == WdeTurnMode.vertical) {
+            pages = await _readVertical(o);
+          } else {
+            (pages, atNext) = await _readSwipe(o);
+          }
+          // Đang đọc dở thì dừng: vẫn giữ phần đã đọc được
+          if (_halted) {
+            if (_partial != null) chapters.add(_partial!);
+            _partial = null;
+            break;
+          }
+          paragraphs = _paragraphsOf(pages);
+          if (paragraphs.isEmpty) {
+            paragraphs = await _domParagraphs(wholePage: true);
+          }
         }
 
         _partial = null;
-        final paragraphs = _paragraphsOf(pages);
         if (paragraphs.isEmpty) {
           end = 'Không đọc được chữ trên trang này';
           break;
         }
 
-        if (_knownPrints.contains(_print(paragraphs)) ||
+        // Lượt tiếp mở lại đúng chương đã xong: cách đọc có thể khác nên so thêm địa chỉ.
+        final reopened = first &&
+            chapters.isNotEmpty &&
+            !chapters.last.title.endsWith(_partialMark) &&
+            (await web?.getUrl())?.toString() == _doneUrl;
+        first = false;
+
+        if (reopened ||
+            _knownPrints.contains(_print(paragraphs)) ||
             (chapters.isNotEmpty &&
                 _print(chapters.last.paragraphs) == _print(paragraphs))) {
           if (++duplicates > 1) {
@@ -477,7 +564,8 @@ class WdeOcrSession extends ChangeNotifier {
           // Quét lại đúng chương đang dở thì thay bản dở.
           if (chapters.isNotEmpty &&
               chapters.last.title.endsWith(_partialMark) &&
-              chapters.last.paragraphs.first == paragraphs.first) {
+              (chapters.last.paragraphs.first == paragraphs.first ||
+                  _partialUrl == lastUrl)) {
             chapters.removeLast();
           }
           chapters.add(WdeScrapedChapter(
@@ -487,7 +575,8 @@ class WdeOcrSession extends ChangeNotifier {
                 : 'Chương ${chapters.length + 1}',
             paragraphs: paragraphs,
           ));
-          added++;
+          _added++;
+          _doneUrl = lastUrl;
           await _saveCheckpoint();
         }
 
@@ -495,7 +584,7 @@ class WdeOcrSession extends ChangeNotifier {
           end = 'Đủ số trang đã chọn';
           break;
         }
-        if (!o.byPages && o.chapters > 0 && added >= o.chapters) {
+        if (!o.byPages && o.chapters > 0 && _added >= o.chapters) {
           end = 'Đủ số chương đã chọn';
           break;
         }

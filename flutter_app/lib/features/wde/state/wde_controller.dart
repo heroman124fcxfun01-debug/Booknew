@@ -84,8 +84,8 @@ class WdeController extends ChangeNotifier {
       _tabs = [
         WdeBrowserTab(
           id: _uuid.v4(),
-          title: 'Truyện Full',
-          url: kWdeQuickNovelSites.first.url,
+          title: 'Tab mới',
+          url: 'https://www.google.com',
         ),
       ];
     }
@@ -172,7 +172,7 @@ class WdeController extends ChangeNotifier {
     final tab = WdeBrowserTab(
       id: _uuid.v4(),
       title: title ?? 'Tab ${_tabs.length + 1}',
-      url: url ?? kWdeQuickNovelSites.first.url,
+      url: url ?? 'https://www.google.com',
     );
     _tabs = [..._tabs, tab];
     _activeTabId = tab.id;
