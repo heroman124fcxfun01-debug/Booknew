@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -116,8 +117,31 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     };
+    _audioController.addListener(_followWord);
     _loadVoiceName();
     _bootstrap();
+  }
+
+  int _followedChar = 0;
+  int _followedParagraph = -1;
+
+  /// Đoạn vắt qua hai trang: đọc tới trang sau thì tự lật theo.
+  void _followWord() {
+    final p = _audioController.activeParagraphIndex;
+    final w = _audioController.wordStart;
+    if (!mounted || !_paged || _pages.isEmpty || p < 0 || w < 0) return;
+    final before = p == _followedParagraph
+        ? _followedChar
+        : _audioController.startChar;
+    _followedParagraph = p;
+    _followedChar = w;
+    if (!_audioController.isPlaying) return;
+    final target = ReaderLinePaginator.pageIndexFor(_pages, p, w);
+    // Người đọc đang lật xem chỗ khác thì để yên.
+    if (target == _pageIndex + 1 &&
+        ReaderLinePaginator.pageIndexFor(_pages, p, before) == _pageIndex) {
+      setState(() => _pageIndex = target);
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -222,6 +246,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   @override
   void dispose() {
+    _audioController.removeListener(_followWord);
     _persistReadingProgress(after: const Duration(milliseconds: 450));
     _handOffAudio();
     if (!_handedOff) {
@@ -289,7 +314,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   void _handleTtsParagraphChanged(int pIdx) {
     if (!mounted || !_paged || _pages.isEmpty) return;
-    final targetPage = ReaderLinePaginator.pageIndexForParagraph(_pages, pIdx);
+    final targetPage = ReaderLinePaginator.pageIndexFor(
+        _pages, pIdx, _audioController.startChar);
     if (targetPage != _pageIndex) {
       setState(() => _pageIndex = targetPage);
     }
@@ -368,6 +394,29 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         _lastLayoutSize == contentSize) {
       return;
     }
+    // Khung chữ co giãn (viên thuốc hiện/ẩn): nhớ chỗ đang xem để giữ nguyên.
+    var anchorParagraph = -1;
+    var anchorChar = 0;
+    if (_lastPaginatedChapter == _chapterIndex && _pageIndex < _pages.length) {
+      final speaking = _audioController.activeParagraphIndex;
+      final word = _audioController.wordStart >= 0
+          ? _audioController.wordStart
+          : _audioController.startChar;
+      if (_audioController.isPlaying &&
+          speaking >= 0 &&
+          ReaderLinePaginator.pageIndexFor(_pages, speaking, word) ==
+              _pageIndex) {
+        anchorParagraph = speaking;
+        anchorChar = word;
+      } else if (_pageIndex > 0) {
+        for (final s in _pages[_pageIndex].slices) {
+          if (s.isChapterTitle) continue;
+          anchorParagraph = s.paragraphIndex;
+          anchorChar = s.charOffset;
+          break;
+        }
+      }
+    }
     _lastLayoutSize = contentSize;
     _lastPaginatedChapter = _chapterIndex;
     _lastPaginatedSig = sig;
@@ -383,7 +432,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       paragraphSpacing: _settings.paragraphSpacing,
       firstLineIndent: _settings.firstLineIndent,
     );
-    if (_pageIndex >= _pages.length) {
+    if (anchorParagraph >= 0) {
+      _pageIndex = ReaderLinePaginator.pageIndexFor(
+          _pages, anchorParagraph, anchorChar);
+    } else if (_pageIndex >= _pages.length) {
       _pageIndex = (_pages.length - 1).clamp(0, 99999);
     }
     // Vừa quay lại từ đĩa than: mở đúng trang đang đọc.
@@ -522,7 +574,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
   }
 
-  void _showParagraphActions(int pIdx, String text) {
+  /// Chữ vừa nhấn giữ: (đoạn, vị trí đầu, vị trí cuối).
+  (int, int, int)? _picked;
+
+  void _showParagraphActions(int pIdx, String text,
+      {(String, int, int)? word}) {
+    if (word != null) setState(() => _picked = (pIdx, word.$2, word.$3));
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -538,10 +595,13 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                 dense: true,
                 leading: const Icon(Icons.play_circle_fill_rounded,
                     color: BooknewColors.coralRed),
-                title: const Text('Nghe đọc TTS từ đoạn này'),
+                title: Text(word == null
+                    ? 'Nghe đọc TTS từ đoạn này'
+                    : 'Đọc từ chữ “${word.$1}”'),
                 onTap: () {
                   Navigator.of(ctx).pop();
-                  _audioController.playFromParagraph(pIdx);
+                  _audioController.playFromParagraph(pIdx,
+                      fromChar: word?.$2 ?? 0);
                 },
               )),
               NeoTile(child: ListTile(
@@ -588,7 +648,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (mounted) setState(() => _picked = null);
+    });
   }
 
   void _toast(String msg) {
@@ -658,16 +720,20 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       (n) => n.chapterIndex == _chapterIndex && n.paragraphIndex == paragraphIndex,
     );
 
-    InlineSpan contentSpan;
-    if (isSpeakingThis &&
-        _settings.translationMode == ReaderTranslationMode.off &&
+    final picked = _picked?.$1 == paragraphIndex ? _picked : null;
+    final spoken = isSpeakingThis &&
         _settings.ttsHighlightWord &&
         _audioController.wordStart >= 0 &&
-        _audioController.wordEnd > _audioController.wordStart) {
-      final localStart = (_audioController.wordStart - charOffset)
-          .clamp(0, text.length);
-      final localEnd =
-          (_audioController.wordEnd - charOffset).clamp(localStart, text.length);
+        _audioController.wordEnd > _audioController.wordStart;
+
+    BuildContext? textContext;
+    InlineSpan contentSpan;
+    if (_settings.translationMode == ReaderTranslationMode.off &&
+        (picked != null || spoken)) {
+      final from = picked?.$2 ?? _audioController.wordStart;
+      final to = picked?.$3 ?? _audioController.wordEnd;
+      final localStart = (from - charOffset).clamp(0, text.length);
+      final localEnd = (to - charOffset).clamp(localStart, text.length);
       if (localEnd > localStart) {
         contentSpan = TextSpan(
           style: style,
@@ -694,11 +760,14 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_settings.translationMode != ReaderTranslationMode.replace)
-          RichText(
-            textAlign:
-                _settings.justifyText ? TextAlign.justify : TextAlign.start,
-            text: contentSpan,
-          ),
+          Builder(builder: (c) {
+            textContext = c;
+            return RichText(
+              textAlign:
+                  _settings.justifyText ? TextAlign.justify : TextAlign.start,
+              text: contentSpan,
+            );
+          }),
         if (_settings.translationMode == ReaderTranslationMode.bilingual ||
             _settings.translationMode == ReaderTranslationMode.replace)
           Padding(
@@ -722,7 +791,20 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     );
 
     return GestureDetector(
-      onLongPress: () => _showParagraphActions(paragraphIndex, text.trim()),
+      onLongPressStart: (details) {
+        final word = _wordAt(textContext, details.globalPosition, text);
+        _showParagraphActions(
+          paragraphIndex,
+          text.trim(),
+          word: word == null
+              ? null
+              : (
+                  text.substring(word.$1, word.$2),
+                  math.max(0, word.$1 + charOffset),
+                  math.max(0, word.$2 + charOffset),
+                ),
+        );
+      },
       child: Container(
         margin: EdgeInsets.only(bottom: _settings.paragraphSpacing),
         child: Row(
@@ -747,6 +829,30 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         ),
       ),
     );
+  }
+
+  /// Chữ nằm dưới ngón tay (vị trí đầu, cuối trong chữ đang hiển thị).
+  (int, int)? _wordAt(BuildContext? textContext, Offset global, String text) {
+    // Đang dịch thì giọng đọc bản dịch, vị trí chữ gốc không dùng được.
+    if (_settings.translationMode != ReaderTranslationMode.off) return null;
+    final box = textContext?.findRenderObject();
+    if (box is! RenderParagraph || text.isEmpty) return null;
+    final space = RegExp(r'\s');
+    var start = box
+        .getPositionForOffset(box.globalToLocal(global))
+        .offset
+        .clamp(0, text.length - 1);
+    while (start < text.length - 1 && space.hasMatch(text[start])) {
+      start++;
+    }
+    while (start > 0 && !space.hasMatch(text[start - 1])) {
+      start--;
+    }
+    var end = start;
+    while (end < text.length && !space.hasMatch(text[end])) {
+      end++;
+    }
+    return end > start ? (start, end) : null;
   }
 
   Widget _buildSinglePage(int pageIdx) {
@@ -945,6 +1051,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     }
   }
 
+  /// Chiều cao viên thuốc nghe cộng khoảng hở phía dưới.
+  static const double _listenBarSpace = 74;
+
   Widget _buildListenBar(BuildContext context, Color ink) {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
@@ -992,10 +1101,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                       Icons.speed_rounded, () async {
                     await _updateSettings(
                         _settings.copyWith(ttsSpeechRate: rate));
-                    if (audio.isPlaying) {
-                      await audio
-                          .playFromParagraph(audio.activeParagraphIndex);
-                    }
+                    if (audio.isPlaying) await audio.replay();
                   }),
               ]),
             ),
@@ -1281,8 +1387,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               _audioController.isPlaying || _audioController.isPaused;
           final speakingPage = _pages.isNotEmpty &&
                   _audioController.activeParagraphIndex >= 0
-              ? ReaderLinePaginator.pageIndexForParagraph(
-                  _pages, _audioController.activeParagraphIndex)
+              ? ReaderLinePaginator.pageIndexFor(
+                  _pages,
+                  _audioController.activeParagraphIndex,
+                  _audioController.wordStart >= 0
+                      ? _audioController.wordStart
+                      : _audioController.startChar)
               : _pageIndex;
           final showReturnToAudioPill = _audioController.isPlaying &&
               _paged &&
@@ -1320,8 +1430,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                 ),
 
               // 2. Main Reading Canvas
+              // Viên thuốc nghe hiện thì khung chữ thu lên, không bị che.
               SafeArea(
-                child: _loading
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      bottom: isAudioActive ? _listenBarSpace : 0),
+                  child: _loading
                     ? Center(
                         child: CircularProgressIndicator(
                             color: _settings.theme.accentColor),
@@ -1353,6 +1467,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                             },
                           )
                         : _buildVerticalScrollBody(),
+                ),
               ),
 
               // 3. Floating "Về chỗ đang đọc" pill when user flipped away during TTS

@@ -132,6 +132,7 @@ class ReaderAudioController extends ChangeNotifier {
       case 'paragraph':
         _wordStart = -1;
         _wordEnd = -1;
+        if (e['index'] != _activeParagraphIndex) _startChar = 0;
         _activeParagraphIndex = e['index'] as int;
         onParagraphChanged?.call(_activeParagraphIndex);
         notifyListeners();
@@ -155,11 +156,13 @@ class ReaderAudioController extends ChangeNotifier {
       await _tts.stop();
       final token = _speakToken;
       final paragraphs = List<String>.from(_paragraphs);
+      final from = _startChar;
       // Dịch từng đoạn ngay trước khi đọc, không bắt chờ dịch hết chương.
       Future<List<VieNeuUnit>> unitsFor(int p) async {
         final text = await _spoken(paragraphs[p]);
         return [
-          for (final (span, a, b) in _pieces(text))
+          for (final (span, a, b)
+              in _pieces(text, from: p == index ? from : 0))
             VieNeuUnit(
               offset: a,
               show: text.substring(a, b),
@@ -189,11 +192,13 @@ class ReaderAudioController extends ChangeNotifier {
     }
   }
 
-  List<(VoiceSpan, int, int)> _pieces(String text) => [
+  List<(VoiceSpan, int, int)> _pieces(String text, {int from = 0}) => [
         for (final span
             in _cast.enabled ? splitVoiceSpans(text) : [VoiceSpan(0, text.length)])
-          for (final (a, b) in splitSpeechPieces(text, span.start, span.end))
-            (span, a, b),
+          if (span.end > from)
+            for (final (a, b) in splitSpeechPieces(
+                text, span.start < from ? from : span.start, span.end))
+              (span, a, b),
       ];
 
   /// Giọng riêng cho một đoạn thoại; null = giọng dẫn truyện.
@@ -307,6 +312,7 @@ class ReaderAudioController extends ChangeNotifier {
 
   void updateChapterParagraphs(List<String> paragraphs, {bool autoPlay = false}) {
     _paragraphs = paragraphs;
+    _startChar = 0;
     if (autoPlay && _paragraphs.isNotEmpty) {
       playFromParagraph(0);
     }
@@ -390,7 +396,7 @@ class ReaderAudioController extends ChangeNotifier {
       await _tts.stop();
     } catch (_) {}
     if (_isPlaying && _activeParagraphIndex >= 0) {
-      await playFromParagraph(_activeParagraphIndex);
+      await replay();
     } else {
       notifyListeners();
     }
@@ -517,7 +523,16 @@ class ReaderAudioController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> playFromParagraph(int index) async {
+  /// Vị trí chữ bắt đầu đọc trong đoạn hiện tại (0 = đầu đoạn).
+  int _startChar = 0;
+  int get startChar => _startChar;
+
+  /// Đọc lại đoạn hiện tại (vẫn từ chữ đã chọn nếu có).
+  Future<void> replay() =>
+      playFromParagraph(_activeParagraphIndex, fromChar: _startChar);
+
+  /// [fromChar]: đọc từ đúng chữ người dùng chọn trong đoạn.
+  Future<void> playFromParagraph(int index, {int fromChar = 0}) async {
     if (_paragraphs.isEmpty) return;
     final clamped = index.clamp(0, _paragraphs.length - 1);
     _speakToken++;
@@ -525,6 +540,7 @@ class ReaderAudioController extends ChangeNotifier {
     _activeParagraphIndex = clamped;
     _wordStart = -1;
     _wordEnd = -1;
+    _startChar = fromChar;
     _isPlaying = true;
     _isPaused = false;
     onParagraphChanged?.call(clamped);
@@ -550,9 +566,21 @@ class ReaderAudioController extends ChangeNotifier {
       if (_disposed || token != _speakToken) return;
       // Bật giọng nhân vật thì đọc lần lượt từng phần để đổi cao độ.
       _systemText = spoken;
-      _systemSpans = _cast.enabled
-          ? splitVoiceSpans(spoken)
-          : [VoiceSpan(0, spoken.length)];
+      _systemSpans = [
+        for (final span in _cast.enabled
+            ? splitVoiceSpans(spoken)
+            : [VoiceSpan(0, spoken.length)])
+          // Bỏ phần đứng trước chữ được chọn.
+          if (span.end > fromChar)
+            VoiceSpan(span.start < fromChar ? fromChar : span.start, span.end,
+                dialogue: span.dialogue,
+                speaker: span.speaker,
+                gender: span.gender),
+      ];
+      if (_systemSpans.isEmpty) {
+        await _onCurrentParagraphCompleted();
+        return;
+      }
       _systemSpan = 0;
       await _speakSystemSpan();
     } catch (_) {
@@ -616,10 +644,11 @@ class ReaderAudioController extends ChangeNotifier {
     if (_isPlaying) {
       await pause();
     } else {
-      final start = _activeParagraphIndex >= 0
-          ? _activeParagraphIndex
-          : fallbackStartParagraph;
-      await playFromParagraph(start);
+      if (_activeParagraphIndex >= 0) {
+        await replay();
+      } else {
+        await playFromParagraph(fallbackStartParagraph);
+      }
     }
   }
 

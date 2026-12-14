@@ -228,6 +228,22 @@ class ReaderLinePaginator {
     return pages;
   }
 
+  /// Trang chứa đúng chữ thứ [char] của đoạn (đoạn dài nằm trên nhiều trang).
+  static int pageIndexFor(
+    List<ReaderPageData> pages,
+    int paragraphIndex,
+    int char,
+  ) {
+    var found = -1;
+    for (var i = 0; i < pages.length; i++) {
+      for (final s in pages[i].slices) {
+        if (s.isChapterTitle || s.paragraphIndex != paragraphIndex) continue;
+        if (found < 0 || s.charOffset <= char) found = i;
+      }
+    }
+    return found >= 0 ? found : pageIndexForParagraph(pages, paragraphIndex);
+  }
+
   /// Finds the page index containing the given `paragraphIndex`.
   static int pageIndexForParagraph(
     List<ReaderPageData> pages,
