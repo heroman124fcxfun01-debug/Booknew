@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,12 +10,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../services/background_keeper.dart';
+import '../../library/models/library_models.dart';
+import '../data/wde_html_scraper.dart';
 import '../data/wde_scan_text.dart';
 import '../models/wde_models.dart';
+import 'wde_controller.dart';
 
 enum WdeTurnMode {
   vertical('Cuộn dọc'),
-  swipe('Vuốt ngang');
+  swipe('Vuốt ngang'),
+  html('Quét HTML');
 
   const WdeTurnMode(this.label);
   final String label;
@@ -26,7 +31,11 @@ class WdeScanOptions {
     this.chapters = 50,
     this.maxMinutes = 30,
     this.delayMs = 500,
+    this.byPages = false,
   });
+
+  /// Giới hạn [chapters] tính theo trang (màn chụp) thay vì theo chương.
+  final bool byPages;
 
   final WdeTurnMode mode;
 
@@ -40,6 +49,17 @@ class WdeScanOptions {
 
 /// Một phiên quét OCR trên WebView, tự lưu điểm dừng sau mỗi chương.
 class WdeOcrSession extends ChangeNotifier {
+  /// Dùng chung để "Chạy ẩn" tiếp tục được sau khi đóng trình duyệt.
+  static final WdeOcrSession shared = WdeOcrSession();
+
+  /// Đang chạy bằng WebView ẩn (hoặc tải HTML nền).
+  bool hidden = false;
+
+  /// Sách trong Thư viện đang được "Quét tiếp".
+  String? appendBookId;
+  final Set<String> _knownTitles = {};
+  final Set<String> _knownPrints = {};
+  int? _pagesLeft;
   InAppWebViewController? web;
   final _recognizer = TextRecognizer(script: TextRecognitionScript.latin);
   final List<WdeScrapedChapter> chapters = [];
@@ -85,6 +105,7 @@ class WdeOcrSession extends ChangeNotifier {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       bookTitle = j['title'] as String? ?? '';
       lastUrl = j['url'] as String? ?? '';
+      appendBookId = j['book'] as String?;
       chapters
         ..clear()
         ..addAll((j['chapters'] as List<dynamic>)
@@ -98,6 +119,7 @@ class WdeOcrSession extends ChangeNotifier {
     await tmp.writeAsString(jsonEncode({
       'title': bookTitle,
       'url': lastUrl,
+      'book': appendBookId,
       'chapters': [for (final c in chapters) c.toJson()],
     }));
     await tmp.rename((await _file('wde_ocr_checkpoint.json')).path);
@@ -107,6 +129,9 @@ class WdeOcrSession extends ChangeNotifier {
     chapters.clear();
     bookTitle = '';
     lastUrl = '';
+    appendBookId = null;
+    _knownTitles.clear();
+    _knownPrints.clear();
     final f = await _file('wde_ocr_checkpoint.json');
     if (await f.exists()) await f.delete();
     if (!_closed) notifyListeners();
@@ -180,6 +205,7 @@ class WdeOcrSession extends ChangeNotifier {
       await Future<void>.delayed(Duration(milliseconds: o.delayMs));
       pages.add(await _readScreen());
       say('Chương ${chapters.length + 1} · màn ${pages.length}');
+      if (_pageUsedUp()) break;
       final before = await _js('window.scrollY');
       // Cuộn 75% màn hình để còn phần chồng, không sót dòng
       await _js('window.scrollBy(0, window.innerHeight * 0.75); 0');
@@ -214,7 +240,7 @@ class WdeOcrSession extends ChangeNotifier {
         }
       }
       say('Chương ${chapters.length + 1} · trang ${pages.length}');
-      if (isLastPageOfChapter(page)) break;
+      if (isLastPageOfChapter(page) || _pageUsedUp()) break;
       final before = _signature(page);
       var turned = false;
       for (var i = 0; i < kTurnPageJs.length && !turned && !_halted; i++) {
@@ -232,15 +258,136 @@ class WdeOcrSession extends ChangeNotifier {
     return (pages, false);
   }
 
+  bool _pageUsedUp() {
+    final left = _pagesLeft;
+    if (left == null) return false;
+    _pagesLeft = left - 1;
+    return left <= 1;
+  }
+
+  // ---------------------------------------------------------------- quét tiếp, lưu
+
+  /// Chuẩn bị nối thêm chương vào sách có sẵn.
+  Future<void> startAppend(
+      LibraryBook book, List<LibraryChapterContent> existing) async {
+    await clear();
+    appendBookId = book.id;
+    bookTitle = book.title;
+    for (final c in existing) {
+      _knownTitles.add(c.title.trim().toLowerCase());
+      _knownPrints.add(_print(c.paragraphs));
+    }
+    say('Mở chương tiếp theo của "${book.title}" rồi bấm quét');
+  }
+
+  Future<bool> saveToLibrary(WdeController controller, String title) async {
+    if (chapters.isEmpty) return false;
+    final id = appendBookId;
+    final ok = id != null
+        ? await controller.appendToLibraryBook(id, List.of(chapters))
+        : await controller.saveScannedBook(
+            title.isEmpty ? 'Truyện quét web' : title,
+            lastUrl,
+            List.of(chapters),
+          );
+    if (ok) await clear();
+    say(ok ? 'Đã lưu vào Thư viện' : 'Lưu thất bại');
+    return ok;
+  }
+
+  // ---------------------------------------------------------------- chạy ẩn
+
+  /// Quét khi không mở trình duyệt. HTML tải thẳng; OCR dùng WebView ẩn.
+  Future<void> runHidden(
+    WdeScanOptions o,
+    String url, {
+    required Size size,
+    String? readingScript,
+  }) async {
+    if (busy) return;
+    hidden = true;
+    if (o.mode == WdeTurnMode.html) {
+      await run(o, pageUrl: url);
+      hidden = false;
+      say(status);
+      return;
+    }
+    busy = true;
+    say('Đang mở trang để quét ẩn…');
+    BackgroundKeeper.set('wde_ocr', true);
+    final loaded = Completer<void>();
+    final headless = HeadlessInAppWebView(
+      initialSize: size,
+      initialUrlRequest: URLRequest(url: WebUri(url)),
+      onLoadStop: (c, _) async {
+        if (readingScript != null) {
+          await c.evaluateJavascript(source: readingScript);
+        }
+        if (!loaded.isCompleted) loaded.complete();
+      },
+    );
+    final before = web;
+    try {
+      await headless.run();
+      await loaded.future.timeout(const Duration(seconds: 30));
+      web = headless.webViewController;
+      busy = false;
+      if (!_stop) await run(o);
+    } catch (e) {
+      say('Không chạy ẩn được: $e');
+    } finally {
+      web = before;
+      busy = false;
+      hidden = false;
+      _stop = false;
+      BackgroundKeeper.set('wde_ocr', false);
+      await headless.dispose();
+      say(status);
+    }
+  }
+
+  Future<void> _runHtml(WdeScanOptions o, String url) async {
+    final scraper = WdeHtmlScraper();
+    say('Đang đọc mục lục HTML…');
+    final toc = await scraper.scanToc(url);
+    if (bookTitle.isEmpty) bookTitle = toc.title;
+    lastUrl = toc.sourceUrl;
+    final have = {
+      ..._knownTitles,
+      for (final c in chapters) c.title.trim().toLowerCase(),
+    };
+    var added = 0;
+    for (final link in toc.chapters) {
+      if (_halted || (o.chapters > 0 && added >= o.chapters)) break;
+      if (have.contains(link.title.trim().toLowerCase())) continue;
+      say('Đang tải chương ${added + 1}/${toc.chapters.length}');
+      final chapter = await scraper.scrapeChapter(link);
+      if (chapter.paragraphs.length == 1 &&
+          chapter.paragraphs.first.startsWith('(Trang này không trích xuất')) {
+        throw 'trang này cần JavaScript, hãy dùng chế độ OCR';
+      }
+      chapters.add(WdeScrapedChapter(
+        index: chapters.length,
+        title: chapter.title,
+        paragraphs: chapter.paragraphs,
+      ));
+      added++;
+      if (added % 5 == 0) await _saveCheckpoint();
+      await Future<void>.delayed(Duration(milliseconds: o.delayMs));
+    }
+    if (added > 0) await _saveCheckpoint();
+  }
+
   // ---------------------------------------------------------------- vòng quét
 
   String _print(List<String> p) => p.join(' ').toLowerCase();
 
-  Future<void> run(WdeScanOptions o, {required bool continuous}) async {
+  Future<void> run(WdeScanOptions o, {String? pageUrl}) async {
     if (busy) return;
     busy = true;
     _stop = false;
-    _deadline = o.maxMinutes > 0 && continuous
+    _pagesLeft = o.byPages && o.chapters > 0 ? o.chapters : null;
+    _deadline = o.maxMinutes > 0
         ? DateTime.now().add(Duration(minutes: o.maxMinutes))
         : null;
     BackgroundKeeper.set('wde_ocr', true);
@@ -248,7 +395,11 @@ class WdeOcrSession extends ChangeNotifier {
     var duplicates = 0;
     var end = 'Đã dừng';
     try {
-      while (!_halted) {
+      if (o.mode == WdeTurnMode.html) {
+        await _runHtml(o, pageUrl ?? (await web?.getUrl())?.toString() ?? '');
+        end = _stop ? 'Đã dừng' : 'Xong';
+      }
+      while (o.mode != WdeTurnMode.html && !_halted) {
         var atNext = false;
         var pages = <List<ScanLine>>[];
         if (o.mode == WdeTurnMode.vertical) {
@@ -257,7 +408,7 @@ class WdeOcrSession extends ChangeNotifier {
           (pages, atNext) = await _readSwipe(o);
         }
         // Đang đọc dở thì dừng: bỏ chương thiếu để lần sau quét lại từ đầu
-        if (_halted && continuous) break;
+        if (_halted) break;
 
         final lines = <String>[];
         for (final screen in stripRepeatedEdges(pages)) {
@@ -269,9 +420,10 @@ class WdeOcrSession extends ChangeNotifier {
           break;
         }
 
-        if (chapters.isNotEmpty &&
-            _print(chapters.last.paragraphs) == _print(paragraphs)) {
-          if (!continuous || ++duplicates > 1) {
+        if (_knownPrints.contains(_print(paragraphs)) ||
+            (chapters.isNotEmpty &&
+                _print(chapters.last.paragraphs) == _print(paragraphs))) {
+          if (++duplicates > 1) {
             end = 'Trang không đổi';
             break;
           }
@@ -295,11 +447,11 @@ class WdeOcrSession extends ChangeNotifier {
           await _saveCheckpoint();
         }
 
-        if (!continuous) {
-          end = 'Xong';
+        if (_pagesLeft != null && _pagesLeft! <= 0) {
+          end = 'Đủ số trang đã chọn';
           break;
         }
-        if (o.chapters > 0 && added >= o.chapters) {
+        if (!o.byPages && o.chapters > 0 && added >= o.chapters) {
           end = 'Đủ số chương đã chọn';
           break;
         }

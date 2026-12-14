@@ -808,51 +808,103 @@ class _StudioScreenState extends State<StudioScreen> {
     NeoBrutalistTokens neo,
     ColorScheme cs,
   ) {
+    const info = {
+      ReaderAmbientSound.eveningPiano: (
+        Icons.music_note_rounded,
+        'Piano chậm rãi, ấm áp dễ nghe sách'
+      ),
+      ReaderAmbientSound.softPiano: (
+        Icons.favorite_rounded,
+        'Giai điệu piano nhẹ nhàng, lắng đọng'
+      ),
+      ReaderAmbientSound.sereneMelody: (
+        Icons.headphones_rounded,
+        'Hòa âm êm dịu, thư thái tập trung'
+      ),
+      ReaderAmbientSound.warmDream: (
+        Icons.graphic_eq_rounded,
+        'Âm hưởng mềm mại, bay bổng nhẹ nhàng'
+      ),
+    };
+    Widget round(IconData icon) => Container(
+          width: 38,
+          height: 38,
+          decoration: neoRaised(context, radius: 99),
+          child: Icon(icon, size: 20),
+        );
     return NeoCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.headphones_rounded,
-                  size: 19, color: BooknewColors.emeraldGreen),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Âm thanh nền đọc sách',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-                ),
-              ),
-              TextButton.icon(
-                onPressed:
-                    c.isImportingAmbient ? null : c.importCustomAmbientTrack,
-                icon: const Icon(Icons.audio_file_rounded, size: 16),
-                label: Text(
-                  c.isImportingAmbient ? 'Đang nhập…' : '+ Nhập MP3',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              ),
-            ],
+          NeoSwitchRow(
+            icon: Icons.music_note_rounded,
+            title: 'Âm thanh nền khi nghe sách',
+            value: s.autoPlayAmbient,
+            onChanged: (v) =>
+                c.updateSettings(s.copyWith(autoPlayAmbient: v)),
           ),
-          const SizedBox(height: 6),
-          NeoDropdown<ReaderAmbientSound>(
-            expand: true,
-            title: 'Âm thanh nền',
-            values: [
-              for (final t in ReaderAmbientSound.values)
-                if (t != ReaderAmbientSound.custom) t,
-              if (s.selectedCustomAmbientId != null) ReaderAmbientSound.custom,
-            ],
-            selected: s.selectedCustomAmbientId != null
-                ? ReaderAmbientSound.custom
-                : s.ambientSound,
-            labelOf: (t) => t.label,
-            onChanged: (t) {
-              if (t == ReaderAmbientSound.custom) return;
-              c.updateSettings(
-                  s.copyWith(ambientSound: t, clearCustomAmbient: true));
-            },
+          const SizedBox(height: 8),
+          for (final entry in info.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: GestureDetector(
+                onTap: () => c.updateSettings(s.copyWith(
+                    ambientSound: entry.key, clearCustomAmbient: true)),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: neoRaised(
+                    context,
+                    color: cs.surfaceContainerHighest,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(entry.value.$1,
+                          size: 24,
+                          color: s.ambientSound == entry.key &&
+                                  s.selectedCustomAmbientId == null
+                              ? BooknewColors.cobaltBlue
+                              : null),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(entry.key.label,
+                                style: const TextStyle(fontSize: 13.5)),
+                            Text(entry.value.$2,
+                                style: const TextStyle(fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                      if (s.ambientSound == entry.key &&
+                          s.selectedCustomAmbientId == null)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Icon(Icons.check_circle_rounded,
+                              color: BooknewColors.cobaltBlue, size: 20),
+                        ),
+                      GestureDetector(
+                        onTap: () => c.togglePreviewBuiltinAmbient(entry.key),
+                        child: round(
+                            c.previewingAmbientKey == entry.key.assetKey
+                                ? Icons.stop_rounded
+                                : Icons.play_arrow_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          NeoSurfacePillButton(
+            text: c.isImportingAmbient
+                ? 'Đang nhập…'
+                : '+ Nhập nhạc nền (.mp3 / .m4a / .wav)',
+            height: 46,
+            enabled: !c.isImportingAmbient,
+            leadingIcon: const Icon(Icons.upload_file_rounded,
+                size: 18, color: BooknewColors.cobaltBlue),
+            onTap: c.importCustomAmbientTrack,
           ),
           if (c.customAmbientTracks.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -906,12 +958,7 @@ class _StudioScreenState extends State<StudioScreen> {
             max: 1.0,
             onChanged: (v) => c.updateSettings(s.copyWith(ambientVolume: v)),
           ),
-          NeoSwitchRow(
-                title: 'Tự động phát âm nền khi bật nghe đọc sách',
-                value: s.autoPlayAmbient,
-                onChanged: (v) =>
-                c.updateSettings(s.copyWith(autoPlayAmbient: v)),
-              ),
+          
         ],
       ),
     );

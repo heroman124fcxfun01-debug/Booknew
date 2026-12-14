@@ -5,6 +5,7 @@ import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
+import '../widgets/wde_hidden_banner.dart';
 import 'wde_browser_screen.dart';
 
 /// Complete Tab 4: Cộng đồng & WDE (Web Download EPUB) ported from `WdeScreen.kt`.
@@ -221,6 +222,8 @@ class _WdeScreenState extends State<WdeScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
+
+                  WdeHiddenScanBanner(controller: c),
 
                   NeoPrimaryButton(
                     text: 'Duyệt web & quét OCR',

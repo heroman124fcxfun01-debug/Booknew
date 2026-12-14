@@ -455,6 +455,26 @@ class StudioController extends ChangeNotifier {
     }
   }
 
+  Future<void> togglePreviewBuiltinAmbient(ReaderAmbientSound track) async {
+    final key = track.assetKey;
+    if (key == null) return;
+    if (_previewingAmbientKey == key) {
+      await stopAmbientPreview();
+      return;
+    }
+    await stopAmbientPreview();
+    try {
+      await _ambientPreviewPlayer.setVolume(_settings.ambientVolume);
+      await _ambientPreviewPlayer.setReleaseMode(ReleaseMode.loop);
+      await _ambientPreviewPlayer
+          .play(AssetSource('ambient/ambient_$key.mp3'));
+      _previewingAmbientKey = key;
+      notifyListeners();
+    } catch (_) {
+      _toast('Không phát được âm nền này');
+    }
+  }
+
   Future<void> stopAmbientPreview() async {
     _previewingAmbientKey = null;
     try {

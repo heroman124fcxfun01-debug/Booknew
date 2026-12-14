@@ -62,7 +62,8 @@ class NeoDropletSegmented<T> extends StatelessWidget {
                         child: Center(
                           child: Text(
                             labelOf(v),
-                            maxLines: 1,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,

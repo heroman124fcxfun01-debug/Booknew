@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import '../../../theme/app_theme.dart';
+import '../../../theme/app_colors.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../data/wde_scan_text.dart';
-import '../../../ui/widgets/neo_droplet_segmented.dart';
+import '../data/wde_web_reading.dart';
 import '../state/wde_controller.dart';
 import '../state/wde_ocr_session.dart';
+import '../widgets/wde_browser_widgets.dart';
 
 /// Trình duyệt trong app + nút home ảo: Quét, Quét tiếp, Lưu, Đọc web, Thoát.
 /// Chữ được lấy bằng OCR trên ảnh chụp trang (không đọc HTML).
@@ -26,15 +28,19 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
   InAppWebViewController? _web;
   late final TextEditingController _url =
       TextEditingController(text: widget.initialUrl);
-  final _session = WdeOcrSession();
+  final _session = WdeOcrSession.shared;
+  final _reading = WdeWebReading();
   WdeScanOptions _options = const WdeScanOptions();
   bool _menuOpen = false;
-  bool _readerMode = false;
 
   @override
   void initState() {
     super.initState();
     _session.addListener(_refresh);
+    _reading.load().then((_) {
+      _applyReading();
+      _refresh();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerResume());
   }
 
@@ -45,12 +51,13 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
   @override
   void dispose() {
     _session.removeListener(_refresh);
-    _session.dispose();
+    if (!_session.busy) _session.web = null;
     _url.dispose();
     super.dispose();
   }
 
   Future<void> _offerResume() async {
+    if (_session.busy) return;
     await _session.loadCheckpoint();
     if (!mounted || _session.chapters.isEmpty) return;
     final choice = await showDialog<String>(
@@ -75,85 +82,62 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     );
     if (choice == 'drop') await _session.clear();
     if (choice == 'save') await _save();
-    // Mở lại chương cuối; bấm "Quét tiếp" sẽ tự bỏ qua chương đã có
+    // Mở lại chương cuối; quét tiếp sẽ tự bỏ qua chương đã có
     if (choice == 'more') _open(_session.lastUrl);
   }
 
-  Future<void> _startScan({required bool continuous}) async {
-    setState(() => _menuOpen = false);
-    final chosen = await _askOptions(continuous);
-    if (chosen == null || !mounted) return;
-    _options = chosen;
-    await _session.run(chosen, continuous: continuous);
+  bool _refuseWhileBusy() {
+    if (!_session.busy) return false;
+    _session.say('Đang có lượt quét chạy, tạm dừng trước đã');
+    return true;
   }
 
-  Future<WdeScanOptions?> _askOptions(bool continuous) {
-    var mode = _options.mode;
-    var count = _options.chapters;
-    var minutes = _options.maxMinutes;
-    var delay = _options.delayMs;
-    Widget row<T>(String title, List<T> values, T selected,
-            String Function(T) label, ValueChanged<T> onChanged) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 12)),
-              const SizedBox(height: 4),
-              NeoDropletSegmented<T>(
-                values: values,
-                selected: selected,
-                labelOf: label,
-                onChanged: onChanged,
-              ),
-            ],
-          ),
-        );
-    return showModalBottomSheet<WdeScanOptions>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              row<WdeTurnMode>('Kiểu trang', WdeTurnMode.values, mode,
-                  (v) => v.label, (v) => set(() => mode = v)),
-              if (continuous) ...[
-                row<int>('Số chương', const [10, 50, 200, 0], count,
-                    (v) => v == 0 ? 'Hết' : '$v', (v) => set(() => count = v)),
-                row<int>('Hẹn giờ dừng', const [10, 20, 30, 60, 0], minutes,
-                    (v) => v == 0 ? 'Không' : "$v'",
-                    (v) => set(() => minutes = v)),
-              ],
-              row<int>('Nghỉ giữa mỗi màn', const [300, 500, 1000, 2000],
-                  delay, (v) => '${v / 1000}s', (v) => set(() => delay = v)),
-              FilledButton(
-                onPressed: () => Navigator.pop(
-                    ctx,
-                    WdeScanOptions(
-                        mode: mode,
-                        chapters: count,
-                        maxMinutes: minutes,
-                        delayMs: delay)),
-                child: const Text('Bắt đầu quét'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _scan() async {
+    setState(() => _menuOpen = false);
+    if (_refuseWhileBusy()) return;
+    final title = (await _web?.getTitle()) ?? '';
+    final url = (await _web?.getUrl())?.toString() ?? _url.text;
+    if (!mounted) return;
+    final request =
+        await showWdeScanConfig(context, pageTitle: title, last: _options);
+    if (request == null || !mounted) return;
+    _options = request.options;
+    if (request.pickButton) {
+      await _web?.evaluateJavascript(source: kPickNextButtonJs);
+      _session.say('Chạm vào nút "chương sau" trên trang');
+      return;
+    }
+    if (!request.hidden) {
+      _session.web = _web;
+      await _session.run(request.options, pageUrl: url);
+      return;
+    }
+    // Chạy ẩn: đóng trình duyệt, tab WDE hiện thanh tiến trình
+    final size = MediaQuery.of(context).size;
+    final script = _reading.enabled ? await _reading.script() : null;
+    _session.web = null;
+    _session.runHidden(request.options, url,
+        size: size, readingScript: script);
+    if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _pickNextButton() async {
+  Future<void> _scanMore() async {
     setState(() => _menuOpen = false);
-    await _web?.evaluateJavascript(source: kPickNextButtonJs);
-    _session.say('Chạm vào nút "chương sau" trên trang');
+    if (_refuseWhileBusy()) return;
+    if (_session.chapters.isNotEmpty) {
+      _session.say(
+          'Còn ${_session.chapters.length} chương chưa lưu, bấm Lưu trước');
+      return;
+    }
+    final library = widget.controller.libraryController;
+    final book = await showWdeAppendPicker(context, library.books);
+    if (book == null) return;
+    final existing = await library.loadBookChapters(book.id);
+    await _session.startAppend(book, existing);
   }
 
   Future<void> _save() async {
+    if (_refuseWhileBusy()) return;
     if (_session.chapters.isEmpty) {
       _session.say('Chưa quét được chương nào');
       return;
@@ -165,6 +149,7 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
         title: Text('Lưu ${_session.chapters.length} chương'),
         content: TextField(
           controller: name,
+          enabled: _session.appendBookId == null,
           decoration: const InputDecoration(labelText: 'Tên sách'),
         ),
         actions: [
@@ -177,28 +162,26 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
       ),
     );
     if (title == null) return;
-    final ok = await widget.controller.saveScannedBook(
-      title.isEmpty ? 'Truyện quét web' : title,
-      _session.lastUrl,
-      List.of(_session.chapters),
-    );
-    if (ok) await _session.clear();
-    _session.say(ok ? 'Đã lưu vào Thư viện' : 'Lưu thất bại');
+    await _session.saveToLibrary(widget.controller, title);
   }
 
-  /// Ẩn menu, quảng cáo và phóng chữ để đọc / quét dễ hơn.
-  Future<void> _toggleReaderMode() async {
-    _readerMode = !_readerMode;
-    if (!_readerMode) {
-      await _web?.reload();
-    } else {
-      await _web?.injectCSSCode(
-          source: 'header,footer,nav,aside,iframe,ins{display:none!important}'
-              'body{background:#f4ecd8!important;color:#222!important}'
-              'p,.chapter-c,#chapter-content{font-size:20px!important;'
-              'line-height:1.7!important}');
-    }
+  Future<void> _applyReading() async {
+    await _web?.evaluateJavascript(source: await _reading.script());
+  }
+
+  Future<void> _openReading() async {
     setState(() => _menuOpen = false);
+    if (!_reading.enabled) {
+      _reading.enabled = true;
+      await _applyReading();
+      await _reading.save();
+    }
+    if (!mounted) return;
+    await showWdeReadingSheet(context, _reading, () {
+      _reading.save();
+      _applyReading();
+    });
+    _refresh();
   }
 
   void _open(String input) {
@@ -212,164 +195,247 @@ class _WdeBrowserScreenState extends State<WdeBrowserScreen> {
     _web?.loadUrl(urlRequest: URLRequest(url: WebUri(text)));
   }
 
-  Widget _action(String label, IconData icon, Color color, VoidCallback onTap) {
-    final neo = context.neo;
-    final surface = Theme.of(context).colorScheme.surface;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+  Future<void> _showTabs() async {
+    final c = widget.controller;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => ListView(
+          shrinkWrap: true,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: neo.inkBorder),
+            const NeoSheetHeader(title: 'Các tab đang mở'),
+            for (final t in c.tabs)
+              ListTile(
+                selected: t.id == c.activeTabId,
+                title: Text(t.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle:
+                    Text(t.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: c.tabs.length > 1
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => set(() => c.closeTab(t.id)),
+                      )
+                    : null,
+                onTap: () {
+                  c.selectTab(t.id);
+                  Navigator.pop(ctx);
+                  _open(t.url);
+                },
               ),
-              child: Text(label, style: const TextStyle(fontSize: 12)),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: surface,
-                shape: BoxShape.circle,
-                border: Border.all(color: color, width: 2),
-                boxShadow: [
-                  BoxShadow(color: neo.hardShadow, offset: const Offset(2, 2)),
-                ],
-              ),
-              child: Icon(icon, color: color, size: 22),
+            ListTile(
+              leading: const Icon(Icons.add_rounded),
+              title: const Text('Tab mới'),
+              onTap: () {
+                c.addTab(title: 'Google', url: 'https://www.google.com');
+                Navigator.pop(ctx);
+                _open('https://www.google.com');
+              },
             ),
           ],
         ),
       ),
     );
+    _refresh();
+  }
+
+  Widget _round(IconData icon, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: neoRaised(context, radius: 99, enabled: false),
+          child: Icon(icon, size: 20),
+        ),
+      );
+
+  /// Thanh địa chỉ chỉ hiện khi mở thanh công cụ bằng nút home ảo.
+  Widget _addressBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+        child: Row(
+          children: [
+            _round(Icons.chevron_left_rounded, () async {
+              if (await _web?.canGoBack() ?? false) {
+                await _web?.goBack();
+              } else if (mounted) {
+                _exit();
+              }
+            }),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.only(left: 14, right: 4),
+                decoration: neoRaised(context, radius: 99, enabled: false),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _url,
+                        keyboardType: TextInputType.url,
+                        onSubmitted: _open,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          hintText: 'Nhập địa chỉ hoặc tìm kiếm',
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 17),
+                      onPressed: _url.clear,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _round(Icons.refresh_rounded, () => _web?.reload()),
+            const SizedBox(width: 6),
+            GestureDetector(
+              onTap: _showTabs,
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: neoRaised(context, radius: 9, enabled: false),
+                child: Text('${widget.controller.tabs.length}',
+                    style: const TextStyle(fontSize: 13)),
+              ),
+            ),
+            IconButton(
+                icon: const Icon(Icons.close_rounded), onPressed: _exit),
+          ],
+        ),
+      );
+
+  void _exit() {
+    if (_session.busy && !_session.hidden) {
+      _session.say('Đang quét, bấm tạm dừng trước khi thoát');
+      return;
+    }
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final scanningHere = _session.busy && !_session.hidden;
     return PopScope(
-      canPop: !_session.busy,
+      canPop: !scanningHere,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _session.say('Đang quét, bấm tạm dừng trước khi thoát');
       },
       child: Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  onPressed: () async {
-                    if (await _web?.canGoBack() ?? false) {
-                      await _web?.goBack();
-                    } else if (context.mounted) {
-                      Navigator.pop(context);
-                    }
-                  },
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _url,
-                    keyboardType: TextInputType.url,
-                    onSubmitted: _open,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded),
-                  onPressed: () => _web?.reload(),
-                ),
-              ],
-            ),
-            if (_session.status.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.all(4),
-                child: Text(_session.status,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12)),
-              ),
-            // Nút nằm ngoài vùng chụp của WebView nên không lọt vào chữ quét
-            Expanded(
-              child: Stack(
-                children: [
-                  InAppWebView(
-                    initialUrlRequest:
-                        URLRequest(url: WebUri(widget.initialUrl)),
-                    onWebViewCreated: (c) {
-                      _web = c;
-                      _session.web = c;
-                      c.addJavaScriptHandler(
-                        handlerName: 'pickNext',
-                        callback: (args) {
-                          if (args.isNotEmpty) {
-                            _session.rememberNextButton('${args.first}');
-                          }
-                        },
-                      );
-                    },
-                    onLoadStop: (c, url) {
-                      if (url == null) return;
-                      _url.text = url.toString();
-                      widget.controller.updateActiveTabUrl(url.toString());
-                    },
-                  ),
-                  Positioned(
-                    right: 12,
-                    bottom: 20,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (_menuOpen) ...[
-                          _action('Quét', Icons.auto_awesome_rounded,
-                              Colors.blue,
-                              () => _startScan(continuous: false)),
-                          _action('Quét tiếp', Icons.library_add_rounded,
-                              Colors.amber,
-                              () => _startScan(continuous: true)),
-                          _action('Lưu (${_session.chapters.length})',
-                              Icons.save_rounded, Colors.black87, () {
-                            setState(() => _menuOpen = false);
-                            _save();
-                          }),
-                          _action('Chọn nút', Icons.ads_click_rounded,
-                              Colors.green, _pickNextButton),
-                          _action('Đọc web', Icons.menu_book_rounded,
-                              Colors.blue, _toggleReaderMode),
-                          _action('Thoát', Icons.close_rounded, Colors.red,
-                              () => Navigator.pop(context)),
-                        ],
-                        FloatingActionButton(
-                          onPressed: () {
-                            if (_session.busy) {
-                              _session.stop();
-                            } else {
-                              setState(() => _menuOpen = !_menuOpen);
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (_menuOpen) _addressBar(),
+              // Nút nằm ngoài vùng chụp của WebView nên không lọt vào chữ quét
+              Expanded(
+                child: Stack(
+                  children: [
+                    InAppWebView(
+                      initialUrlRequest:
+                          URLRequest(url: WebUri(widget.initialUrl)),
+                      onWebViewCreated: (c) {
+                        _web = c;
+                        if (!_session.busy) _session.web = c;
+                        c.addJavaScriptHandler(
+                          handlerName: 'pickNext',
+                          callback: (args) {
+                            if (args.isNotEmpty) {
+                              _session.rememberNextButton('${args.first}');
                             }
                           },
-                          child: Icon(_session.busy
-                              ? Icons.pause_rounded
-                              : Icons.adjust_rounded),
-                        ),
-                      ],
+                        );
+                      },
+                      onLoadStop: (c, url) {
+                        if (url == null) return;
+                        _url.text = url.toString();
+                        widget.controller.updateActiveTabUrl(url.toString());
+                        if (_reading.enabled) _applyReading();
+                      },
                     ),
-                  ),
-                ],
+                    Positioned(
+                      right: 10,
+                      top: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          WdeHomeButton(
+                            open: _menuOpen,
+                            busy: scanningHere,
+                            onTap: () {
+                              if (scanningHere) {
+                                _session.stop();
+                              } else {
+                                setState(() => _menuOpen = !_menuOpen);
+                              }
+                            },
+                          ),
+                          if (_menuOpen) ...[
+                            const SizedBox(height: 12),
+                            WdeMenuAction(
+                                label: 'Quét',
+                                icon: Icons.auto_awesome_rounded,
+                                color: BooknewColors.cobaltBlue,
+                                onTap: _scan),
+                            WdeMenuAction(
+                                label: 'Quét tiếp',
+                                icon: Icons.library_add_rounded,
+                                color: BooknewColors.amberGold,
+                                onTap: _scanMore),
+                            WdeMenuAction(
+                                label: _session.chapters.isEmpty
+                                    ? 'Lưu'
+                                    : 'Lưu (${_session.chapters.length})',
+                                icon: Icons.save_rounded,
+                                color: Theme.of(context).colorScheme.onSurface,
+                                onTap: () {
+                                  setState(() => _menuOpen = false);
+                                  _save();
+                                }),
+                            WdeMenuAction(
+                                label: _reading.enabled
+                                    ? 'Đọc web ✓'
+                                    : 'Đọc web',
+                                icon: Icons.menu_book_rounded,
+                                color: BooknewColors.amberGold,
+                                onTap: _openReading),
+                            WdeMenuAction(
+                                label: 'Thoát',
+                                icon: Icons.close_rounded,
+                                color: BooknewColors.coralRed,
+                                onTap: _exit),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (_session.status.isNotEmpty)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 16,
+                        child: GestureDetector(
+                          onTap: () => _session.say(''),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: neoRaised(context, radius: 14),
+                            child: Text(_session.status,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 }

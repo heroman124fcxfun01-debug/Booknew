@@ -392,6 +392,52 @@ class WdeController extends ChangeNotifier {
     return _phase == WdeScrapePhase.completed;
   }
 
+  /// "Quét tiếp": nối chương mới vào sách đã có và ghi lại tệp EPUB.
+  Future<bool> appendToLibraryBook(
+    String bookId,
+    List<WdeScrapedChapter> extra,
+  ) async {
+    final found = libraryController.books.where((b) => b.id == bookId);
+    if (found.isEmpty) return false;
+    final book = found.first;
+    try {
+      final old = await libraryController.loadBookChapters(bookId);
+      final merged = [
+        ...old,
+        for (var i = 0; i < extra.length; i++)
+          LibraryChapterContent(
+            index: old.length + i,
+            title: extra[i].title,
+            paragraphs: extra[i].paragraphs,
+          ),
+      ];
+      await libraryController.saveEditedChaptersForBook(
+          bookId: bookId, chapters: merged);
+      final path = book.sourceFilePath;
+      if (path != null && path.toLowerCase().endsWith('.epub')) {
+        await _epubBuilder.buildCleanEpubFile(
+          targetFile: File(path),
+          metadata: CleanbookMetadata(
+              title: book.title, author: book.author, genre: book.genre),
+          chapters: [
+            for (var i = 0; i < merged.length; i++)
+              ManualChapterContent(
+                index: i,
+                title: merged[i].title,
+                originalParagraphs: merged[i].paragraphs,
+                currentParagraphs: merged[i].paragraphs,
+              ),
+          ],
+        );
+      }
+      return true;
+    } catch (e) {
+      _errorMessage = 'Không nối được chương: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> _buildAndImportEpub({
     required String bookTitle,
     required String author,
