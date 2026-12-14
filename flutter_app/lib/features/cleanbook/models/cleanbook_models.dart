@@ -111,6 +111,8 @@ class CleanbookMetadata {
     this.genre = '',
     this.language = 'vi',
     this.coverPath,
+    this.coverTemplateKey,
+    this.coverAccentArgb,
   });
 
   final String title;
@@ -118,6 +120,8 @@ class CleanbookMetadata {
   final String genre;
   final String language;
   final String? coverPath;
+  final String? coverTemplateKey;
+  final int? coverAccentArgb;
 
   CleanbookMetadata copyWith({
     String? title,
@@ -132,6 +136,8 @@ class CleanbookMetadata {
       genre: genre ?? this.genre,
       language: language ?? this.language,
       coverPath: coverPath ?? this.coverPath,
+      coverTemplateKey: coverTemplateKey,
+      coverAccentArgb: coverAccentArgb,
     );
   }
 }

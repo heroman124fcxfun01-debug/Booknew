@@ -45,6 +45,9 @@ flutter:
     - assets/vieneu_turbo/brands.tsv
     - assets/ambient/
     - assets/paper/
+    - assets/vi_syllables.txt
+    - assets/vi_words.txt
+    - assets/en_words.txt
   fonts:
     - family: BeVietnamPro
       fonts:

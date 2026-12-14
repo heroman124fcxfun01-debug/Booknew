@@ -1,10 +1,11 @@
 import '../../../ui/widgets/neo_controls.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
 import '../data/cleanbook_pipeline.dart';
+import '../../library/models/library_models.dart';
+import '../../library/widgets/book_cover_studio.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 
@@ -68,7 +69,7 @@ void showCleanbookSettingsDialog({
                   child: NeoTile(child: SwitchListTile.adaptive(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Tự động lưu nháp',
+                    title: const Text('Lưu nháp khi thoát',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                     subtitle: Text(
                       controller.autoSaveDraft
@@ -405,7 +406,9 @@ void showCleanbookMetadataDialog({
   final titleCtrl = TextEditingController(text: initialMetadata.title);
   final authorCtrl = TextEditingController(text: initialMetadata.author);
   final genreCtrl = TextEditingController(text: initialMetadata.genre);
-  String? coverPath = initialMetadata.coverPath;
+  var coverPath = initialMetadata.coverPath;
+  var template = BookCoverTemplate.fromKey(initialMetadata.coverTemplateKey);
+  var accentArgb = initialMetadata.coverAccentArgb;
 
   showNeoFloatingDialog(
     context: context,
@@ -422,8 +425,23 @@ void showCleanbookMetadataDialog({
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
+            BookCoverStudio(
+              title: titleCtrl.text,
+              author: authorCtrl.text,
+              originalCoverPath: initialMetadata.coverPath,
+              coverPath: coverPath,
+              template: template,
+              accentArgb: accentArgb,
+              onChanged: (path, t, accent) => setStateDialog(() {
+                coverPath = path;
+                template = t;
+                accentArgb = accent;
+              }),
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: titleCtrl,
+              onChanged: (_) => setStateDialog(() {}),
               decoration: const InputDecoration(
                 labelText: 'Tên sách',
                 isDense: true,
@@ -432,6 +450,7 @@ void showCleanbookMetadataDialog({
             const SizedBox(height: 8),
             TextField(
               controller: authorCtrl,
+              onChanged: (_) => setStateDialog(() {}),
               decoration: const InputDecoration(
                 labelText: 'Tác giả',
                 isDense: true,
@@ -444,18 +463,6 @@ void showCleanbookMetadataDialog({
                 labelText: 'Thể loại (tùy chọn)',
                 isDense: true,
               ),
-            ),
-            const SizedBox(height: 10),
-            NeoSurfacePillButton(
-              text: coverPath != null ? 'Đã chọn ảnh bìa (Đổi ảnh)' : 'Chọn ảnh bìa mới',
-              height: 36,
-              leadingIcon: const Icon(Icons.image_rounded, size: 16),
-              onTap: () async {
-                final res = await FilePicker.platform.pickFiles(type: FileType.image);
-                if (res != null && res.files.single.path != null) {
-                  setStateDialog(() => coverPath = res.files.single.path);
-                }
-              },
             ),
             const SizedBox(height: 14),
             Row(
@@ -474,7 +481,8 @@ void showCleanbookMetadataDialog({
                   child: NeoPrimaryButton(
                     text: confirmButtonLabel,
                     onTap: () {
-                      final meta = initialMetadata.copyWith(
+                      final meta = CleanbookMetadata(
+                        language: initialMetadata.language,
                         title: titleCtrl.text.trim().isEmpty
                             ? initialMetadata.title
                             : titleCtrl.text.trim(),
@@ -483,6 +491,8 @@ void showCleanbookMetadataDialog({
                             : authorCtrl.text.trim(),
                         genre: genreCtrl.text.trim(),
                         coverPath: coverPath,
+                        coverTemplateKey: template?.keyName,
+                        coverAccentArgb: accentArgb,
                       );
                       Navigator.of(ctx).pop();
                       onConfirm(meta);

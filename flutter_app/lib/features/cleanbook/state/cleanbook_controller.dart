@@ -613,12 +613,13 @@ class CleanbookController extends ChangeNotifier {
     String sourceType = 'EPUB',
     CleaningStats? stats,
     bool isDraft = false,
+    String? historyId,
   }) async {
     _isSaving = true;
     notifyListeners();
     try {
       final dir = await _cleanbookDir();
-      final historyId = _uuid.v4();
+      final entryId = historyId ?? _uuid.v4();
       final safeBase = metadata.title
           .replaceAll(RegExp(r'[^\w\sÀ-ỹĐđ-]'), '')
           .trim()
@@ -634,21 +635,7 @@ class CleanbookController extends ChangeNotifier {
       );
 
       // Save editable draft JSON alongside for "Sửa tiếp" & "Ghi nhớ lỗi"
-      final draftFile = File('${dir.path}/drafts/$historyId.json');
-      if (!await draftFile.parent.exists()) {
-        await draftFile.parent.create(recursive: true);
-      }
-      await draftFile.writeAsString(
-        jsonEncode({
-          'metadata': {
-            'title': metadata.title,
-            'author': metadata.author,
-            'genre': metadata.genre,
-            'language': metadata.language,
-          },
-          'chapters': chapters.map((c) => c.toJson()).toList(),
-        }),
-      );
+      await _writeDraftJson(entryId, metadata, chapters);
 
       String? libraryBookId;
       if (mode == CleanbookSaveMode.importToLibrary || !isDraft) {
@@ -669,6 +656,8 @@ class CleanbookController extends ChangeNotifier {
             chapters: libChapters,
             sourceFilePath: epubFile.path,
             coverPath: metadata.coverPath,
+            coverTemplateKey: metadata.coverTemplateKey,
+            coverAccentArgb: metadata.coverAccentArgb,
             fileSizeBytes: await epubFile.length(),
           );
           libraryBookId = imported.id;
@@ -696,6 +685,7 @@ class CleanbookController extends ChangeNotifier {
             title: metadata.title,
             author: metadata.author,
           );
+          await applyCoverToLibraryBook(book.id, metadata);
           if (source.toLowerCase().endsWith('.epub')) {
             await epubFile.copy(source);
           }
@@ -710,7 +700,7 @@ class CleanbookController extends ChangeNotifier {
 
       final st = stats ?? _snapshot.stats;
       final entry = CleanedFileHistory(
-        id: historyId,
+        id: entryId,
         fileName: '${metadata.title}.epub',
         sourceType: sourceType,
         status: isDraft ? FileRecordStatus.draft : FileRecordStatus.cleaned,
@@ -725,7 +715,7 @@ class CleanbookController extends ChangeNotifier {
         libraryBookId: libraryBookId,
       );
 
-      _recentFiles = [entry, ..._recentFiles];
+      _recentFiles = [entry, ..._recentFiles.where((e) => e.id != entryId)];
       await _persistPrefs();
 
       if (shareNewFile) {
@@ -756,7 +746,109 @@ class CleanbookController extends ChangeNotifier {
     }
   }
 
-  Future<({CleanbookMetadata metadata, List<ManualChapterContent> chapters})?>
+  /// Đổi bìa / tên của sách đang nằm trong Thư viện theo thông tin vừa sửa.
+  Future<void> applyCoverToLibraryBook(
+      String bookId, CleanbookMetadata metadata) async {
+    for (final book in libraryController.books) {
+      if (book.id != bookId) continue;
+      await libraryController.updateBookMetadataAndCover(
+        bookId: bookId,
+        title: metadata.title,
+        author: metadata.author,
+        genre: metadata.genre.isEmpty ? book.genre : metadata.genre,
+        readingStatus: book.readingStatus,
+        template: BookCoverTemplate.fromKey(metadata.coverTemplateKey),
+        customCoverPath:
+            metadata.coverPath == book.coverPath ? null : metadata.coverPath,
+        coverAccentArgb: metadata.coverAccentArgb,
+      );
+      return;
+    }
+  }
+
+  Future<void> _writeDraftJson(
+    String id,
+    CleanbookMetadata metadata,
+    List<ManualChapterContent> chapters, {
+    int chapterIndex = 0,
+  }) async {
+    final dir = await _cleanbookDir();
+    final draftFile = File('${dir.path}/drafts/$id.json');
+    await draftFile.parent.create(recursive: true);
+    // Ảnh bìa chọn từ máy nằm ở thư mục tạm nên phải chép vào cạnh bản nháp.
+    var cover = metadata.coverPath;
+    final kept = '${dir.path}/drafts/$id.cover';
+    if (cover != null && cover != kept && await File(cover).exists()) {
+      await File(cover).copy(kept);
+      cover = kept;
+    }
+    await draftFile.writeAsString(
+      jsonEncode({
+        'metadata': {
+          'title': metadata.title,
+          'author': metadata.author,
+          'genre': metadata.genre,
+          'language': metadata.language,
+          'coverPath': cover,
+          'coverTemplateKey': metadata.coverTemplateKey,
+          'coverAccentArgb': metadata.coverAccentArgb,
+        },
+        'lastChapterIndex': chapterIndex,
+        'chapters': chapters.map((c) => c.toJson()).toList(),
+      }),
+    );
+  }
+
+  /// Một bản nháp duy nhất cho mỗi phiên sửa, nằm đầu "Tất cả các file".
+  Future<void> saveManualDraft({
+    required String draftId,
+    required CleanbookMetadata metadata,
+    required List<ManualChapterContent> chapters,
+    required String sourceType,
+    String? sourceFilePath,
+    String? libraryBookId,
+    int chapterIndex = 0,
+  }) async {
+    try {
+      await _writeDraftJson(draftId, metadata, chapters,
+          chapterIndex: chapterIndex);
+      CleanedFileHistory? old;
+      for (final e in _recentFiles) {
+        if (e.id == draftId) old = e;
+      }
+      final entry = CleanedFileHistory(
+        id: draftId,
+        fileName: '${metadata.title}.epub',
+        sourceType: sourceType,
+        status: FileRecordStatus.draft,
+        totalFixes: old?.totalFixes ?? _snapshot.stats.totalFixes,
+        junkLinksFixed: old?.junkLinksFixed ?? _snapshot.stats.junkLinksRemoved,
+        whitespaceFixed: old?.whitespaceFixed ?? _snapshot.stats.whitespaceFixes,
+        spellingFixed: old?.spellingFixed ?? _snapshot.stats.spellingFixes,
+        chapterCount: chapters.length,
+        processedAtMillis: DateTime.now().millisecondsSinceEpoch,
+        savedFilePath: old?.savedFilePath,
+        sourceFilePath: sourceFilePath,
+        libraryBookId: libraryBookId,
+      );
+      // Cùng một sách chỉ giữ một bản nháp.
+      bool sameBook(CleanedFileHistory e) =>
+          e.status == FileRecordStatus.draft &&
+          ((libraryBookId != null && e.libraryBookId == libraryBookId) ||
+              ((sourceFilePath ?? '').isNotEmpty &&
+                  e.sourceFilePath == sourceFilePath));
+      _recentFiles = [
+        entry,
+        ..._recentFiles.where((e) => e.id != draftId && !sameBook(e)),
+      ];
+      await _persistPrefs();
+      notifyListeners();
+    } catch (e) {
+      _toast('Không thể lưu nháp: $e');
+    }
+  }
+
+  Future<({CleanbookMetadata metadata, List<ManualChapterContent> chapters, int chapterIndex})?>
       loadHistoryDraft(CleanedFileHistory item) async {
     try {
       final dir = await _cleanbookDir();
@@ -770,12 +862,19 @@ class CleanbookController extends ChangeNotifier {
           author: (m['author'] as String?) ?? 'Chưa rõ tác giả',
           genre: (m['genre'] as String?) ?? '',
           language: (m['language'] as String?) ?? 'vi',
+          coverPath: m['coverPath'] as String?,
+          coverTemplateKey: m['coverTemplateKey'] as String?,
+          coverAccentArgb: (m['coverAccentArgb'] as num?)?.toInt(),
         );
         final chaps = (raw['chapters'] as List<dynamic>? ?? const [])
             .map((e) =>
                 ManualChapterContent.fromJson(e as Map<String, dynamic>))
             .toList();
-        return (metadata: meta, chapters: chaps);
+        return (
+          metadata: meta,
+          chapters: chaps,
+          chapterIndex: (raw['lastChapterIndex'] as num?)?.toInt() ?? 0,
+        );
       }
     } catch (_) {}
     return null;
@@ -822,9 +921,22 @@ class CleanbookController extends ChangeNotifier {
       final dir = await _cleanbookDir();
       final draftFile = File('${dir.path}/drafts/$id.json');
       if (await draftFile.exists()) await draftFile.delete();
+      final cover = File('${dir.path}/drafts/$id.cover');
+      if (await cover.exists()) await cover.delete();
     } catch (_) {}
     await _persistPrefs();
     _toast('Đã xóa khỏi danh sách xử lý');
+  }
+
+  /// Bỏ bản nháp khi thay đổi đã được lưu thẳng vào sách.
+  Future<void> discardDrafts(String libraryBookId) async {
+    _recentFiles = _recentFiles
+        .where((e) =>
+            e.status != FileRecordStatus.draft ||
+            e.libraryBookId != libraryBookId)
+        .toList();
+    await _persistPrefs();
+    notifyListeners();
   }
 
   Future<void> clearAllHistory() async {

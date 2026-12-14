@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 import '../models/cleanbook_models.dart';
+import 'semantic_scanner.dart';
 import '../../library/data/pdf_text.dart';
 import '../../library/data/book_parsers.dart';
 
@@ -123,7 +124,11 @@ class CleanbookPipeline {
                     authorNodes.first.innerText.trim().isNotEmpty
                 ? authorNodes.first.innerText.trim()
                 : 'Chưa rõ tác giả';
-            return CleanbookMetadata(title: title, author: author);
+            return CleanbookMetadata(
+              title: title,
+              author: author,
+              coverPath: await _extractEpubCover(archive, entry.name, opf),
+            );
           }
         }
       } catch (_) {}
@@ -133,6 +138,51 @@ class CleanbookPipeline {
       title: baseName.trim().isEmpty ? 'Sách chưa đặt tên' : baseName.trim(),
       author: 'Chưa rõ tác giả',
     );
+  }
+
+  /// Lấy ảnh bìa trong EPUB ra tệp tạm để hộp thông tin sách hiển thị được.
+  Future<String?> _extractEpubCover(
+    Archive archive,
+    String opfName,
+    XmlDocument opf,
+  ) async {
+    try {
+      final items = opf.findAllElements('item', namespace: '*').toList();
+      final coverId = opf
+          .findAllElements('meta', namespace: '*')
+          .where((m) => m.getAttribute('name') == 'cover')
+          .map((m) => m.getAttribute('content'))
+          .firstOrNull;
+      bool isImage(XmlElement i) =>
+          (i.getAttribute('media-type') ?? '').startsWith('image/');
+      final item = items
+              .where((i) =>
+                  (i.getAttribute('properties') ?? '').contains('cover-image'))
+              .firstOrNull ??
+          items
+              .where((i) => i.getAttribute('id') == coverId && isImage(i))
+              .firstOrNull ??
+          items
+              .where((i) =>
+                  isImage(i) &&
+                  (i.getAttribute('href') ?? '').toLowerCase().contains('cover'))
+              .firstOrNull;
+      final href = item?.getAttribute('href');
+      if (href == null) return null;
+      final slash = opfName.lastIndexOf('/');
+      final base = slash < 0 ? '' : opfName.substring(0, slash + 1);
+      final target = Uri.parse(base).resolve(Uri.decodeFull(href)).path;
+      final full = Uri.decodeFull(target);
+      for (final f in archive) {
+        if (f.isFile && f.name == full) {
+          final out = File(
+              '${Directory.systemTemp.path}/cover_${_uuid.v4()}.${full.split('.').last}');
+          await out.writeAsBytes(f.content as List<int>);
+          return out.path;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// Runs the complete 5-step Cleanbook offline cleaning pipeline with live progress callbacks.
@@ -398,6 +448,8 @@ class CleanbookPipeline {
       final suspiciousList = <SuspiciousSentenceEntry>[];
       int spellingCount = 0;
       int layer2Count = 0;
+      final scanner =
+          options.enableSemanticLayer2 ? await SemanticScanner.load() : null;
 
       for (var ci = 0; ci < workingParagraphs.length; ci++) {
         final chapTitle = rawChapters[ci].title;
@@ -418,8 +470,8 @@ class CleanbookPipeline {
             }
           }
 
-          if (options.enableSemanticLayer2) {
-            final flagged = _scanSuspiciousLine(
+          if (scanner != null) {
+            final flagged = scanner.scan(
               chapterIndex: ci,
               chapterTitle: chapTitle,
               paragraphIndex: pi,
@@ -663,6 +715,17 @@ class CleanbookPipeline {
     );
 
     final manifestBuf = StringBuffer();
+    var coverMeta = '';
+    final coverPath = metadata.coverPath;
+    if (coverPath != null && await File(coverPath).exists()) {
+      final bytes = await File(coverPath).readAsBytes();
+      final png = bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
+      final name = png ? 'cover.png' : 'cover.jpg';
+      archive.addFile(ArchiveFile('OEBPS/$name', bytes.length, bytes));
+      manifestBuf.writeln(
+          '    <item id="cover-img" href="$name" media-type="image/${png ? 'png' : 'jpeg'}" properties="cover-image"/>');
+      coverMeta = '\n    <meta name="cover" content="cover-img"/>';
+    }
     final spineBuf = StringBuffer();
     final navBuf = StringBuffer();
 
@@ -719,7 +782,7 @@ $navBuf    </ol>
     <dc:identifier id="bookid">urn:uuid:$bookUid</dc:identifier>
     <dc:title>${_xmlEscape(metadata.title)}</dc:title>
     <dc:creator>${_xmlEscape(metadata.author)}</dc:creator>
-    <dc:language>${metadata.language}</dc:language>
+    <dc:language>${metadata.language}</dc:language>$coverMeta
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -979,62 +1042,16 @@ $spineBuf  </spine>
     return (result: out, changed: fixes > 0, fixCount: fixes);
   }
 
-  SuspiciousSentenceEntry? _scanSuspiciousLine({
-    required int chapterIndex,
-    required String chapterTitle,
-    required int paragraphIndex,
-    required String line,
-    required Set<String> protectedProperNouns,
-  }) {
-    // Detect suspicious repeated letters or broken OCR tokens (e.g., "ngườiii", "l0ng", "đượcc")
-    final ocrNumInWord = RegExp(r'\b[A-Za-zÀ-ỹĐđ]+[01][A-Za-zÀ-ỹĐđ]+\b');
-    final mNum = ocrNumInWord.firstMatch(line);
-    if (mNum != null) {
-      final token = mNum.group(0)!;
-      if (!protectedProperNouns.contains(token)) {
-        final suggestedToken = token.replaceAll('0', 'o').replaceAll('1', 'l');
-        return SuspiciousSentenceEntry(
-          id: 'sus_${chapterIndex}_$paragraphIndex',
-          chapterIndex: chapterIndex,
-          chapterTitle: chapterTitle,
-          paragraphIndex: paragraphIndex,
-          flaggedToken: token,
-          originalSentence: line,
-          suggestedSentence: line.replaceFirst(token, suggestedToken),
-          reason: 'Nghi ngờ lỗi OCR lẫn số trong chữ',
-        );
-      }
-    }
-
-    final tripleChar = RegExp(r'\b\S*([a-zà-ỹđ])\1\1\S*\b', caseSensitive: false);
-    final mTrip = tripleChar.firstMatch(line);
-    if (mTrip != null) {
-      final token = mTrip.group(0)!;
-      final suggestedToken = token.replaceAllMapped(
-        RegExp(r'([a-zà-ỹđ])\1{2,}', caseSensitive: false),
-        (m) => m.group(1)!,
-      );
-      return SuspiciousSentenceEntry(
-        id: 'sus_${chapterIndex}_$paragraphIndex',
-        chapterIndex: chapterIndex,
-        chapterTitle: chapterTitle,
-        paragraphIndex: paragraphIndex,
-        flaggedToken: token,
-        originalSentence: line,
-        suggestedSentence: line.replaceFirst(token, suggestedToken),
-        reason: 'Ký tự lặp bất thường trong từ',
-      );
-    }
-
-    return null;
-  }
-
   String _xmlEscape(String s) => s
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&apos;');
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
 }
 
 class _SpellingAccumulator {

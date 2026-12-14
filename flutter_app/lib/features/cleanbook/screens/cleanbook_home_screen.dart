@@ -187,6 +187,8 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                       cleanbookController: c,
                       initialMetadata: draft.metadata,
                       initialChapters: draft.chapters,
+                      initialChapterIndex: draft.chapterIndex,
+                      draftId: item.id,
                       sourceType: item.sourceType,
                       sourceFilePath: item.sourceFilePath ?? '',
                       libraryBookId: item.libraryBookId,
@@ -216,6 +218,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                   mode: CleanbookSaveMode.importToLibrary,
                   sourceFilePath: item.sourceFilePath,
                   sourceType: item.sourceType,
+                  historyId: item.id,
                 );
                 if (saved != null && mounted) {
                   widget.onOpenLibraryBook(saved.libraryBookId);

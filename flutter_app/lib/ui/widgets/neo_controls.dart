@@ -426,14 +426,15 @@ class NeoBlockButton extends StatelessWidget {
         child: Container(
           height: height,
           constraints: BoxConstraints(minWidth: height),
-          padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 14),
+          padding: EdgeInsets.symmetric(
+              horizontal: text == null ? 0 : (height < 36 ? 10 : 14)),
           decoration: neoRaised(context,
               color: fill, radius: radius, enabled: enabled),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) Icon(icon, size: 19, color: fg),
+              if (icon != null) Icon(icon, size: height < 36 ? 16 : 19, color: fg),
               if (icon != null && text != null) const SizedBox(width: 7),
               if (text != null)
                 Flexible(
@@ -441,7 +442,8 @@ class NeoBlockButton extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13.5, color: fg)),
+                      style: TextStyle(
+                          fontSize: height < 36 ? 12 : 13.5, color: fg)),
                 ),
             ],
           ),

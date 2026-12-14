@@ -6,6 +6,7 @@ import '../../../ui/widgets/neo_components.dart';
 import '../models/cleanbook_models.dart';
 import '../state/cleanbook_controller.dart';
 import '../widgets/cleanbook_dialogs.dart';
+import '../widgets/suspicious_review_section.dart';
 import 'manual_editor_screen.dart';
 
 enum _ReviewTab { all, spelling, suspicious, diffs }
@@ -172,10 +173,8 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
 
         final suspicious = snap.suspiciousSentences;
         final unresolvedSuspicious = suspicious.where((s) => !s.resolved).length;
-        final checkedSuspicious = suspicious
-            .where((s) =>
-                !s.resolved && s.suggestionAccepted && s.suggestedSentence != null)
-            .length;
+        final showLayer2 =
+            c.options.enableSemanticLayer2 || suspicious.isNotEmpty;
 
         final meta = snap.metadata ??
             CleanbookMetadata(
@@ -372,7 +371,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                   onTap: () =>
                                       setState(() => _activeTab = _ReviewTab.spelling),
                                 ),
-                              if (suspicious.isNotEmpty)
+                              if (showLayer2)
                                 _ReviewFilterChip(
                                   label: 'Cần kiểm tra ($unresolvedSuspicious)',
                                   selected: _activeTab == _ReviewTab.suspicious,
@@ -388,6 +387,18 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
+
+                          // Lớp 2 đặt trên cùng để quét xong là thấy ngay.
+                          if (showLayer2 &&
+                              (_activeTab == _ReviewTab.all ||
+                                  _activeTab == _ReviewTab.suspicious)) ...[
+                            SuspiciousReviewSection(
+                              controller: c,
+                              entries: suspicious,
+                              onEdit: _openEditSuspiciousDialog,
+                            ),
+                            const SizedBox(height: 8),
+                          ],
 
                           // 4. Grouped Spelling Mode Section
                           if (spelling.isNotEmpty &&
@@ -438,106 +449,6 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                             const SizedBox(height: 8),
                           ],
 
-                          // 5. Layer 2 Suspicious Sentences Section
-                          if (suspicious.isNotEmpty &&
-                              (_activeTab == _ReviewTab.all ||
-                                  _activeTab == _ReviewTab.suspicious)) ...[
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'CÂU CẦN KIỂM TRA LỚP 2 ($unresolvedSuspicious)',
-                                    style: const TextStyle(
-                                        fontSize: 11, fontWeight: FontWeight.w900),
-                                  ),
-                                ),
-                                if (checkedSuspicious > 0)
-                                  TextButton(
-                                    onPressed: c.applyCheckedSuspiciousSuggestions,
-                                    child: Text(
-                                      'Áp dụng ($checkedSuspicious)',
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            ...suspicious.map((entry) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: NeoCard(
-                                    backgroundColor: entry.resolved
-                                        ? BooknewColors.emeraldGreenSoft
-                                        : neo.paperSurface,
-                                    padding: const EdgeInsets.all(10),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 7, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: BooknewColors.amberGoldSoft,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                entry.flaggedToken,
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w900,
-                                                    color: BooknewColors.neoInkLight),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Text(
-                                                '${entry.chapterTitle} · ${entry.reason}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    color: cs.onSurfaceVariant),
-                                              ),
-                                            ),
-                                            IconButton(
-                                              visualDensity: VisualDensity.compact,
-                                              icon: const Icon(Icons.edit_rounded,
-                                                  size: 16),
-                                              onPressed: () =>
-                                                  _openEditSuspiciousDialog(entry),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(entry.originalSentence,
-                                            style: const TextStyle(fontSize: 12)),
-                                        if (entry.suggestedSentence != null &&
-                                            !entry.resolved)
-                                          CheckboxListTile(
-                                            dense: true,
-                                            contentPadding: EdgeInsets.zero,
-                                            value: entry.suggestionAccepted,
-                                            onChanged: (_) => c
-                                                .toggleSuspiciousSuggestion(
-                                                    entry.id),
-                                            title: Text(
-                                              'Đề xuất: ${entry.suggestedSentence}',
-                                              style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: cs.primary),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                )),
-                            const SizedBox(height: 8),
-                          ],
 
                           // 6. Diff Comparison Cards
                           if (_activeTab == _ReviewTab.all ||

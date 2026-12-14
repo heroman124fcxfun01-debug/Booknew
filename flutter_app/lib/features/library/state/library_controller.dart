@@ -270,6 +270,8 @@ class LibraryController extends ChangeNotifier {
     required List<LibraryChapterContent> chapters,
     String? sourceFilePath,
     String? coverPath,
+    String? coverTemplateKey,
+    int? coverAccentArgb,
     int fileSizeBytes = 0,
   }) async {
     final id = _uuid.v4();
@@ -285,10 +287,11 @@ class LibraryController extends ChangeNotifier {
       sourceType: 'EPUB',
       genre: genre.trim(),
       coverPath: savedCover,
-      coverTemplateKey: savedCover == null
-          ? BookCoverTemplate.forTitle(title)
-              .keyName
-          : null,
+      coverTemplateKey: coverTemplateKey ??
+          (savedCover == null
+              ? BookCoverTemplate.forTitle(title).keyName
+              : null),
+      coverAccentArgb: coverAccentArgb,
       chapterCount: chapters.length.clamp(1, 99999),
       addedAtMillis: DateTime.now().millisecondsSinceEpoch,
       fileSizeBytes: fileSizeBytes,

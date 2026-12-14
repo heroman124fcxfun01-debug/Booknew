@@ -1,6 +1,6 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:uuid/uuid.dart';
 import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_components.dart';
@@ -29,6 +29,7 @@ class ManualEditorScreen extends StatefulWidget {
     this.sourceType = 'EPUB',
     this.sourceFilePath = '',
     this.libraryBookId,
+    this.draftId,
     this.initialChapterIndex = 0,
     this.onSavedToLibrary,
     this.onLibraryBookUpdated,
@@ -40,6 +41,9 @@ class ManualEditorScreen extends StatefulWidget {
   final String sourceType;
   final String sourceFilePath;
   final String? libraryBookId;
+
+  /// Id mục "Tất cả các file" khi mở lại một bản đã lưu.
+  final String? draftId;
   final int initialChapterIndex;
   final void Function(String? libraryBookId)? onSavedToLibrary;
   final VoidCallback? onLibraryBookUpdated;
@@ -72,7 +76,8 @@ class _ManualBookmark {
   final String preview;
 }
 
-class _ManualEditorScreenState extends State<ManualEditorScreen> {
+class _ManualEditorScreenState extends State<ManualEditorScreen>
+    with WidgetsBindingObserver {
   // Sepia Palette matching ManualEditorScreen.kt
   static const _sepiaBg = Color(0xFFF4ECD8);
   static const _sepiaCard = Color(0xFFEDE3C9);
@@ -126,8 +131,8 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
   final FlutterTts _tts = FlutterTts();
   bool _isSpeaking = false;
 
-  // Auto-save timer (2 minutes)
-  Timer? _autoSaveTimer;
+  // Bản nháp chỉ được ghi khi rời màn hình hoặc thoát app.
+  late final String _draftId = widget.draftId ?? const Uuid().v4();
   bool _hasUnsavedChanges = false;
   String? _statusToast;
 
@@ -167,7 +172,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
     });
 
     _initTts();
-    _startAutoSaveTimer();
+    // Vừa quét xong mà chưa lưu ở đâu thì thoát ra cũng phải còn bản nháp.
+    _hasUnsavedChanges = widget.draftId == null && widget.libraryBookId == null;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   Future<void> _initTts() async {
@@ -181,30 +188,51 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
     } catch (_) {}
   }
 
-  void _startAutoSaveTimer() {
-    if (widget.libraryBookId != null) return;
-    _autoSaveTimer = Timer.periodic(const Duration(minutes: 2), (_) async {
-      if (!_hasUnsavedChanges || !widget.cleanbookController.autoSaveDraft) {
-        return;
-      }
-      await widget.cleanbookController.saveChaptersOutput(
-        chapters: _chapters,
-        metadata: _metadata,
-        mode: CleanbookSaveMode.overwriteOriginal,
-        sourceFilePath: widget.sourceFilePath,
-        sourceType: widget.sourceType,
-        isDraft: true,
-      );
-      if (mounted) {
-        _hasUnsavedChanges = false;
-        _showToast('Đã tự động lưu bản nháp');
-      }
-    });
+  /// Nội dung hiện tại kể cả đoạn đang gõ dở.
+  List<ManualChapterContent> _chaptersForDraft() {
+    final out = List<ManualChapterContent>.from(_chapters);
+    final idx = _editingParagraphIndex;
+    if (idx != null && idx < _currentChapter.currentParagraphs.length) {
+      final paras = List<String>.from(_currentChapter.currentParagraphs);
+      paras[idx] = _paraEditCtrl.text;
+      out[_chapterIndex] = _currentChapter.copyWith(currentParagraphs: paras);
+    }
+    return out;
+  }
+
+  Future<void> _saveDraft() {
+    _hasUnsavedChanges = false;
+    return widget.cleanbookController.saveManualDraft(
+      draftId: _draftId,
+      metadata: _metadata,
+      chapters: _chaptersForDraft(),
+      sourceType: widget.sourceType,
+      sourceFilePath: widget.sourceFilePath,
+      libraryBookId: widget.libraryBookId,
+      chapterIndex: _chapterIndex,
+    );
+  }
+
+  void _saveDraftIfLeaving() {
+    final idx = _editingParagraphIndex;
+    final typing = idx != null &&
+        idx < _currentChapter.currentParagraphs.length &&
+        _paraEditCtrl.text != _currentChapter.currentParagraphs[idx];
+    if ((_hasUnsavedChanges || typing) &&
+        widget.cleanbookController.autoSaveDraft) {
+      _saveDraft();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _saveDraftIfLeaving();
   }
 
   @override
   void dispose() {
-    _autoSaveTimer?.cancel();
+    _saveDraftIfLeaving();
+    WidgetsBinding.instance.removeObserver(this);
     _tts.stop();
     _paraEditCtrl.dispose();
     _bulkFindCtrl.dispose();
@@ -908,6 +936,9 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
         title: _metadata.title,
         author: _metadata.author,
       );
+      await widget.cleanbookController
+          .applyCoverToLibraryBook(widget.libraryBookId!, _metadata);
+      await widget.cleanbookController.discardDrafts(widget.libraryBookId!);
       _hasUnsavedChanges = false;
       widget.onLibraryBookUpdated?.call();
       _showToast('Đã lưu thay đổi trực tiếp vào sách trong Thư viện');
@@ -921,15 +952,18 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
     showCleanbookSaveModeDialog(
       context: context,
       onSelectMode: (mode) async {
+        final wasUnsaved = _hasUnsavedChanges;
+        _hasUnsavedChanges = false;
         final entry = await widget.cleanbookController.saveChaptersOutput(
           chapters: _chapters,
           metadata: _metadata,
           mode: mode,
           sourceFilePath: widget.sourceFilePath,
           sourceType: widget.sourceType,
+          historyId: _draftId,
         );
+        if (entry == null) _hasUnsavedChanges = wasUnsaved;
         if (entry != null) {
-          _hasUnsavedChanges = false;
           _showToast('Đã lưu thành công "${_metadata.title}"');
           if (mode == CleanbookSaveMode.importToLibrary && mounted) {
             widget.onSavedToLibrary?.call(entry.libraryBookId);
@@ -977,18 +1011,10 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
           }),
         );
       }),
-      if (widget.libraryBookId == null)
-        NeoMenuItem('Lưu bản nháp', Icons.save_outlined, () async {
-          await widget.cleanbookController.saveChaptersOutput(
-            chapters: _chapters,
-            metadata: _metadata,
-            mode: CleanbookSaveMode.historyOnly,
-            sourceFilePath: widget.sourceFilePath,
-            sourceType: widget.sourceType,
-            isDraft: true,
-          );
-          _hasUnsavedChanges = false;
-          _showToast('Đã lưu bản nháp');
+      NeoMenuItem('Lưu bản nháp', Icons.save_outlined, () async {
+          _commitInlineParagraphEdit();
+          await _saveDraft();
+          if (mounted) _showToast('Đã lưu bản nháp');
         }),
     ]);
   }
@@ -1050,14 +1076,14 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
               NeoBlockButton(
                 text: 'Nhập từ tệp JSON',
                 icon: Icons.file_open_rounded,
-                height: 42,
+                height: 34,
                 onTap: c.importErrorMemoryJson,
               ),
               const SizedBox(height: 10),
               NeoBlockButton(
                 text: 'Xuất ra tệp JSON',
                 icon: Icons.ios_share_rounded,
-                height: 42,
+                height: 34,
                 onTap: c.exportErrorMemoryJson,
               ),
             ],
@@ -1180,7 +1206,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
               width: double.infinity,
               child: NeoBlockButton(
                 text: 'Thay thế toàn bộ với Thư viện thay thế ($ruleCount)',
-                height: 40,
+                height: 34,
                 onTap: _applyLibraryRules,
               ),
             ),
@@ -1209,53 +1235,53 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   children: [
                     NeoBlockButton(
                       icon: Icons.menu_rounded,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: _openTocSheet,
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       text: 'Lưu',
                       fill: BooknewColors.cobaltBlue,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: _handleSavePressed,
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       icon: Icons.save_as_rounded,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: () {
                         _commitInlineParagraphEdit();
                         _openSaveModeDialog();
                       },
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       icon: Icons.home_rounded,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: () {
                         _commitInlineParagraphEdit();
                         Navigator.of(context)
                             .popUntil((route) => route.isFirst);
                       },
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       icon: Icons.undo_rounded,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       enabled: _undoStack.isNotEmpty,
                       onTap: _performUndo,
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       text: 'Sửa',
                       fill: _isEditMode ? BooknewColors.cobaltBlue : null,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: () {
                         _commitInlineParagraphEdit();
                         setState(() {
@@ -1264,13 +1290,13 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                         });
                       },
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 7),
                     NeoBlockButton(
                       text: 'Khoảng trắng',
                       icon: Icons.auto_fix_high_rounded,
                       fill: BooknewColors.amberGold,
-                      height: 42,
-                      radius: 12,
+                      height: 34,
+                      radius: 10,
                       onTap: _openSpacingRepairScanner,
                     ),
                   ],
@@ -1306,33 +1332,25 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                           style:
                               TextStyle(fontSize: 11, color: Colors.black87)),
                     ),
-                  IconButton(
-                    tooltip: 'Tìm & Thay thế',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.search_rounded,
-                        size: 19,
-                        color: _showSearchBar ? _sepiaAccent : _sepiaInk),
-                    onPressed: () =>
+                  NeoCircleIconButton(
+                    size: 30,
+                    onTap: () =>
                         setState(() => _showSearchBar = !_showSearchBar),
+                    child: Icon(Icons.search_rounded, size: 15, color: _showSearchBar ? _sepiaAccent : null),
                   ),
-                  IconButton(
-                    tooltip: _isSpeaking ? 'Dừng đọc' : 'Đọc đoạn đang chọn',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      _isSpeaking
-                          ? Icons.stop_circle_rounded
-                          : Icons.volume_up_rounded,
-                      size: 19,
-                      color: _isSpeaking ? BooknewColors.coralRed : _sepiaInk,
-                    ),
-                    onPressed: _toggleSpeakActiveParagraph,
+                  const SizedBox(width: 7),
+                  NeoCircleIconButton(
+                    size: 30,
+                    onTap: _toggleSpeakActiveParagraph,
+                    child: Icon(_isSpeaking
+                            ? Icons.stop_circle_rounded
+                            : Icons.volume_up_rounded, size: 15, color: _isSpeaking ? BooknewColors.coralRed : null),
                   ),
-                  IconButton(
-                    tooltip: 'Tùy chọn khác',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.more_vert_rounded,
-                        size: 19, color: _sepiaInk),
-                    onPressed: _openMoreMenu,
+                  const SizedBox(width: 7),
+                  NeoCircleIconButton(
+                    size: 30,
+                    onTap: _openMoreMenu,
+                    child: Icon(Icons.more_vert_rounded, size: 15),
                   ),
                 ],
               ),
@@ -1427,18 +1445,16 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                                 fontWeight: FontWeight.w800,
                                 color: _sepiaAccent),
                           ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.keyboard_arrow_up_rounded,
-                                size: 18),
-                            onPressed: () => _stepSearchMatch(-1),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                                size: 18),
-                            onPressed: () => _stepSearchMatch(1),
-                          ),
+                          NeoCircleIconButton(
+                    size: 30,
+                    onTap: () => _stepSearchMatch(-1),
+                    child: Icon(Icons.keyboard_arrow_up_rounded, size: 15),
+                  ),
+                          NeoCircleIconButton(
+                    size: 30,
+                    onTap: () => _stepSearchMatch(1),
+                    child: Icon(Icons.keyboard_arrow_down_rounded, size: 15),
+                  ),
                         ],
                         TextButton(
                           onPressed: _runSearch,
@@ -1502,7 +1518,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   NeoBlockButton(
                     text: 'Chương trước',
                     icon: Icons.chevron_left_rounded,
-                    height: 40,
+                    height: 34,
                     enabled: _chapterIndex > 0,
                     onTap: () => _jumpToChapter(_chapterIndex - 1),
                   ),
@@ -1519,7 +1535,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                   NeoBlockButton(
                     text: 'Chương sau',
                     icon: Icons.chevron_right_rounded,
-                    height: 40,
+                    height: 34,
                     enabled: _chapterIndex + 1 < _chapters.length,
                     onTap: () => _jumpToChapter(_chapterIndex + 1),
                   ),
