@@ -477,35 +477,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     ),
                   ],
                 ),
-                Row(
-                  children: [
-                    const Text('Bước suy luận (Steps): ',
-                        style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w700)),
-                    ...const [4, 8, 16].map((st) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text('$st'),
-                            selected: s.vieNeuSteps == st,
-                            onSelected: (_) =>
-                                c.updateSettings(s.copyWith(vieNeuSteps: st)),
-                          ),
-                        )),
-                  ],
-                ),
-                SwitchListTile.adaptive(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Lọc khử rè & làm rõ âm gió (Anti-Lisp)',
-                      style: TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  value: s.vieNeuClarityBoost,
-                  onChanged: (v) =>
-                      c.updateSettings(s.copyWith(vieNeuClarityBoost: v)),
-                ),
               ] else
                 NeoPrimaryButton(
-                  text: 'Tải & Kích hoạt gói VieNeu V3 Turbo (${m.sizeMb} MB)',
+                  text: 'Tải mô hình VieNeu V3 Turbo',
                   height: 42,
                   leadingIcon: const Icon(Icons.download_rounded,
                       size: 17, color: Colors.white),
@@ -529,7 +503,7 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               const SizedBox(height: 8),
               ...c.allVieNeuVoices.map((v) {
-                final selected = s.selectedVieNeuVoiceId == v.id;
+                final selected = c.selectedVieNeuVoice == v.id;
                 final previewTag = 'vieneu_${v.id}';
                 final playing = c.activePreviewTag == previewTag;
                 return Padding(
@@ -604,11 +578,8 @@ class _StudioScreenState extends State<StudioScreen> {
                                   ? BooknewColors.coralRed
                                   : BooknewColors.cobaltBlue,
                             ),
-                            onPressed: () => c.toggleVoicePreview(
-                              tag: previewTag,
-                              sampleText: _samplePreviewText,
-                              overridePitch: v.pitchHint,
-                            ),
+                            onPressed: () =>
+                                c.previewVieNeu(previewTag, voice: v.id),
                           ),
                           if (v.isCustomCloned)
                             IconButton(
@@ -679,6 +650,16 @@ class _StudioScreenState extends State<StudioScreen> {
                 onChanged: (v) =>
                     c.updateCloneDraft(draft.copyWith(denoiseEnabled: v)),
               ),
+              if (draft.readyToSave) ...[
+                NeoSurfacePillButton(
+                  text: c.activePreviewTag == 'vieneu_draft'
+                      ? 'Dừng nghe thử'
+                      : 'Nghe thử bản nháp',
+                  height: 36,
+                  onTap: () => c.previewVieNeu('vieneu_draft', draft: true),
+                ),
+                const SizedBox(height: 8),
+              ],
               if (draft.statusMessage.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

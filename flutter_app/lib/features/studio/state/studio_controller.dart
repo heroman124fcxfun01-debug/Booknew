@@ -4,20 +4,20 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
+import '../services/vieneu_bridge.dart';
 
 /// Complete Voice Studio Controller ported from Studio & VieNeu sections in `MainViewModel.kt`.
 class StudioController extends ChangeNotifier {
   static const _uuid = Uuid();
   static const _keyStudioSettings = 'booknew_studio_settings_v1';
-  static const _keyCustomVieNeuVoices = 'booknew_vieneu_custom_voices_v1';
   static const _keyCustomAmbientTracks = 'booknew_custom_ambient_v1';
-  static const _keyVieNeuReady = 'booknew_vieneu_model_ready_v1';
 
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _ambientPreviewPlayer = AudioPlayer();
@@ -28,11 +28,18 @@ class StudioController extends ChangeNotifier {
   VieNeuModelState _modelState = const VieNeuModelState();
   VieNeuModelState get modelState => _modelState;
 
-  List<VieNeuVoiceItem> _customVieNeuVoices = [];
-  List<VieNeuVoiceItem> get allVieNeuVoices => [
-        ...kBuiltInVieNeuVoices,
-        ..._customVieNeuVoices,
-      ];
+  List<VieNeuVoiceItem> _vieNeuVoices = [];
+  List<VieNeuVoiceItem> get allVieNeuVoices => _vieNeuVoices;
+
+  /// Tên giọng VieNeu đang chọn (mặc định Hải Đăng nếu chưa chọn).
+  String get selectedVieNeuVoice {
+    final id = _settings.selectedVieNeuVoiceId;
+    return _vieNeuVoices.any((v) => v.id == id)
+        ? id
+        : VieNeuBridge.defaultVoice;
+  }
+
+  StreamSubscription<Map<Object?, Object?>>? _vieNeuSub;
 
   VieNeuCloneDraft _cloneDraft = const VieNeuCloneDraft();
   VieNeuCloneDraft get cloneDraft => _cloneDraft;
@@ -56,8 +63,6 @@ class StudioController extends ChangeNotifier {
   String? _statusMessage;
   String? get statusMessage => _statusMessage;
 
-  bool _cancelDownloadRequested = false;
-
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyStudioSettings);
@@ -66,15 +71,6 @@ class StudioController extends ChangeNotifier {
         _settings = StudioSettings.fromJson(
           jsonDecode(raw) as Map<String, dynamic>,
         );
-      } catch (_) {}
-    }
-
-    final voicesRaw = prefs.getString(_keyCustomVieNeuVoices);
-    if (voicesRaw != null) {
-      try {
-        _customVieNeuVoices = (jsonDecode(voicesRaw) as List<dynamic>)
-            .map((e) => VieNeuVoiceItem.fromJson(e as Map<String, dynamic>))
-            .toList();
       } catch (_) {}
     }
 
@@ -87,13 +83,7 @@ class StudioController extends ChangeNotifier {
       } catch (_) {}
     }
 
-    if (prefs.getBool(_keyVieNeuReady) == true) {
-      _modelState = const VieNeuModelState(
-        phase: VieNeuModelPhase.ready,
-        progress: 1.0,
-        statusText: 'VieNeu V3 Turbo (MOSS Codec 48 kHz) đã sẵn sàng offline',
-      );
-    }
+    await _initVieNeu();
 
     try {
       await _tts.setLanguage('vi-VN');
@@ -105,6 +95,87 @@ class StudioController extends ChangeNotifier {
 
     await refreshDeviceVoices();
     notifyListeners();
+  }
+
+  Future<void> _initVieNeu() async {
+    try {
+      _vieNeuSub = VieNeuBridge.events.listen(_onVieNeuEvent);
+      final status = await VieNeuBridge.call<Map<Object?, Object?>>('status');
+      if (status != null) _applyModelState(status);
+      await _reloadVieNeuVoices();
+    } catch (_) {
+      _modelState = const VieNeuModelState(
+        phase: VieNeuModelPhase.error,
+        statusText: 'Giọng VieNeu hiện chỉ chạy trên Android',
+      );
+    }
+  }
+
+  Future<void> _reloadVieNeuVoices() async {
+    final voices = await VieNeuBridge.voices();
+    _vieNeuVoices = voices
+        .map((v) => VieNeuVoiceItem(
+              id: v.name,
+              name: v.name,
+              region: v.tag,
+              description: v.description,
+              isCustomCloned: v.isCustom,
+            ))
+        .toList();
+    notifyListeners();
+  }
+
+  void _applyModelState(Map<Object?, Object?> m) {
+    _modelState = VieNeuModelState(
+      phase: VieNeuModelPhase.values.firstWhere(
+        (p) => p.name == m['phase'],
+        orElse: () => VieNeuModelPhase.notDownloaded,
+      ),
+      progress: ((m['progress'] as num?) ?? 0).toDouble(),
+      statusText: (m['text'] as String?) ?? '',
+    );
+    notifyListeners();
+  }
+
+  void _onVieNeuEvent(Map<Object?, Object?> e) {
+    switch (e['type']) {
+      case 'model':
+        _applyModelState(e['model'] as Map<Object?, Object?>);
+      case 'clone':
+        _cloneDraft =
+            _cloneDraft.copyWith(statusMessage: e['text'] as String?);
+        notifyListeners();
+      case 'previewDone':
+        _activePreviewTag = null;
+        notifyListeners();
+      case 'error':
+        if (_activePreviewTag != null) {
+          _activePreviewTag = null;
+          _toast((e['message'] as String?) ?? 'Lỗi giọng VieNeu');
+        }
+    }
+  }
+
+  /// Nghe thử một giọng VieNeu (hoặc bản nháp giọng nhân bản).
+  Future<void> previewVieNeu(String tag,
+      {String? voice, bool draft = false}) async {
+    if (_activePreviewTag == tag) {
+      await stopPreview();
+      return;
+    }
+    await stopPreview();
+    _activePreviewTag = tag;
+    notifyListeners();
+    try {
+      await VieNeuBridge.call<void>('preview', {
+        'voice': voice,
+        'draft': draft,
+        'speed': _settings.speechRate * 2,
+      });
+    } on PlatformException catch (e) {
+      _activePreviewTag = null;
+      _toast(e.message ?? 'Không nghe thử được');
+    }
   }
 
   void clearStatusMessage() {
@@ -121,17 +192,10 @@ class StudioController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyStudioSettings, jsonEncode(_settings.toJson()));
     await prefs.setString(
-      _keyCustomVieNeuVoices,
-      jsonEncode(_customVieNeuVoices.map((e) => e.toJson()).toList()),
-    );
-    await prefs.setString(
       _keyCustomAmbientTracks,
       jsonEncode(_customAmbientTracks.map((e) => e.toJson()).toList()),
     );
-    await prefs.setBool(
-      _keyVieNeuReady,
-      _modelState.phase == VieNeuModelPhase.ready,
-    );
+    await prefs.setString(VieNeuBridge.prefVoiceKey, selectedVieNeuVoice);
 
     // Sync active voice/engine/ambient preferences into AdvancedReaderSettings
     final reader = await AdvancedReaderSettings.load();
@@ -215,6 +279,9 @@ class StudioController extends ChangeNotifier {
     try {
       await _tts.stop();
     } catch (_) {}
+    try {
+      await VieNeuBridge.call<void>('stop');
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -223,51 +290,16 @@ class StudioController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> downloadVieNeuModels() async {
-    if (_modelState.phase == VieNeuModelPhase.downloading) return;
-    _cancelDownloadRequested = false;
-    final stages = [
-      (0.18, 'Đang chuẩn bị gói VieNeu V3 Turbo Phonemizer…'),
-      (0.45, 'Đang nạp bộ mã hóa MOSS Codec 48 kHz…'),
-      (0.76, 'Đang tối ưu hóa bộ lọc khử rè Anti-Lisp…'),
-      (0.95, 'Đang kiểm tra toàn vẹn thư viện giọng đọc…'),
-    ];
-    for (final (p, label) in stages) {
-      if (_cancelDownloadRequested) {
-        _modelState = const VieNeuModelState(
-          phase: VieNeuModelPhase.notDownloaded,
-          progress: 0.0,
-          statusText: 'Đã hủy tải gói mô hình VieNeu V3 Turbo',
-        );
-        notifyListeners();
-        return;
-      }
-      _modelState = VieNeuModelState(
-        phase: VieNeuModelPhase.downloading,
-        progress: p,
-        statusText: label,
-      );
-      notifyListeners();
-      await Future<void>.delayed(const Duration(milliseconds: 420));
-    }
-
-    _modelState = const VieNeuModelState(
-      phase: VieNeuModelPhase.ready,
-      progress: 1.0,
-      statusText: 'VieNeu V3 Turbo (MOSS Codec 48 kHz) đã sẵn sàng offline',
-    );
-    await _persist();
-    _toast('Đã kích hoạt gói giọng đọc VieNeu V3 Turbo offline');
+    await VieNeuBridge.call<void>('download');
   }
 
-  void cancelVieNeuDownload() {
-    _cancelDownloadRequested = true;
-    notifyListeners();
+  Future<void> cancelVieNeuDownload() async {
+    await VieNeuBridge.call<void>('cancelDownload');
   }
 
   Future<void> deleteVieNeuModels() async {
-    _modelState = const VieNeuModelState();
-    await _persist();
-    _toast('Đã gỡ gói mô hình VieNeu V3 Turbo để giải phóng bộ nhớ');
+    await VieNeuBridge.call<void>('deleteModels');
+    _toast('Đã gỡ gói mô hình VieNeu V3 Turbo');
   }
 
   Future<void> pickCloneAudioSample() async {
@@ -298,54 +330,51 @@ class StudioController extends ChangeNotifier {
     }
     _cloneDraft = _cloneDraft.copyWith(
       isExtracting: true,
-      statusMessage: _cloneDraft.denoiseEnabled
-          ? 'Đang khử tạp âm & trích xuất đặc trưng giọng nói…'
-          : 'Đang trích xuất đặc trưng giọng nói (embedding)…',
+      readyToSave: false,
+      statusMessage: 'Đang chuẩn bị nhân bản giọng…',
     );
     notifyListeners();
-    await Future<void>.delayed(const Duration(milliseconds: 650));
-
-    _cloneDraft = _cloneDraft.copyWith(
-      isExtracting: false,
-      readyToSave: true,
-      statusMessage: 'Đã tạo bản nháp giọng nhân bản! Bấm Nghe thử hoặc Lưu giọng.',
-    );
+    try {
+      await VieNeuBridge.call<void>('clone', {
+        'path': _cloneDraft.sourceAudioPath,
+        'name': _cloneDraft.voiceName,
+        'denoise': _cloneDraft.denoiseEnabled,
+      });
+      _cloneDraft = _cloneDraft.copyWith(
+        isExtracting: false,
+        readyToSave: true,
+        statusMessage: 'Đã tạo bản nháp. Nghe thử rồi bấm Lưu giọng.',
+      );
+    } on PlatformException catch (e) {
+      _cloneDraft = _cloneDraft.copyWith(
+        isExtracting: false,
+        statusMessage: e.message ?? 'Không nhân bản được giọng',
+      );
+    }
     notifyListeners();
   }
 
   Future<void> saveClonedVoice() async {
     if (!_cloneDraft.readyToSave) return;
-    final name = _cloneDraft.voiceName.trim().isEmpty
-        ? 'Giọng nhân bản ${_customVieNeuVoices.length + 1}'
-        : _cloneDraft.voiceName.trim();
-    final desc = _cloneDraft.description.trim().isEmpty
-        ? 'Nhân bản từ ${_cloneDraft.sourceAudioName}'
-        : _cloneDraft.description.trim();
-
-    final item = VieNeuVoiceItem(
-      id: 'clone_${_uuid.v4()}',
-      name: name,
-      region: 'Nhân bản cá nhân',
-      description: desc,
-      isCustomCloned: true,
-      sampleAudioPath: _cloneDraft.sourceAudioPath,
-      pitchHint: 1.0,
-    );
-    _customVieNeuVoices = [item, ..._customVieNeuVoices];
-    _settings = _settings.copyWith(selectedVieNeuVoiceId: item.id);
-    _cloneDraft = const VieNeuCloneDraft();
-    await _persist();
-    _toast('Đã lưu giọng nhân bản "$name" vào thư viện Studio');
+    try {
+      final name = await VieNeuBridge.call<String>('saveClone', {
+        'name': _cloneDraft.voiceName,
+        'description': _cloneDraft.description,
+      });
+      if (name == null) return;
+      await _reloadVieNeuVoices();
+      _settings = _settings.copyWith(selectedVieNeuVoiceId: name);
+      _cloneDraft = const VieNeuCloneDraft();
+      await _persist();
+      _toast('Đã lưu giọng nhân bản "$name"');
+    } on PlatformException catch (e) {
+      _toast(e.message ?? 'Không lưu được giọng');
+    }
   }
 
   Future<void> deleteCustomVieNeuVoice(String id) async {
-    _customVieNeuVoices =
-        _customVieNeuVoices.where((v) => v.id != id).toList();
-    if (_settings.selectedVieNeuVoiceId == id) {
-      _settings = _settings.copyWith(
-        selectedVieNeuVoiceId: kBuiltInVieNeuVoices.first.id,
-      );
-    }
+    await VieNeuBridge.call<void>('deleteVoice', {'name': id});
+    await _reloadVieNeuVoices();
     await _persist();
     _toast('Đã xóa giọng nhân bản');
   }
@@ -441,8 +470,6 @@ class StudioController extends ChangeNotifier {
 
   Map<String, dynamic> exportBackupPayload() => {
         'settings': _settings.toJson(),
-        'customVieNeuVoices':
-            _customVieNeuVoices.map((e) => e.toJson()).toList(),
       };
 
   Future<void> importBackupPayload(Map<String, dynamic> payload) async {
@@ -452,12 +479,6 @@ class StudioController extends ChangeNotifier {
           payload['settings'] as Map<String, dynamic>,
         );
       }
-      if (payload['customVieNeuVoices'] is List) {
-        _customVieNeuVoices = (payload['customVieNeuVoices'] as List<dynamic>)
-            .whereType<Map<String, dynamic>>()
-            .map(VieNeuVoiceItem.fromJson)
-            .toList();
-      }
       await _persist();
       notifyListeners();
     } catch (_) {}
@@ -465,6 +486,7 @@ class StudioController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _vieNeuSub?.cancel();
     _tts.stop();
     _ambientPreviewPlayer.dispose();
     super.dispose();

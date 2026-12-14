@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../studio/services/vieneu_bridge.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
@@ -837,22 +839,26 @@ Future<void> showReaderAudioSettingsSheet({
                     }).toList(),
                   ),
                   const SizedBox(height: 10),
-                  const Text('GIỌNG ĐỌC MẪU',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: kReaderVoiceProfiles.map((v) {
-                      return ChoiceChip(
-                        label: Text(v, style: const TextStyle(fontSize: 11.5)),
-                        selected: local.ttsVoiceProfile == v,
-                        onSelected: (_) =>
-                            emit(local.copyWith(ttsVoiceProfile: v)),
-                      );
-                    }).toList(),
-                  ),
+                  if (local.ttsEngine == ReaderTtsEngine.vieNeuTurbo)
+                    const _VieNeuVoicePicker()
+                  else ...[
+                    const Text('GIỌNG ĐỌC MẪU',
+                        style:
+                            TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: kReaderVoiceProfiles.map((v) {
+                        return ChoiceChip(
+                          label: Text(v, style: const TextStyle(fontSize: 11.5)),
+                          selected: local.ttsVoiceProfile == v,
+                          onSelected: (_) =>
+                              emit(local.copyWith(ttsVoiceProfile: v)),
+                        );
+                      }).toList(),
+                    ),
+                  ],
 
                   const SizedBox(height: 10),
                   _LabeledSlider(
@@ -1107,6 +1113,58 @@ class _LabeledSlider extends StatelessWidget {
           onChanged: onChanged,
         ),
       ],
+    );
+  }
+}
+
+/// Chọn giọng VieNeu ngay trong trình đọc (áp dụng từ lần bấm phát tiếp theo).
+class _VieNeuVoicePicker extends StatefulWidget {
+  const _VieNeuVoicePicker();
+
+  @override
+  State<_VieNeuVoicePicker> createState() => _VieNeuVoicePickerState();
+}
+
+class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
+  List<VieNeuVoiceInfo> _voices = const [];
+  String _selected = VieNeuBridge.defaultVoice;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final voices = await VieNeuBridge.voices();
+      if (!mounted) return;
+      setState(() {
+        _voices = voices;
+        _selected = prefs.getString(VieNeuBridge.prefVoiceKey) ?? _selected;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _select(String name) async {
+    setState(() => _selected = name);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: _voices
+          .map((v) => ChoiceChip(
+                label: Text(v.name, style: const TextStyle(fontSize: 11.5)),
+                selected: _selected == v.name,
+                onSelected: (_) => _select(v.name),
+              ))
+          .toList(),
     );
   }
 }

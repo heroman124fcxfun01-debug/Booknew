@@ -80,6 +80,11 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
       initialSettings: _settings,
       onRequestNextChapter: _handleTtsNextChapter,
       onParagraphChanged: _handleTtsParagraphChanged,
+      onError: (message) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      },
     );
     _bootstrap();
   }

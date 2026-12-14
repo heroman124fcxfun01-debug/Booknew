@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../library/models/library_models.dart';
+import '../../studio/services/vieneu_bridge.dart';
 import '../models/reader_models.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
@@ -16,6 +18,7 @@ class ReaderAudioController extends ChangeNotifier {
     required AdvancedReaderSettings initialSettings,
     this.onRequestNextChapter,
     this.onParagraphChanged,
+    this.onError,
   }) : _settings = initialSettings;
 
   static const _uuid = Uuid();
@@ -24,6 +27,11 @@ class ReaderAudioController extends ChangeNotifier {
   final String bookId;
   final VoidCallback? onRequestNextChapter;
   final ValueChanged<int>? onParagraphChanged;
+  final ValueChanged<String>? onError;
+
+  StreamSubscription<Map<Object?, Object?>>? _vieNeuSub;
+
+  bool get _useVieNeu => _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo;
 
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _ambientPlayer = AudioPlayer();
@@ -64,6 +72,9 @@ class ReaderAudioController extends ChangeNotifier {
   Future<void> initialize() async {
     await _loadPronunciationRules();
     try {
+      _vieNeuSub = VieNeuBridge.events.listen(_onVieNeuEvent);
+    } catch (_) {}
+    try {
       await _tts.setLanguage('vi-VN');
       await _applyTtsParams();
       _tts.setProgressHandler((text, start, end, word) {
@@ -73,7 +84,7 @@ class ReaderAudioController extends ChangeNotifier {
         notifyListeners();
       });
       _tts.setCompletionHandler(() {
-        if (_disposed || !_isPlaying) return;
+        if (_disposed || !_isPlaying || _useVieNeu) return;
         _onCurrentParagraphCompleted();
       });
       _tts.setErrorHandler((_) {
@@ -81,6 +92,55 @@ class ReaderAudioController extends ChangeNotifier {
         _isPlaying = false;
         notifyListeners();
       });
+    } catch (_) {}
+  }
+
+  void _onVieNeuEvent(Map<Object?, Object?> e) {
+    if (_disposed || !_isPlaying || e['token'] != _speakToken) return;
+    switch (e['type']) {
+      case 'paragraph':
+        _activeParagraphIndex = e['index'] as int;
+        onParagraphChanged?.call(_activeParagraphIndex);
+        notifyListeners();
+      case 'chapterDone':
+        if (onRequestNextChapter != null) {
+          onRequestNextChapter!.call();
+        } else {
+          stop();
+        }
+      case 'error':
+        _isPlaying = false;
+        onError?.call((e['message'] as String?) ?? 'Lỗi giọng VieNeu');
+        notifyListeners();
+    }
+  }
+
+  Future<void> _speakWithVieNeu(int index) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await _tts.stop();
+      await VieNeuBridge.call<void>('speak', {
+        'paragraphs':
+            _paragraphs.map(_applyPronunciationAndDialoguePrep).toList(),
+        'start': index,
+        'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
+        'speed': _settings.ttsSpeechRate * 2,
+        'pauseMs': _settings.ttsParagraphPauseMs,
+        'bookId': bookId,
+        'token': _speakToken,
+      });
+    } catch (e) {
+      _isPlaying = false;
+      onError?.call(e is PlatformException
+          ? (e.message ?? 'Không đọc được bằng VieNeu')
+          : 'Không đọc được bằng VieNeu');
+      notifyListeners();
+    }
+  }
+
+  Future<void> _stopVieNeu() async {
+    try {
+      await VieNeuBridge.call<void>('stop');
     } catch (_) {}
   }
 
@@ -269,6 +329,12 @@ class ReaderAudioController extends ChangeNotifier {
     notifyListeners();
     await _syncAmbientSound();
 
+    if (_useVieNeu) {
+      await _speakWithVieNeu(clamped);
+      return;
+    }
+    await _stopVieNeu();
+
     final text = _paragraphs[clamped].trim();
     if (text.isEmpty) {
       if (token == _speakToken) _onCurrentParagraphCompleted();
@@ -332,6 +398,7 @@ class ReaderAudioController extends ChangeNotifier {
     _speakToken++;
     _isPlaying = false;
     _isPaused = true;
+    await _stopVieNeu();
     try {
       await _tts.stop();
       await _ambientPlayer.pause();
@@ -346,6 +413,7 @@ class ReaderAudioController extends ChangeNotifier {
     _activeParagraphIndex = -1;
     _wordStart = -1;
     _wordEnd = -1;
+    await _stopVieNeu();
     try {
       await _tts.stop();
       await _ambientPlayer.stop();
@@ -364,6 +432,8 @@ class ReaderAudioController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _sleepTimer?.cancel();
+    _vieNeuSub?.cancel();
+    _stopVieNeu();
     _tts.stop();
     _ambientPlayer.dispose();
     super.dispose();

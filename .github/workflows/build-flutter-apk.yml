@@ -106,6 +106,30 @@ jobs:
           if "compile-sdk.gradle" not in g:
               with open(root_gradle, "w", encoding="utf-8") as f:
                   f.write('apply(from = "compile-sdk.gradle")\n' + g)
+
+          # Gắn bộ máy giọng VieNeu (Kotlin + ONNX Runtime) vào khung Android
+          import shutil
+          main_dir = "android/app/src/main"
+          shutil.copytree("android_native/kotlin", main_dir + "/kotlin", dirs_exist_ok=True)
+          shutil.copytree("android_native/assets", main_dir + "/assets", dirs_exist_ok=True)
+          with open("android/app/build.gradle.kts", "a", encoding="utf-8") as f:
+              f.write("""
+          android {
+              defaultConfig { minSdk = 24 }
+              buildTypes {
+                  getByName("release") {
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
+              }
+          }
+
+          dependencies {
+              implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+              implementation("com.squareup.okhttp3:okhttp:4.10.0")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+          }
+          """)
           print("Đã cập nhật AndroidManifest và minSdk thành công.")
           PY
 
