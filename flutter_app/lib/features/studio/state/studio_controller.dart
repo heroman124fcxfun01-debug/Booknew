@@ -311,7 +311,7 @@ class StudioController extends ChangeNotifier {
   Future<void> pickCloneAudioSample() async {
     final res = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['wav', 'mp3', 'm4a', 'ogg', 'flac'],
+      allowedExtensions: const ['wav'],
     );
     if (res == null || res.files.single.path == null) return;
     final f = res.files.single;

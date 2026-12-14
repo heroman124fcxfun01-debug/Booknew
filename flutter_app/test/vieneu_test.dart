@@ -31,11 +31,21 @@ void main() {
   test('đọc số và chia câu', () {
     expect(readVietnameseNumber('1650'), 'một nghìn sáu trăm năm mươi');
     expect(readVietnameseNumber('105'), 'một trăm linh năm');
-    expect(readVietnameseNumber('21'), 'hai mươi mốt');
-    expect(normalizeText('Chương 2: giảm 5%.'),
-        'Chương hai: giảm năm phần trăm.');
+    expect(readVietnameseNumber('24'), 'hai mươi tư');
     final chunks = splitIntoChunks(List.filled(100, 'từ').join(' '));
     expect(chunks.every((c) => c.split(' ').length <= 32), isTrue);
     expect(chunks.join(' ').split(' ').length, 100);
+  });
+
+  test('chuẩn hóa văn bản khớp bản Kotlin', () {
+    final normalizer = TextNormalizer(
+        File('assets/vieneu_turbo/brands.tsv').readAsStringSync());
+    final cases = jsonDecode(
+            File('test/golden/normalize.json').readAsStringSync())
+        as List<dynamic>;
+    for (final c in cases) {
+      expect(normalizer.normalize(c[0] as String), c[1] as String,
+          reason: c[0] as String);
+    }
   });
 }

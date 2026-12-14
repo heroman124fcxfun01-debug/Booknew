@@ -1,80 +1,13 @@
-/// Chuẩn hóa chữ, đổi số thành chữ, chia câu và chuyển sang âm vị.
-/// Bản rút gọn của `VieNeuTextNormalizer.kt` (chưa xử lý ngày giờ, đơn vị...).
+/// Chia câu và chuyển chữ đã chuẩn hóa sang âm vị.
 library;
 
 import 'g2p_vi.dart';
 
-const _digits = [
-  'không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín' //
-];
-
-String _readTriple(int n, bool full) {
-  final h = n ~/ 100;
-  final t = (n % 100) ~/ 10;
-  final u = n % 10;
-  final out = <String>[];
-  if (h > 0 || full) out.add('${_digits[h]} trăm');
-  if (t == 0) {
-    if (u > 0) {
-      if (h > 0 || full) out.add('linh');
-      out.add(_digits[u]);
-    }
-  } else {
-    out.add(t == 1 ? 'mười' : '${_digits[t]} mươi');
-    if (u == 1 && t > 1) {
-      out.add('mốt');
-    } else if (u == 5) {
-      out.add('lăm');
-    } else if (u > 0) {
-      out.add(_digits[u]);
-    }
-  }
-  return out.join(' ');
-}
-
-String readVietnameseNumber(String digits) {
-  if (digits.length > 12 || (digits.length > 1 && digits.startsWith('0'))) {
-    return digits.split('').map((d) => _digits[int.parse(d)]).join(' ');
-  }
-  var n = int.parse(digits);
-  if (n == 0) return 'không';
-  final groups = <int>[];
-  while (n > 0) {
-    groups.add(n % 1000);
-    n ~/= 1000;
-  }
-  const units = ['', ' nghìn', ' triệu', ' tỷ'];
-  final out = <String>[];
-  for (var i = groups.length - 1; i >= 0; i--) {
-    if (groups[i] == 0) continue;
-    out.add('${_readTriple(groups[i], i < groups.length - 1)}${units[i]}');
-  }
-  return out.join(' ');
-}
-
-String normalizeText(String raw) {
-  var s = composeVietnamese(raw)
-      .replaceAll(RegExp('[“”"‘’«»()\\[\\]{}*_#]'), ' ')
-      .replaceAll('…', '.')
-      .replaceAll(RegExp(r'\.{2,}'), '.')
-      .replaceAll(RegExp('[–—]'), ', ');
-  s = s.replaceAll(RegExp(r'(?<=\d)\.(?=\d{3}(?!\d))'), '');
-  s = s.replaceAllMapped(
-      RegExp(r'(\d+),(\d+)'),
-      (m) => '${readVietnameseNumber(m[1]!)} phẩy '
-          '${readVietnameseNumber(m[2]!)}');
-  s = s.replaceAll('%', ' phần trăm ');
-  s = s.replaceAllMapped(
-      RegExp(r'\d+'), (m) => ' ${readVietnameseNumber(m[0]!)} ');
-  return s
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(RegExp(r'^[\s,]+'), '')
-      .replaceAll(RegExp(r' (?=[,.!?;:])'), '')
-      .trim();
-}
+export 'text_normalizer.dart';
 
 /// Chia đoạn thành các cụm tối đa khoảng 32 từ, gộp câu quá ngắn.
-List<String> splitIntoChunks(String text) {
+/// [quickStart] cắt cụm đầu tại dấu phẩy để bắt đầu phát sớm hơn.
+List<String> splitIntoChunks(String text, {bool quickStart = false}) {
   final sentences = RegExp(r'[^.!?]+[.!?]*')
       .allMatches(text)
       .map((m) => m[0]!.trim())
@@ -113,6 +46,10 @@ List<String> splitIntoChunks(String text) {
     } else {
       merged.add(p);
     }
+  }
+  if (quickStart && merged.isNotEmpty) {
+    final head = RegExp(r'^(.{15,60}?[,;:]) (.{15,})$').firstMatch(merged.first);
+    if (head != null) merged.replaceRange(0, 1, [head[1]!, head[2]!]);
   }
   return merged;
 }
@@ -154,18 +91,88 @@ class Phonemizer {
         .join(' ');
   }
 
+  bool _isEnglishOnly(String w) =>
+      _english.containsKey(w) && phonemizeVietnameseSyllable(w) == null;
+
+  static bool _ascii(String w) => RegExp(r"^[a-z'-]+$").hasMatch(w);
+
+  /// Từ nào nên đọc kiểu Anh dù cũng là âm tiết tiếng Việt ("a", "the", "to").
+  Set<int> _englishContext(List<String> words) {
+    final out = <int>{};
+    final plain = words.where((w) => !',.!?;:'.contains(w)).toList();
+    final allAscii = plain.every(_ascii);
+    final sentenceIsEnglish = allAscii &&
+        plain.length >= 3 &&
+        plain.where(_isEnglishOnly).length * 2 >= plain.length;
+    for (var i = 0; i < words.length; i++) {
+      final w = words[i];
+      if (!_ascii(w) || !_english.containsKey(w)) continue;
+      final left = i > 0 && _isEnglishOnly(words[i - 1]);
+      final right = i + 1 < words.length && _isEnglishOnly(words[i + 1]);
+      if (sentenceIsEnglish || (left && right)) out.add(i);
+    }
+    return out;
+  }
+
+  static const _places = {
+    'ngoài', 'trong', 'trên', 'dưới', 'giữa', 'bên', 'quanh', 'dọc', 'phía',
+    'cạnh' //
+  };
+  static const _times = {
+    'hôm nay', 'hôm qua', 'đêm qua', 'đêm nay', 'sáng nay', 'sáng sớm',
+    'chiều nay', 'tối nay', 'lúc này', 'lúc đó', 'bây giờ', 'sau đó',
+    'trước đây' //
+  };
+  static const _aspects = {'đang', 'đã', 'sẽ', 'vẫn', 'bỗng', 'chợt', 'liền', 'cứ'};
+  static const _joiners = {
+    'và', 'thì', 'mà', 'nên', 'nhưng', 'hay', 'hoặc', 'rồi', 'vì', 'nếu', 'tuy'
+  };
+
+  /// Nghỉ nhẹ sau trạng ngữ đầu câu: "Ngoài đồi, gió đang trở lạnh".
+  Set<int> _pauses(List<String> words) {
+    final out = <int>{};
+    var start = 0;
+    for (var i = 0; i <= words.length; i++) {
+      if (i < words.length && !',.!?;:'.contains(words[i])) continue;
+      final n = i - start;
+      if (n >= 4) {
+        final w = words.sublist(start, i);
+        var cut = -1;
+        if (_times.contains('${w[0]} ${w[1]}')) {
+          cut = 1;
+        } else if (_places.contains(w[0]) && !_aspects.contains(w[1])) {
+          cut = 1;
+        }
+        if (cut > 0 &&
+            !_joiners.contains(w[cut + 1]) &&
+            !_aspects.contains(w[cut + 1]) &&
+            w.skip(cut + 2).take(2).any(_aspects.contains)) {
+          out.add(start + cut);
+        }
+      }
+      start = i + 1;
+    }
+    return out;
+  }
+
   String phonemize(String normalized) {
+    final words = [
+      for (final m in _token.allMatches(normalized)) m[0]!.toLowerCase()
+    ];
+    final english = _englishContext(words);
+    final pauses = _pauses(words);
     final out = StringBuffer();
-    for (final m in _token.allMatches(normalized)) {
-      final t = m[0]!;
+    for (var i = 0; i < words.length; i++) {
+      final t = words[i];
       if (',.!?;:'.contains(t)) {
         if (out.isNotEmpty) out.write(t == ';' || t == ':' ? ',' : t);
-      } else {
-        final ipa = _word(t);
-        if (ipa.isEmpty) continue;
-        if (out.isNotEmpty) out.write(' ');
-        out.write(ipa);
+        continue;
       }
+      final ipa = english.contains(i) ? _english[t]! : _word(t);
+      if (ipa.isEmpty) continue;
+      if (out.isNotEmpty) out.write(' ');
+      out.write(ipa);
+      if (pauses.contains(i)) out.write(',');
     }
     return out.toString();
   }

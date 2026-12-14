@@ -1,6 +1,7 @@
 /// Chạy mô hình VieNeu v3 Turbo bằng ONNX Runtime (Android và iOS).
 library;
 
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -58,7 +59,16 @@ class VieNeuEngine {
     return e;
   }
 
+  /// Tensor vị trí dùng đi dùng lại, khỏi tạo mới ở mỗi bước.
+  final Map<int, OrtValue> _positions = {};
+
+  Future<OrtValue> _position(int p) async => _positions[p] ??=
+      await OrtValue.fromList(Int64List.fromList([p]), [1, 1]);
+
   Future<void> close() async {
+    for (final v in _positions.values) {
+      await v.dispose();
+    }
     for (final s in [_prefill, _decode, _acoustic, _codec]) {
       await s.close();
     }
@@ -125,9 +135,10 @@ class VieNeuEngine {
     return out;
   }
 
+  /// Lệnh trên kênh chạy theo thứ tự nên không cần chờ việc giải phóng.
   static Future<void> _dispose(Iterable<OrtValue> values) async {
     for (final v in values) {
-      await v.dispose();
+      v.dispose().ignore();
     }
   }
 
@@ -140,13 +151,66 @@ class VieNeuEngine {
     return min(cap, 300);
   }
 
-  /// Trả về sóng âm mono 48 kHz. [cancelled] được hỏi sau mỗi khung.
+  /// Số đợt phát âm trong sóng âm (dùng để phát hiện đọc thừa tiếng).
+  static int _bursts(Float32List wave) {
+    const hop = sampleRate ~/ 100;
+    final levels = <double>[];
+    for (var at = 0; at + hop <= wave.length; at += hop) {
+      var sum = 0.0;
+      for (var i = at; i < at + hop; i++) {
+        sum += wave[i] * wave[i];
+      }
+      levels.add(sqrt(sum / hop));
+    }
+    final threshold = levels.fold(0.0, max) * 0.126; // -18 dB
+    var count = 0;
+    var start = -1;
+    var last = -1;
+    for (var i = 0; i < levels.length; i++) {
+      if (levels[i] <= threshold) continue;
+      if (start < 0) {
+        start = i;
+      } else if (i - last > 6) {
+        if (last - start >= 2) count++;
+        start = i;
+      }
+      last = i;
+    }
+    if (start >= 0 && last - start >= 2) count++;
+    return count;
+  }
+
+  /// Trả về sóng âm mono 48 kHz; câu 1–3 tiếng bị đọc thừa sẽ được tạo lại.
   Future<Float32List> synthesize(
     String phonemes,
     VoiceData voice, {
     int seed = 42,
     bool Function()? cancelled,
   }) async {
+    final syllables =
+        phonemes.split(' ').where((w) => w.contains(RegExp('[ˈˌ]'))).length;
+    var best = await _generate(phonemes, voice, seed, cancelled);
+    if (syllables < 1 || syllables > 3 || best.isEmpty) return best;
+    var bursts = _bursts(best);
+    for (var i = 1; i <= 2 && bursts > syllables; i++) {
+      final next =
+          await _generate(phonemes, voice, seed + i * 1009, cancelled);
+      if (next.isEmpty) break;
+      final n = _bursts(next);
+      if (n < bursts) {
+        best = next;
+        bursts = n;
+      }
+    }
+    return best;
+  }
+
+  Future<Float32List> _generate(
+    String phonemes,
+    VoiceData voice,
+    int seed,
+    bool Function()? cancelled,
+  ) async {
     bool stop() => cancelled?.call() ?? false;
     final phoneIds = _tok.encode(phonemes);
     if (phoneIds.isEmpty || stop()) return Float32List(0);
@@ -233,8 +297,7 @@ class VieNeuEngine {
           final emb = Float32List.fromList(
               Float32List.sublistView(audioEmb.data, base, base + _h));
           final stepTok = await OrtValue.fromList(emb, [1, 1, _h]);
-          final stepPos = await OrtValue.fromList(
-              Int64List.fromList([ch + 1]), [1, 1]);
+          final stepPos = await _position(ch + 1);
           final next = await _acoustic.run({
             'token_emb': stepTok,
             'position_ids': stepPos,
@@ -242,7 +305,7 @@ class VieNeuEngine {
             for (var i = 0; i < local; i++)
               'past_v_$i': ac[names[1 + local + i]]!,
           });
-          await _dispose([stepTok, stepPos, ...ac.values]);
+          await _dispose([stepTok, ...ac.values]);
           ac = next;
           codes[ch] = await pick(
               Float32List.fromList(Float32List.sublistView(
@@ -307,9 +370,29 @@ class VieNeuEngine {
   }
 }
 
+/// Bỏ khoảng lặng dài ở đầu và cuối, chừa lại một ít cho tự nhiên.
+Float32List trimSilence(Float32List wave) {
+  var peak = 0.0;
+  for (final s in wave) {
+    peak = max(peak, s.abs());
+  }
+  final threshold = peak * 0.02;
+  var first = 0;
+  var last = wave.length - 1;
+  while (first < last && wave[first].abs() <= threshold) {
+    first++;
+  }
+  while (last > first && wave[last].abs() <= threshold) {
+    last--;
+  }
+  return Float32List.sublistView(wave, max(0, first - 1920),
+      min(wave.length, last + 2880));
+}
+
 /// Đóng gói thành file WAV PCM16, thêm khoảng lặng [pauseMs] ở cuối.
-Uint8List encodeWav(Float32List wave, {int pauseMs = 0}) {
+Uint8List encodeWav(Float32List input, {int pauseMs = 0}) {
   const rate = VieNeuEngine.sampleRate;
+  final wave = trimSilence(input);
   final samples = wave.length + rate * pauseMs ~/ 1000;
   final bytes = ByteData(44 + samples * 2);
   void tag(int at, String s) {

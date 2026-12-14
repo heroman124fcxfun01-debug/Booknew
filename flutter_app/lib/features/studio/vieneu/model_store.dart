@@ -23,6 +23,16 @@ const Map<String, String> kModelFiles = {
   'moss_audio_tokenizer_decode_shared.data': _codec,
 };
 
+const _turboRoot = 'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/'
+    'resolve/main';
+
+/// Chỉ cần khi nhân bản giọng, tải ở lần dùng đầu tiên.
+const Map<String, String> kCloneFiles = {
+  'speaker_encoder.onnx': _turboRoot,
+  'moss_audio_tokenizer_encode.onnx': _codec,
+  'moss_audio_tokenizer_encode.data': _codec,
+};
+
 class ModelStore {
   http.Client? _client;
 
@@ -43,12 +53,13 @@ class ModelStore {
   bool get isDownloading => _client != null;
 
   Future<void> download(
-      void Function(double progress, String text) onProgress) async {
+      void Function(double progress, String text) onProgress,
+      [Map<String, String> files = kModelFiles]) async {
     final client = _client = http.Client();
     try {
       final dir = await directory();
       var index = 0;
-      for (final entry in kModelFiles.entries) {
+      for (final entry in files.entries) {
         index++;
         final target = File('${dir.path}/${entry.key}');
         if (await target.exists()) continue;
@@ -75,8 +86,8 @@ class ModelStore {
               shown = DateTime.now();
               final fraction = total > 0 ? have / total : 0.0;
               onProgress(
-                  (index - 1 + fraction) / kModelFiles.length,
-                  'Đang tải $index/${kModelFiles.length}: ${entry.key} '
+                  (index - 1 + fraction) / files.length,
+                  'Đang tải $index/${files.length}: ${entry.key} '
                   '(${(have / 1048576).toStringAsFixed(1)} MB)');
             }
           }

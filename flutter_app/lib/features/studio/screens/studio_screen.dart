@@ -612,7 +612,7 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(height: 8),
               NeoSurfacePillButton(
                 text: draft.sourceAudioName.isEmpty
-                    ? '+ Chọn tệp giọng mẫu (.wav / .mp3 / .m4a)'
+                    ? '+ Chọn tệp giọng mẫu (.wav)'
                     : 'Mẫu: ${draft.sourceAudioName}',
                 height: 40,
                 leadingIcon: const Icon(Icons.upload_file_rounded, size: 17),

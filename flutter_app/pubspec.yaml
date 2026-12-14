@@ -33,3 +33,4 @@ flutter:
   assets:
     - assets/vieneu_turbo/eng_us.txt
     - assets/vieneu_turbo/voices_v3_turbo.json
+    - assets/vieneu_turbo/brands.tsv
