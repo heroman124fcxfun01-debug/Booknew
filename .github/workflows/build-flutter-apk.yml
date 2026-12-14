@@ -157,7 +157,11 @@ jobs:
           PY
 
       - name: Tải gói phụ thuộc Flutter (pub get)
-        run: flutter pub get
+        run: |
+          flutter pub get
+          # flutter_inappwebview còn dùng file ProGuard mà Android Gradle mới đã bỏ
+          sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/" \
+            "${PUB_CACHE:-$HOME/.pub-cache}"/hosted/pub.dev/flutter_inappwebview_android-*/android/build.gradle
 
       - name: Kiểm tra mã nguồn Dart (flutter analyze)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
