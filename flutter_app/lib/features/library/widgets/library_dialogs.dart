@@ -35,19 +35,19 @@ void showLibraryInfoStatsDialog({
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: BookTifloColors.amberGold,
+                      color: BooknewColors.amberGold,
                       shape: BoxShape.circle,
                       border: Border.all(color: ctx.neo.inkBorder, width: 1.5),
                     ),
                     child: const Icon(Icons.auto_stories_rounded,
-                        size: 16, color: BookTifloColors.neoInkLight),
+                        size: 16, color: BooknewColors.neoInkLight),
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('BookTiflo · Thư viện sách',
+                        Text('Booknew · Thư viện sách',
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                         Text('Phiên bản 2.0 · Ngoại tuyến 100%',
                             style: TextStyle(fontSize: 11, color: Color(0xFF71717A))),
@@ -84,7 +84,7 @@ void showLibraryInfoStatsDialog({
                   Padding(
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'BookTiflo vận hành hoàn toàn ngoại tuyến ngay trên thiết bị. Toàn bộ sách, tiến độ đọc, bộ sưu tập và sách nói chỉ lưu cục bộ trong bộ nhớ máy.',
+                      'Booknew vận hành hoàn toàn ngoại tuyến ngay trên thiết bị. Toàn bộ sách, tiến độ đọc, bộ sưu tập và sách nói chỉ lưu cục bộ trong bộ nhớ máy.',
                       style: TextStyle(fontSize: 11.5, height: 1.4),
                     ),
                   ),
@@ -341,7 +341,7 @@ void showReaderGeneralSettingsSheet({
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: active
-                                ? BookTifloColors.cobaltBlue
+                                ? BooknewColors.cobaltBlue
                                 : ctx.neo.inkBorder,
                             width: active ? 2.2 : 1.2,
                           ),
@@ -716,13 +716,13 @@ void showCollectionColorPickerDialog({
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: BookTifloColors.collectionPalette.map((color) {
+            children: BooknewColors.collectionPalette.map((color) {
               final argb = color.toARGB32();
               final isSelected = collection.colorArgb == argb;
               return GestureDetector(
                 onTap: () {
                   onSelectColor(
-                    color == BookTifloColors.collectionPalette.first ? null : argb,
+                    color == BooknewColors.collectionPalette.first ? null : argb,
                   );
                   Navigator.of(ctx).pop();
                 },
@@ -734,7 +734,7 @@ void showCollectionColorPickerDialog({
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: isSelected
-                          ? BookTifloColors.cobaltBlue
+                          ? BooknewColors.cobaltBlue
                           : ctx.neo.inkBorder,
                       width: isSelected ? 2.5 : 1.5,
                     ),
@@ -866,7 +866,7 @@ void showPickCollectionDialog({
                   return ListTile(
                     dense: true,
                     leading: const Icon(Icons.folder_rounded,
-                        color: BookTifloColors.cloudAccent),
+                        color: BooknewColors.cloudAccent),
                     title: Text(col.name,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     trailing: Text('${col.bookIds.length} sách',

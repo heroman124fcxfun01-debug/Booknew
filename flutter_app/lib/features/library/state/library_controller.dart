@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';
 
-/// Complete State Controller for the BookTiflo Library Module.
+/// Complete State Controller for the Booknew Library Module.
 /// Mirrors `BookLibraryViewModel.kt` covering books, multi-version cleanup,
 /// collections, audiobooks + playback, multi-format import workflow, and per-book actions.
 class LibraryController extends ChangeNotifier {
@@ -332,11 +332,11 @@ class LibraryController extends ChangeNotifier {
     if (book.sourceFilePath != null && File(book.sourceFilePath!).existsSync()) {
       await Share.shareXFiles(
         [XFile(book.sourceFilePath!)],
-        text: '${book.title} — ${book.author} (BookTiflo)',
+        text: '${book.title} — ${book.author} (Booknew)',
       );
     } else {
       await Share.share(
-        'Đang đọc "${book.title}" của ${book.author} trên BookTiflo (${book.chapterCount} chương).',
+        'Đang đọc "${book.title}" của ${book.author} trên Booknew (${book.chapterCount} chương).',
       );
     }
   }

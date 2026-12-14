@@ -14,10 +14,10 @@ import '../models/studio_models.dart';
 /// Complete Voice Studio Controller ported from Studio & VieNeu sections in `MainViewModel.kt`.
 class StudioController extends ChangeNotifier {
   static const _uuid = Uuid();
-  static const _keyStudioSettings = 'booktiflo_studio_settings_v1';
-  static const _keyCustomVieNeuVoices = 'booktiflo_vieneu_custom_voices_v1';
-  static const _keyCustomAmbientTracks = 'booktiflo_custom_ambient_v1';
-  static const _keyVieNeuReady = 'booktiflo_vieneu_model_ready_v1';
+  static const _keyStudioSettings = 'booknew_studio_settings_v1';
+  static const _keyCustomVieNeuVoices = 'booknew_vieneu_custom_voices_v1';
+  static const _keyCustomAmbientTracks = 'booknew_custom_ambient_v1';
+  static const _keyVieNeuReady = 'booknew_vieneu_model_ready_v1';
 
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _ambientPreviewPlayer = AudioPlayer();

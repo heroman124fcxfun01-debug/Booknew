@@ -280,13 +280,13 @@ class CleanbookController extends ChangeNotifier {
   Future<void> exportErrorMemoryJson() async {
     try {
       final dir = await _cleanbookDir();
-      final file = File('${dir.path}/booktiflo_error_memory.json');
+      final file = File('${dir.path}/booknew_error_memory.json');
       await file.writeAsString(
         encodeJsonPretty(_errorMemoryRules.map((e) => e.toJson()).toList()),
       );
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'Thư viện ghi nhớ lỗi BookTiflo (${_errorMemoryRules.length} mục)',
+        text: 'Thư viện ghi nhớ lỗi Booknew (${_errorMemoryRules.length} mục)',
       );
     } catch (e) {
       _toast('Không thể xuất thư viện lỗi: $e');
@@ -683,7 +683,7 @@ class CleanbookController extends ChangeNotifier {
       if (mode == CleanbookSaveMode.saveNewFile && !isDraft) {
         await Share.shareXFiles(
           [XFile(epubFile.path)],
-          text: 'Sách sạch EPUB: ${metadata.title} (BookTiflo)',
+          text: 'Sách sạch EPUB: ${metadata.title} (Booknew)',
         );
       }
 

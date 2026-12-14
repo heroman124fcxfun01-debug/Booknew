@@ -429,7 +429,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.play_circle_fill_rounded,
-                    color: BookTifloColors.coralRed),
+                    color: BooknewColors.coralRed),
                 title: const Text('Nghe đọc TTS từ đoạn này'),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -439,7 +439,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.bookmark_add_rounded,
-                    color: BookTifloColors.amberGold),
+                    color: BooknewColors.amberGold),
                 title: const Text('Đánh dấu / Gỡ dấu trang đoạn này'),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -449,7 +449,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.sticky_note_2_rounded,
-                    color: BookTifloColors.emeraldGreen),
+                    color: BooknewColors.emeraldGreen),
                 title: const Text('Thêm ghi chú cho đoạn này'),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -610,10 +610,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   children: [
                     if (hasBookmark)
                       const Icon(Icons.bookmark_rounded,
-                          size: 13, color: BookTifloColors.amberGold),
+                          size: 13, color: BooknewColors.amberGold),
                     if (hasNote)
                       const Icon(Icons.sticky_note_2_rounded,
-                          size: 13, color: BookTifloColors.emeraldGreen),
+                          size: 13, color: BooknewColors.emeraldGreen),
                   ],
                 ),
               ),
@@ -773,10 +773,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final hudSurface = isDark
         ? const Color(0xEE181A1F)
         : const Color(0xF0FAF7F0);
-    final hudInk = isDark ? Colors.white : BookTifloColors.neoInkLight;
+    final hudInk = isDark ? Colors.white : BooknewColors.neoInkLight;
     final hudBorder = isDark
         ? Colors.white.withValues(alpha: 0.16)
-        : BookTifloColors.neoInkLight.withValues(alpha: 0.22);
+        : BooknewColors.neoInkLight.withValues(alpha: 0.22);
 
     return Scaffold(
       backgroundColor: _settings.resolvedBackground,
@@ -861,7 +861,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                   bottom: isAudioActive ? 94 : 26,
                   child: SafeArea(
                     child: Material(
-                      color: BookTifloColors.coralRed,
+                      color: BooknewColors.coralRed,
                       borderRadius: BorderRadius.circular(999),
                       elevation: 6,
                       child: InkWell(
@@ -929,7 +929,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                                   ? Icons.pause_circle_filled_rounded
                                   : Icons.play_circle_fill_rounded,
                               size: 32,
-                              color: BookTifloColors.coralRed,
+                              color: BooknewColors.coralRed,
                             ),
                             onPressed: () =>
                                 _audioController.togglePlayPause(),
@@ -1064,7 +1064,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                               size: 19,
                               color: _settings.translationMode !=
                                       ReaderTranslationMode.off
-                                  ? BookTifloColors.coralRed
+                                  ? BooknewColors.coralRed
                                   : hudInk,
                             ),
                             onPressed: () => showReaderQuickTranslateDialog(
@@ -1232,7 +1232,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
                                     ? 'Tạm dừng'
                                     : 'Nghe đọc',
                                 color: _audioController.isPlaying
-                                    ? BookTifloColors.coralRed
+                                    ? BooknewColors.coralRed
                                     : hudInk,
                                 onTap: () {
                                   final startP = _settings.isPaginatedMode &&

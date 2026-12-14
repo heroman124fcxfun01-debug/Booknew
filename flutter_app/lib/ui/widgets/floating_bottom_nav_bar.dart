@@ -94,7 +94,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                             final selected = tab == widget.selectedTab;
                             final activeTint = neo.isDark
                                 ? Colors.white
-                                : BookTifloColors.neoInkLight;
+                                : BooknewColors.neoInkLight;
                             final inactiveTint = neo.isDark
                                 ? const Color(0xFFA1A1AA)
                                 : const Color(0xFF52525B);
@@ -169,7 +169,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   }
 }
 
-/// Custom icon matching BookTiflo's `StandingThreeBooksIcon` on the Library tab.
+/// Custom icon matching Booknew's `StandingThreeBooksIcon` on the Library tab.
 class _StandingThreeBooksPainter extends CustomPainter {
   _StandingThreeBooksPainter({required this.tint, required this.filled});
 

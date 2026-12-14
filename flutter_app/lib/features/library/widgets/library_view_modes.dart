@@ -171,7 +171,7 @@ void _showBookActionSheet(
           _MenuSheetTile(
             icon: Icons.translate_rounded,
             label: 'Dịch toàn bộ sách',
-            color: BookTifloColors.emeraldGreen,
+            color: BooknewColors.emeraldGreen,
             onTap: () {
               Navigator.of(ctx).pop();
               callbacks.onPreTranslateBook(book);
@@ -180,7 +180,7 @@ void _showBookActionSheet(
           _MenuSheetTile(
             icon: Icons.auto_fix_high_rounded,
             label: 'Làm sạch tại chỗ (CleanBook)',
-            color: BookTifloColors.cloudAccent,
+            color: BooknewColors.cloudAccent,
             onTap: () {
               Navigator.of(ctx).pop();
               callbacks.onCleanBook(book);
@@ -189,7 +189,7 @@ void _showBookActionSheet(
           _MenuSheetTile(
             icon: Icons.collections_bookmark_rounded,
             label: 'Thêm vào bộ sưu tập',
-            color: BookTifloColors.cobaltBlue,
+            color: BooknewColors.cobaltBlue,
             onTap: () {
               Navigator.of(ctx).pop();
               callbacks.onAddToCollection(book);
@@ -309,7 +309,7 @@ class _LibraryListView extends StatelessWidget {
           shadowOffset: 3,
           pressDepth: 2,
           containerColor: isSelected
-              ? BookTifloColors.amberGoldSoft
+              ? BooknewColors.amberGoldSoft
               : neo.paperSurface,
           padding: const EdgeInsets.all(10),
           child: Row(
@@ -317,7 +317,7 @@ class _LibraryListView extends StatelessWidget {
               if (isMultiSelectMode) ...[
                 Checkbox(
                   value: isSelected,
-                  activeColor: BookTifloColors.coralRed,
+                  activeColor: BooknewColors.coralRed,
                   onChanged: (_) => callbacks.onToggleSelect(book.id),
                 ),
               ],
@@ -415,7 +415,7 @@ class _LibraryListView extends StatelessWidget {
                         backgroundColor: neo.secondaryPaper,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           pct >= 100
-                              ? BookTifloColors.emeraldGreen
+                              ? BooknewColors.emeraldGreen
                               : neo.accentBlue,
                         ),
                       ),
@@ -493,12 +493,12 @@ class _LibraryCoverGridView extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: isHighlighted
-                  ? BookTifloColors.amberGoldSoft
-                  : (isSelected ? BookTifloColors.coralRedSoft : neo.paperSurface),
+                  ? BooknewColors.amberGoldSoft
+                  : (isSelected ? BooknewColors.coralRedSoft : neo.paperSurface),
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
                 color: isHighlighted
-                    ? BookTifloColors.amberGold
+                    ? BooknewColors.amberGold
                     : (isMatched ? neo.accentBlue : neo.inkBorder),
                 width: isHighlighted ? 2.4 : 1.5,
               ),
@@ -544,7 +544,7 @@ class _LibraryCoverGridView extends StatelessWidget {
                             height: 22,
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? BookTifloColors.coralRed
+                                  ? BooknewColors.coralRed
                                   : Colors.white.withValues(alpha: 0.9),
                               shape: BoxShape.circle,
                               border: Border.all(color: neo.inkBorder, width: 1.4),
@@ -684,7 +684,7 @@ class _LibraryBookshelf3DViewState extends State<_LibraryBookshelf3DView> {
                 center: Alignment.topCenter,
                 radius: 1.1,
                 colors: [
-                  BookTifloColors.amberGold.withValues(alpha: 0.45),
+                  BooknewColors.amberGold.withValues(alpha: 0.45),
                   Colors.transparent,
                 ],
               ),

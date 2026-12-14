@@ -1,5 +1,5 @@
-name: booktiflo_flutter
-description: BookTiflo — Ứng dụng thư viện sách, làm sạch EPUB/PDF, trình đọc sách, Studio giọng đọc, WDE và đồng bộ đám mây (Flutter).
+name: booknew
+description: Booknew — Ứng dụng thư viện sách, làm sạch EPUB/PDF, trình đọc sách, Studio giọng đọc, WDE và đồng bộ đám mây (Flutter).
 publish_to: 'none'
 version: 2.0.0+1
 

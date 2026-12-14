@@ -1,4 +1,4 @@
-name: Build BookTiflo Flutter APK
+name: Build Booknew APK (Flutter)
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
       - name: Khởi tạo khung Android cho dự án Flutter (nếu chưa có)
         run: |
           if [ ! -d "android" ]; then
-            flutter create . --platforms=android --org com.booktiflo --project-name booktiflo_flutter
+            flutter create . --platforms=android --org com.booknew --project-name booknew
           fi
 
       - name: Cấu hình AndroidManifest, quyền & minSdk >= 23
@@ -48,8 +48,8 @@ jobs:
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
 
-          # Đặt tên hiển thị ứng dụng thành BookTiflo
-          xml = re.sub(r'android:label="[^"]*"', 'android:label="BookTiflo"', xml)
+          # Đặt tên hiển thị ứng dụng thành Booknew
+          xml = re.sub(r'android:label="[^"]*"', 'android:label="Booknew"', xml)
 
           # Bổ sung quyền Internet, bộ nhớ & truy vấn TTS Android 11+
           perms = [
@@ -112,7 +112,7 @@ jobs:
         run: |
           flutter build apk --release --no-tree-shake-icons
           SRC_APK="build/app/outputs/flutter-apk/app-release.apk"
-          DST_APK="build/app/outputs/flutter-apk/BookTiflo-Flutter-v2.0.apk"
+          DST_APK="build/app/outputs/flutter-apk/Booknew-v2.0.apk"
           if [ ! -f "$SRC_APK" ]; then
             echo "::error::Không tìm thấy APK đầu ra tại $SRC_APK"
             exit 1
@@ -120,7 +120,7 @@ jobs:
 
           if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ]; then
             echo "Phát hiện khóa ký Release trong Secrets -> ký lại APK bằng apksigner."
-            KS_FILE="/tmp/booktiflo-release.jks"
+            KS_FILE="/tmp/booknew-release.jks"
             printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_FILE"
             export FINAL_KEY_PASS="${KEY_PASS:-$STORE_PASS}"
             APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
@@ -143,20 +143,20 @@ jobs:
 
       - name: Xóa khóa ký tạm
         if: always()
-        run: rm -f /tmp/booktiflo-release.jks
+        run: rm -f /tmp/booknew-release.jks
 
       - name: Tải APK lên GitHub Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: BookTiflo-Flutter-v2.0-APK-${{ github.run_number }}
-          path: flutter_app/build/app/outputs/flutter-apk/BookTiflo-Flutter-v2.0.apk
+          name: Booknew-v2.0-APK-${{ github.run_number }}
+          path: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0.apk
           retention-days: 30
 
       - name: Tự động xuất bản APK lên GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: flutter-v2.0.${{ github.run_number }}
-          name: BookTiflo Flutter v2.0 (Build ${{ github.run_number }})
-          body: "Bản dựng tự động BookTiflo phiên bản Flutter đầy đủ (Cleanbook, Thư viện sách, Trình đọc sách 3D & TTS, Studio giọng đọc, WDE tải truyện web & Đồng bộ đám mây)."
-          files: flutter_app/build/app/outputs/flutter-apk/BookTiflo-Flutter-v2.0.apk
+          tag_name: booknew-v2.0.${{ github.run_number }}
+          name: Booknew v2.0 (Build ${{ github.run_number }})
+          body: "Bản dựng tự động Booknew (Flutter) đầy đủ (Cleanbook, Thư viện sách, Trình đọc sách 3D & TTS, Studio giọng đọc, WDE tải truyện web & Đồng bộ đám mây)."
+          files: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0.apk
           fail_on_unmatched_files: true

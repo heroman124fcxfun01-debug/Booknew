@@ -301,7 +301,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                     _ReviewStat(
                                       label: 'Nối đoạn',
                                       value: snap.stats.mergedParagraphs,
-                                      color: BookTifloColors.cloudAccent,
+                                      color: BooknewColors.cloudAccent,
                                     ),
                                   ],
                                 ),
@@ -432,7 +432,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                     child: CheckboxListTile(
                                       dense: true,
                                       contentPadding: EdgeInsets.zero,
-                                      activeColor: BookTifloColors.coralRed,
+                                      activeColor: BooknewColors.coralRed,
                                       value: fix.selected,
                                       onChanged: (_) =>
                                           c.toggleGroupedSpelling(fix.id),
@@ -483,7 +483,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                   padding: const EdgeInsets.only(bottom: 8),
                                   child: NeoCard(
                                     backgroundColor: entry.resolved
-                                        ? BookTifloColors.emeraldGreenSoft
+                                        ? BooknewColors.emeraldGreenSoft
                                         : neo.paperSurface,
                                     padding: const EdgeInsets.all(10),
                                     child: Column(
@@ -496,7 +496,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                               padding: const EdgeInsets.symmetric(
                                                   horizontal: 7, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: BookTifloColors.amberGoldSoft,
+                                                color: BooknewColors.amberGoldSoft,
                                                 borderRadius:
                                                     BorderRadius.circular(999),
                                               ),
@@ -505,7 +505,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                                 style: const TextStyle(
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w900,
-                                                    color: BookTifloColors.neoInkLight),
+                                                    color: BooknewColors.neoInkLight),
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -587,7 +587,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                   children: [
                                     const Icon(Icons.check_circle_rounded,
                                         size: 30,
-                                        color: BookTifloColors.emeraldGreen),
+                                        color: BooknewColors.emeraldGreen),
                                     const SizedBox(height: 8),
                                     const Text(
                                       'Văn bản đã rất sạch!',
@@ -639,7 +639,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                             width: double.infinity,
                                             padding: const EdgeInsets.all(8),
                                             decoration: BoxDecoration(
-                                              color: BookTifloColors.coralRedSoft,
+                                              color: BooknewColors.coralRedSoft,
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
@@ -647,7 +647,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                               diff.originalText,
                                               style: const TextStyle(
                                                 fontSize: 11.5,
-                                                color: BookTifloColors.coralRed,
+                                                color: BooknewColors.coralRed,
                                                 decoration:
                                                     TextDecoration.lineThrough,
                                               ),
@@ -659,7 +659,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                             padding: const EdgeInsets.all(8),
                                             decoration: BoxDecoration(
                                               color:
-                                                  BookTifloColors.emeraldGreenSoft,
+                                                  BooknewColors.emeraldGreenSoft,
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
@@ -671,7 +671,7 @@ class _CleanbookReviewScreenState extends State<CleanbookReviewScreen> {
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w700,
                                                 color:
-                                                    BookTifloColors.neoInkLight,
+                                                    BooknewColors.neoInkLight,
                                               ),
                                             ),
                                           ),
@@ -796,7 +796,7 @@ class _ReviewFilterChip extends StatelessWidget {
       isPill: true,
       height: 32,
       shadowOffset: 2,
-      containerColor: selected ? BookTifloColors.amberGold : neo.paperSurface,
+      containerColor: selected ? BooknewColors.amberGold : neo.paperSurface,
       padding: const EdgeInsets.symmetric(horizontal: 11),
       child: Text(
         label,
@@ -804,7 +804,7 @@ class _ReviewFilterChip extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w800,
           color: selected
-              ? BookTifloColors.neoInkLight
+              ? BooknewColors.neoInkLight
               : Theme.of(context).colorScheme.onSurface,
         ),
       ),

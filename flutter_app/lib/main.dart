@@ -36,7 +36,7 @@ Future<void> main() async {
   );
   await cloudSyncController.initialize();
 
-  runApp(BookTifloApp(
+  runApp(BooknewApp(
     libraryController: libraryController,
     cleanbookController: cleanbookController,
     studioController: studioController,
@@ -45,9 +45,9 @@ Future<void> main() async {
   ));
 }
 
-/// Root Application matching BookTiflo's Swiss Neo-Brutalist 3D Paper & Bookbinder design system.
-class BookTifloApp extends StatelessWidget {
-  const BookTifloApp({
+/// Root Application matching Booknew's Swiss Neo-Brutalist 3D Paper & Bookbinder design system.
+class BooknewApp extends StatelessWidget {
+  const BooknewApp({
     super.key,
     required this.libraryController,
     required this.cleanbookController,
@@ -68,13 +68,13 @@ class BookTifloApp extends StatelessWidget {
       animation: libraryController,
       builder: (context, _) {
         return MaterialApp(
-          title: 'BookTiflo',
+          title: 'Booknew',
           debugShowCheckedModeBanner: false,
-          theme: BookTifloTheme.light(),
-          darkTheme: BookTifloTheme.dark(),
+          theme: BooknewTheme.light(),
+          darkTheme: BooknewTheme.dark(),
           themeMode:
               libraryController.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: BookTifloHomeShell(
+          home: BooknewHomeShell(
             libraryController: libraryController,
             cleanbookController: cleanbookController,
             studioController: studioController,
@@ -89,8 +89,8 @@ class BookTifloApp extends StatelessWidget {
 
 /// Complete 4-tab App Shell: Cleanbook · Thư viện · Studio · Cộng đồng/WDE
 /// + Cloud Sync reachable directly from Thư viện header.
-class BookTifloHomeShell extends StatefulWidget {
-  const BookTifloHomeShell({
+class BooknewHomeShell extends StatefulWidget {
+  const BooknewHomeShell({
     super.key,
     required this.libraryController,
     required this.cleanbookController,
@@ -106,10 +106,10 @@ class BookTifloHomeShell extends StatefulWidget {
   final CloudSyncController cloudSyncController;
 
   @override
-  State<BookTifloHomeShell> createState() => _BookTifloHomeShellState();
+  State<BooknewHomeShell> createState() => _BooknewHomeShellState();
 }
 
-class _BookTifloHomeShellState extends State<BookTifloHomeShell> {
+class _BooknewHomeShellState extends State<BooknewHomeShell> {
   AppMainTab _selectedTab = AppMainTab.bookLibrary;
 
   void _openLibraryBookById(String? bookId) {

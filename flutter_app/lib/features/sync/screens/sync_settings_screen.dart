@@ -187,7 +187,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                   horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
                                 color: connected
-                                    ? BookTifloColors.emeraldGreenSoft
+                                    ? BooknewColors.emeraldGreenSoft
                                     : neo.secondaryPaper,
                                 borderRadius: BorderRadius.circular(999),
                                 border:
@@ -202,7 +202,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                         : Icons.cloud_queue_rounded,
                                     size: 14,
                                     color: connected
-                                        ? BookTifloColors.emeraldGreen
+                                        ? BooknewColors.emeraldGreen
                                         : cs.onSurfaceVariant,
                                   ),
                                   const SizedBox(width: 4),
@@ -214,7 +214,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w900,
                                       color: connected
-                                          ? BookTifloColors.emeraldGreen
+                                          ? BooknewColors.emeraldGreen
                                           : cs.onSurfaceVariant,
                                     ),
                                   ),
@@ -228,7 +228,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                         // Busy Banner
                         if (c.isBusy) ...[
                           NeoCard(
-                            backgroundColor: BookTifloColors.cobaltBlueSoft,
+                            backgroundColor: BooknewColors.cobaltBlueSoft,
                             padding: const EdgeInsets.all(12),
                             child: Row(
                               children: [
@@ -245,7 +245,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
-                                      color: BookTifloColors.neoInkLight,
+                                      color: BooknewColors.neoInkLight,
                                     ),
                                   ),
                                 ),
@@ -284,7 +284,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: BookTifloColors.amberGoldSoft,
+                                      color: BooknewColors.amberGoldSoft,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                           color: neo.inkBorder, width: 1.3),
@@ -292,7 +292,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                                     child: const Icon(
                                       Icons.folder_zip_rounded,
                                       size: 21,
-                                      color: BookTifloColors.neoInkLight,
+                                      color: BooknewColors.neoInkLight,
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -418,12 +418,12 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: BookTifloColors.cobaltBlueSoft,
+                  color: BooknewColors.cobaltBlueSoft,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: neo.inkBorder, width: 1.3),
                 ),
                 child: const Icon(Icons.cloud_rounded,
-                    size: 21, color: BookTifloColors.cobaltBlue),
+                    size: 21, color: BooknewColors.cobaltBlue),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -482,7 +482,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   TextButton(
                     onPressed: c.disconnectGoogleDrive,
                     child: const Text('Đăng xuất',
-                        style: TextStyle(color: BookTifloColors.coralRed)),
+                        style: TextStyle(color: BooknewColors.coralRed)),
                   ),
                 ],
               ),
@@ -522,7 +522,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   TextButton(
                     onPressed: c.disconnectDropbox,
                     child: const Text('Ngắt kết nối',
-                        style: TextStyle(color: BookTifloColors.coralRed)),
+                        style: TextStyle(color: BooknewColors.coralRed)),
                   ),
                 ],
               ),
@@ -535,7 +535,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                 decoration: const InputDecoration(
                   isDense: true,
                   labelText: 'URL máy chủ WebDAV (https://...)',
-                  hintText: 'vd: https://dav.koofr.net/content/BookTiflo',
+                  hintText: 'vd: https://dav.koofr.net/content/Booknew',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -592,7 +592,7 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                   TextButton(
                     onPressed: c.disconnectWebDav,
                     child: const Text('Ngắt',
-                        style: TextStyle(color: BookTifloColors.coralRed)),
+                        style: TextStyle(color: BooknewColors.coralRed)),
                   ),
                 ],
               ),
@@ -876,7 +876,7 @@ class _JsonReportOverlay extends StatelessWidget {
                     Row(
                       children: [
                         const Icon(Icons.check_circle_rounded,
-                            color: BookTifloColors.emeraldGreen),
+                            color: BooknewColors.emeraldGreen),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(

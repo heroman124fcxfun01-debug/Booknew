@@ -1,6 +1,6 @@
-# BookTiflo (Flutter)
+# Booknew (Flutter)
 
-Phiên bản viết lại hoàn chỉnh bằng **Flutter** của ứng dụng **BookTiflo** theo phong cách **Swiss Neo-Brutalist 3D Paper & Bookbinder**.
+Phiên bản viết lại hoàn chỉnh bằng **Flutter** của ứng dụng **Booknew** theo phong cách **Swiss Neo-Brutalist 3D Paper & Bookbinder**.
 
 ## Toàn bộ 6 mô-đun đã hoàn thiện
 
@@ -20,5 +20,5 @@ Phiên bản viết lại hoàn chỉnh bằng **Flutter** của ứng dụng **
 ## Tự động build & xuất APK bằng GitHub Actions
 
 Đã cấu hình sẵn workflow tại `.github/workflows/build-flutter-apk.yml`:
-- Chỉ cần **push code lên GitHub** (hoặc bấm **Run workflow** trong tab **Actions**), GitHub Actions sẽ tự động tạo khung Android, cài gói phụ thuộc, build `BookTiflo-Flutter-v2.0.apk`, tải lên **Artifacts** và phát hành trực tiếp trong mục **Releases**.
+- Chỉ cần **push code lên GitHub** (hoặc bấm **Run workflow** trong tab **Actions**), GitHub Actions sẽ tự động tạo khung Android, cài gói phụ thuộc, build `Booknew-Flutter-v2.0.apk`, tải lên **Artifacts** và phát hành trực tiếp trong mục **Releases**.
 - Có hỗ trợ ký Release tự động nếu bạn thêm các Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS` (nếu chưa thêm, workflow vẫn tự xuất APK cài đặt được ngay).

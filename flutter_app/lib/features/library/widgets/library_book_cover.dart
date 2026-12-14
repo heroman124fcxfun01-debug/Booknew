@@ -16,7 +16,7 @@ class BookCompletedCheckBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: BookTifloColors.emeraldGreen,
+        color: BooknewColors.emeraldGreen,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 1.4),
       ),

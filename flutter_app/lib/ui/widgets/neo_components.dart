@@ -345,7 +345,7 @@ class NeoCircleIconButton extends StatelessWidget {
     required this.child,
     this.size = 36,
     this.highlighted = false,
-    this.highlightBg = BookTifloColors.amberGold,
+    this.highlightBg = BooknewColors.amberGold,
     this.enabled = true,
   });
 
@@ -381,7 +381,7 @@ class NeoPrimaryButton extends StatelessWidget {
     required this.onTap,
     this.height = 44,
     this.enabled = true,
-    this.color = BookTifloColors.cobaltBlue,
+    this.color = BooknewColors.cobaltBlue,
     this.textColor = Colors.white,
     this.leadingIcon,
   });
@@ -406,7 +406,7 @@ class NeoPrimaryButton extends StatelessWidget {
       shadowOffset: 3,
       pressDepth: 2,
       containerColor: enabled ? color : color.withValues(alpha: 0.45),
-      shadowColor: neo.isDark ? BookTifloColors.neoShadowDark : BookTifloColors.neoInkLight,
+      shadowColor: neo.isDark ? BooknewColors.neoShadowDark : BooknewColors.neoInkLight,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -544,7 +544,7 @@ class _TwoTapDeletePillButtonState extends State<TwoTapDeletePillButton> {
       isPill: true,
       shadowOffset: 2,
       pressDepth: 1.5,
-      containerColor: _armed ? BookTifloColors.coralRed : BookTifloColors.coralRedSoft,
+      containerColor: _armed ? BooknewColors.coralRed : BooknewColors.coralRedSoft,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Text(
         _armed ? widget.armedLabel : widget.label,
@@ -552,7 +552,7 @@ class _TwoTapDeletePillButtonState extends State<TwoTapDeletePillButton> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
-          color: _armed ? Colors.white : BookTifloColors.coralRedText,
+          color: _armed ? Colors.white : BooknewColors.coralRedText,
         ),
       ),
     );
@@ -569,7 +569,7 @@ Future<T?> showNeoFloatingDialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: 'Dismiss',
-    barrierColor: BookTifloColors.scrim,
+    barrierColor: BooknewColors.scrim,
     transitionDuration: const Duration(milliseconds: 200),
     pageBuilder: (ctx, _, __) {
       final neo = ctx.neo;

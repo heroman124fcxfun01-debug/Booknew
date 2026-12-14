@@ -576,13 +576,13 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   _QuickPillIconBtn(
                     icon: Icons.cloud_sync_rounded,
                     tooltip: 'Đồng bộ đám mây',
-                    iconColor: BookTifloColors.cloudAccent,
+                    iconColor: BooknewColors.cloudAccent,
                     onTap: _openCloudSyncScreen,
                   ),
                   _QuickPillIconBtn(
                     icon: Icons.add_rounded,
                     tooltip: 'Nhập sách mới',
-                    iconColor: BookTifloColors.cobaltBlue,
+                    iconColor: BooknewColors.cobaltBlue,
                     onTap: () => c.pickAndImportBooks(asCollection: false),
                   ),
                   PopupMenuButton<String>(
@@ -715,11 +715,11 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           }),
           size: 34,
           highlighted: _collectionSearchOpen,
-          highlightBg: BookTifloColors.amberGold,
+          highlightBg: BooknewColors.amberGold,
           child: Icon(
             _collectionSearchOpen ? Icons.close_rounded : Icons.search_rounded,
             size: 16,
-            color: _collectionSearchOpen ? BookTifloColors.neoInkLight : cs.onSurface,
+            color: _collectionSearchOpen ? BooknewColors.neoInkLight : cs.onSurface,
           ),
         ),
         const SizedBox(width: 6),
@@ -748,19 +748,19 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           isPill: true,
           height: 34,
           shadowOffset: 2,
-          containerColor: BookTifloColors.amberGold,
+          containerColor: BooknewColors.amberGold,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_rounded, size: 15, color: BookTifloColors.neoInkLight),
+              Icon(Icons.add_rounded, size: 15, color: BooknewColors.neoInkLight),
               SizedBox(width: 3),
               Text(
                 'Thêm sách',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  color: BookTifloColors.neoInkLight,
+                  color: BooknewColors.neoInkLight,
                 ),
               ),
             ],
@@ -899,8 +899,8 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: matchCount > 0
-                          ? BookTifloColors.amberGoldSoft
-                          : BookTifloColors.coralRedSoft,
+                          ? BooknewColors.amberGoldSoft
+                          : BooknewColors.coralRedSoft,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -910,7 +910,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                       style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        color: BookTifloColors.neoInkLight,
+                        color: BooknewColors.neoInkLight,
                       ),
                     ),
                   ),
@@ -963,13 +963,13 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             size: 40,
             highlighted: _readStatusFilter != LibraryReadStatusFilter.all ||
                 _sortOption != LibrarySortOption.recent,
-            highlightBg: BookTifloColors.amberGold,
+            highlightBg: BooknewColors.amberGold,
             child: Icon(
               Icons.tune_rounded,
               size: 18,
               color: (_readStatusFilter != LibraryReadStatusFilter.all ||
                       _sortOption != LibrarySortOption.recent)
-                  ? BookTifloColors.neoInkLight
+                  ? BooknewColors.neoInkLight
                   : cs.onSurface,
             ),
           ),
@@ -1010,7 +1010,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   height: 35,
                   shadowOffset: 2,
                   containerColor: duplicateBadgeCount > 0
-                      ? BookTifloColors.coralRedSoft
+                      ? BooknewColors.coralRedSoft
                       : neo.paperSurface,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
@@ -1020,7 +1020,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                         Icons.inventory_2_rounded,
                         size: 13,
                         color: duplicateBadgeCount > 0
-                            ? BookTifloColors.coralRed
+                            ? BooknewColors.coralRed
                             : Theme.of(context).colorScheme.onSurface,
                       ),
                       const SizedBox(width: 4),
@@ -1030,7 +1030,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: duplicateBadgeCount > 0
-                              ? BookTifloColors.coralRed
+                              ? BooknewColors.coralRed
                               : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
@@ -1044,7 +1044,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(
-                        color: BookTifloColors.coralRed,
+                        color: BooknewColors.coralRed,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: neo.inkBorder, width: 1.2),
                       ),
@@ -1103,7 +1103,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
     return NeoCard(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      backgroundColor: BookTifloColors.amberGoldSoft,
+      backgroundColor: BooknewColors.amberGoldSoft,
       child: Row(
         children: [
           GestureDetector(
@@ -1122,7 +1122,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                       ? Icons.check_box_rounded
                       : Icons.check_box_outline_blank_rounded,
                   size: 18,
-                  color: BookTifloColors.neoInkLight,
+                  color: BooknewColors.neoInkLight,
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -1130,7 +1130,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
-                    color: BookTifloColors.neoInkLight,
+                    color: BooknewColors.neoInkLight,
                   ),
                 ),
               ],
@@ -1174,7 +1174,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: BookTifloColors.neoInkLight,
+                color: BooknewColors.neoInkLight,
               ),
             ),
           ),
@@ -1187,11 +1187,11 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
     final ids = c.pendingImportedAudiobookIds;
     return NeoCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      backgroundColor: BookTifloColors.amberGoldSoft,
+      backgroundColor: BooknewColors.amberGoldSoft,
       child: Row(
         children: [
           const Icon(Icons.headphones_rounded,
-              size: 18, color: BookTifloColors.neoInkLight),
+              size: 18, color: BooknewColors.neoInkLight),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1199,7 +1199,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: BookTifloColors.neoInkLight,
+                color: BooknewColors.neoInkLight,
               ),
             ),
           ),
@@ -1480,7 +1480,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           text: '+ Tạo bộ sưu tập mới',
           height: 38,
           leadingIcon: const Icon(Icons.create_new_folder_rounded,
-              size: 16, color: BookTifloColors.cobaltBlue),
+              size: 16, color: BooknewColors.cobaltBlue),
           onTap: () => showCreateCollectionDialog(
             context: context,
             onConfirm: (name) => c.createCollection(name),
@@ -1553,7 +1553,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                                     color: context.neo.inkBorder, width: 1.2),
                               ),
                               child: const Icon(Icons.folder_rounded,
-                                  color: BookTifloColors.cloudAccent),
+                                  color: BooknewColors.cloudAccent),
                             ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1699,7 +1699,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: NeoCard(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              backgroundColor: BookTifloColors.coralRedSoft,
+              backgroundColor: BooknewColors.coralRedSoft,
               child: Row(
                 children: [
                   Expanded(
@@ -1708,7 +1708,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: BookTifloColors.coralRed,
+                        color: BooknewColors.coralRed,
                       ),
                     ),
                   ),
@@ -1732,7 +1732,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Icons.verified_rounded,
-                            size: 34, color: BookTifloColors.emeraldGreen),
+                            size: 34, color: BooknewColors.emeraldGreen),
                         const SizedBox(height: 10),
                         const Text(
                           'Thư viện hoàn toàn gọn gàng!',
@@ -1788,7 +1788,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                             return CheckboxListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              activeColor: BookTifloColors.coralRed,
+                              activeColor: BooknewColors.coralRed,
                               value: checked,
                               title: Text(b.title,
                                   maxLines: 1,
@@ -1968,7 +1968,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             const Row(
               children: [
                 Icon(Icons.check_circle_rounded,
-                    color: BookTifloColors.emeraldGreen, size: 22),
+                    color: BooknewColors.emeraldGreen, size: 22),
                 SizedBox(width: 8),
                 Text('Nhập sách hoàn tất',
                     style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
@@ -2004,7 +2004,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                 style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
-                    color: BookTifloColors.coralRed)),
+                    color: BooknewColors.coralRed)),
             const SizedBox(height: 8),
             Text(st.errorMessage, style: const TextStyle(fontSize: 12.5)),
             const SizedBox(height: 14),
@@ -2093,7 +2093,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             const Row(
               children: [
                 Icon(Icons.check_circle_rounded,
-                    color: BookTifloColors.emeraldGreen, size: 22),
+                    color: BooknewColors.emeraldGreen, size: 22),
                 SizedBox(width: 8),
                 Text('Hoàn tất xử lý',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
@@ -2126,7 +2126,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                 style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
-                    color: BookTifloColors.coralRed)),
+                    color: BooknewColors.coralRed)),
             const SizedBox(height: 8),
             Text(st.errorMessage, style: const TextStyle(fontSize: 12.5)),
             const SizedBox(height: 14),
@@ -2167,7 +2167,7 @@ class _QuickPillIconBtn extends StatelessWidget {
           height: 28,
           decoration: active
               ? BoxDecoration(
-                  color: BookTifloColors.amberGold,
+                  color: BooknewColors.amberGold,
                   borderRadius: BorderRadius.circular(999),
                 )
               : null,
@@ -2175,7 +2175,7 @@ class _QuickPillIconBtn extends StatelessWidget {
             icon,
             size: 18,
             color: active
-                ? BookTifloColors.neoInkLight
+                ? BooknewColors.neoInkLight
                 : (iconColor ?? Theme.of(context).colorScheme.onSurface),
           ),
         ),
@@ -2251,7 +2251,7 @@ class _SegmentedFilterCapsule extends StatelessWidget {
                             color: active
                                 ? (neo.isDark
                                     ? Colors.white
-                                    : BookTifloColors.neoInkLight)
+                                    : BooknewColors.neoInkLight)
                                 : Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),

@@ -150,12 +150,12 @@ void showCleanbookSettingsDialog({
                             }),
                             size: 28,
                             highlighted: searchOpen,
-                            highlightBg: BookTifloColors.amberGold,
+                            highlightBg: BooknewColors.amberGold,
                             child: Icon(
                               searchOpen ? Icons.close_rounded : Icons.search_rounded,
                               size: 14,
                               color: searchOpen
-                                  ? BookTifloColors.neoInkLight
+                                  ? BooknewColors.neoInkLight
                                   : cs.onSurface,
                             ),
                           ),
@@ -220,7 +220,7 @@ void showCleanbookSettingsDialog({
                             },
                             size: 32,
                             highlighted: true,
-                            highlightBg: BookTifloColors.cobaltBlue,
+                            highlightBg: BooknewColors.cobaltBlue,
                             child: const Icon(Icons.add_rounded,
                                 size: 17, color: Colors.white),
                           ),
@@ -267,7 +267,7 @@ void showCleanbookSettingsDialog({
                                         child: const Padding(
                                           padding: EdgeInsets.all(4),
                                           child: Icon(Icons.delete_outline_rounded,
-                                              size: 16, color: BookTifloColors.coralRed),
+                                              size: 16, color: BooknewColors.coralRed),
                                         ),
                                       ),
                                     ],
@@ -316,7 +316,7 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
           Row(
             children: [
               const Icon(Icons.science_rounded,
-                  size: 20, color: BookTifloColors.cobaltBlue),
+                  size: 20, color: BooknewColors.cobaltBlue),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -339,8 +339,8 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
                   padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: r.passed
-                        ? BookTifloColors.emeraldGreenSoft
-                        : BookTifloColors.coralRedSoft,
+                        ? BooknewColors.emeraldGreenSoft
+                        : BooknewColors.coralRedSoft,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: ctx.neo.inkBorder, width: 1.2),
                   ),
@@ -355,8 +355,8 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
                                 : Icons.cancel_rounded,
                             size: 15,
                             color: r.passed
-                                ? BookTifloColors.emeraldGreen
-                                : BookTifloColors.coralRed,
+                                ? BooknewColors.emeraldGreen
+                                : BooknewColors.coralRed,
                           ),
                           const SizedBox(width: 5),
                           Expanded(
@@ -365,7 +365,7 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
                               style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
-                                  color: BookTifloColors.neoInkLight),
+                                  color: BooknewColors.neoInkLight),
                             ),
                           ),
                         ],
@@ -378,7 +378,7 @@ void showSpacingSelfTestDialog({required BuildContext context}) {
                           style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: BookTifloColors.neoInkLight)),
+                              color: BooknewColors.neoInkLight)),
                     ],
                   ),
                 );

@@ -28,24 +28,24 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
 
   static const light = NeoBrutalistTokens(
     isDark: false,
-    inkBorder: BookTifloColors.neoInkLight,
-    hardShadow: BookTifloColors.neoShadowLight,
-    paperSurface: BookTifloColors.lightCardSurface,
-    secondaryPaper: BookTifloColors.lightSecondarySurface,
-    lowerSheetEdge: BookTifloColors.neoPaperEdgeLight,
-    accentBlue: BookTifloColors.cobaltBlue,
+    inkBorder: BooknewColors.neoInkLight,
+    hardShadow: BooknewColors.neoShadowLight,
+    paperSurface: BooknewColors.lightCardSurface,
+    secondaryPaper: BooknewColors.lightSecondarySurface,
+    lowerSheetEdge: BooknewColors.neoPaperEdgeLight,
+    accentBlue: BooknewColors.cobaltBlue,
     subtleBorder: Color(0xFFE5E7EB),
     dividerColor: Color(0xFFF3F4F6),
   );
 
   static const dark = NeoBrutalistTokens(
     isDark: true,
-    inkBorder: BookTifloColors.neoInkDark,
-    hardShadow: BookTifloColors.neoShadowDark,
-    paperSurface: BookTifloColors.darkCardSurface,
-    secondaryPaper: BookTifloColors.darkSecondarySurface,
-    lowerSheetEdge: BookTifloColors.neoPaperEdgeDark,
-    accentBlue: BookTifloColors.darkBlue,
+    inkBorder: BooknewColors.neoInkDark,
+    hardShadow: BooknewColors.neoShadowDark,
+    paperSurface: BooknewColors.darkCardSurface,
+    secondaryPaper: BooknewColors.darkSecondarySurface,
+    lowerSheetEdge: BooknewColors.neoPaperEdgeDark,
+    accentBlue: BooknewColors.darkBlue,
     subtleBorder: Color(0xFF2C2C2E),
     dividerColor: Color(0xFF262629),
   );
@@ -97,40 +97,40 @@ extension NeoThemeContext on BuildContext {
       Theme.of(this).extension<NeoBrutalistTokens>() ?? NeoBrutalistTokens.light;
 }
 
-class BookTifloTheme {
-  BookTifloTheme._();
+class BooknewTheme {
+  BooknewTheme._();
 
   static ThemeData light() {
     const scheme = ColorScheme.light(
-      primary: BookTifloColors.cobaltBlue,
+      primary: BooknewColors.cobaltBlue,
       onPrimary: Colors.white,
-      primaryContainer: BookTifloColors.cobaltBlueSoft,
-      onPrimaryContainer: BookTifloColors.cobaltBlue,
-      secondary: BookTifloColors.emeraldGreen,
+      primaryContainer: BooknewColors.cobaltBlueSoft,
+      onPrimaryContainer: BooknewColors.cobaltBlue,
+      secondary: BooknewColors.emeraldGreen,
       onSecondary: Colors.white,
-      secondaryContainer: BookTifloColors.emeraldGreenSoft,
+      secondaryContainer: BooknewColors.emeraldGreenSoft,
       onSecondaryContainer: Color(0xFF1A7F37),
-      tertiary: BookTifloColors.amberGold,
-      onTertiary: BookTifloColors.amberInk,
-      tertiaryContainer: BookTifloColors.amberGoldSoft,
+      tertiary: BooknewColors.amberGold,
+      onTertiary: BooknewColors.amberInk,
+      tertiaryContainer: BooknewColors.amberGoldSoft,
       onTertiaryContainer: Color(0xFFB25E00),
-      error: BookTifloColors.coralRed,
+      error: BooknewColors.coralRed,
       onError: Colors.white,
-      errorContainer: BookTifloColors.coralRedSoft,
-      onErrorContainer: BookTifloColors.coralRed,
-      surface: BookTifloColors.lightCardSurface,
-      onSurface: BookTifloColors.lightLabelPrimary,
-      surfaceContainerHighest: BookTifloColors.lightSecondarySurface,
-      onSurfaceVariant: BookTifloColors.lightLabelSecondary,
-      outline: BookTifloColors.lightSeparator,
-      outlineVariant: BookTifloColors.lightSeparator,
+      errorContainer: BooknewColors.coralRedSoft,
+      onErrorContainer: BooknewColors.coralRed,
+      surface: BooknewColors.lightCardSurface,
+      onSurface: BooknewColors.lightLabelPrimary,
+      surfaceContainerHighest: BooknewColors.lightSecondarySurface,
+      onSurfaceVariant: BooknewColors.lightLabelSecondary,
+      outline: BooknewColors.lightSeparator,
+      outlineVariant: BooknewColors.lightSeparator,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
-      scaffoldBackgroundColor: BookTifloColors.lightBackground,
+      scaffoldBackgroundColor: BooknewColors.lightBackground,
       extensions: const [NeoBrutalistTokens.light],
       splashFactory: InkSparkle.splashFactory,
     );
@@ -138,35 +138,35 @@ class BookTifloTheme {
 
   static ThemeData dark() {
     const scheme = ColorScheme.dark(
-      primary: BookTifloColors.darkBlue,
+      primary: BooknewColors.darkBlue,
       onPrimary: Colors.white,
-      primaryContainer: BookTifloColors.darkBlueSoft,
-      onPrimaryContainer: BookTifloColors.darkBlue,
-      secondary: BookTifloColors.darkGreen,
+      primaryContainer: BooknewColors.darkBlueSoft,
+      onPrimaryContainer: BooknewColors.darkBlue,
+      secondary: BooknewColors.darkGreen,
       onSecondary: Colors.black,
-      secondaryContainer: BookTifloColors.darkGreenSoft,
-      onSecondaryContainer: BookTifloColors.darkGreen,
-      tertiary: BookTifloColors.darkOrange,
+      secondaryContainer: BooknewColors.darkGreenSoft,
+      onSecondaryContainer: BooknewColors.darkGreen,
+      tertiary: BooknewColors.darkOrange,
       onTertiary: Colors.black,
-      tertiaryContainer: BookTifloColors.darkOrangeSoft,
-      onTertiaryContainer: BookTifloColors.darkOrange,
-      error: BookTifloColors.darkRed,
+      tertiaryContainer: BooknewColors.darkOrangeSoft,
+      onTertiaryContainer: BooknewColors.darkOrange,
+      error: BooknewColors.darkRed,
       onError: Colors.white,
-      errorContainer: BookTifloColors.darkRedSoft,
-      onErrorContainer: BookTifloColors.darkRed,
-      surface: BookTifloColors.darkCardSurface,
-      onSurface: BookTifloColors.darkLabelPrimary,
-      surfaceContainerHighest: BookTifloColors.darkSecondarySurface,
-      onSurfaceVariant: BookTifloColors.darkLabelSecondary,
-      outline: BookTifloColors.darkSeparator,
-      outlineVariant: BookTifloColors.darkSeparator,
+      errorContainer: BooknewColors.darkRedSoft,
+      onErrorContainer: BooknewColors.darkRed,
+      surface: BooknewColors.darkCardSurface,
+      onSurface: BooknewColors.darkLabelPrimary,
+      surfaceContainerHighest: BooknewColors.darkSecondarySurface,
+      onSurfaceVariant: BooknewColors.darkLabelSecondary,
+      outline: BooknewColors.darkSeparator,
+      outlineVariant: BooknewColors.darkSeparator,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: BookTifloColors.darkBackground,
+      scaffoldBackgroundColor: BooknewColors.darkBackground,
       extensions: const [NeoBrutalistTokens.dark],
       splashFactory: InkSparkle.splashFactory,
     );

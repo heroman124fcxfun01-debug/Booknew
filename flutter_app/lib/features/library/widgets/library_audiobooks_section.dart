@@ -80,7 +80,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
               isPill: true,
               shadowOffset: 2.5,
               pressDepth: 1.8,
-              containerColor: BookTifloColors.amberGold,
+              containerColor: BooknewColors.amberGold,
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -91,19 +91,19 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                       height: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: BookTifloColors.neoInkLight,
+                        color: BooknewColors.neoInkLight,
                       ),
                     )
                   else
                     const Icon(Icons.add_rounded,
-                        size: 15, color: BookTifloColors.neoInkLight),
+                        size: 15, color: BooknewColors.neoInkLight),
                   const SizedBox(width: 5),
                   Text(
                     c.isImportingAudiobook ? 'Đang thêm...' : 'Thêm sách nói',
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
-                      color: BookTifloColors.neoInkLight,
+                      color: BooknewColors.neoInkLight,
                     ),
                   ),
                 ],
@@ -136,7 +136,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                 height: 34,
                 shadowOffset: 2,
                 containerColor: _subTab == _AudiobookSubTab.all
-                    ? BookTifloColors.amberGold
+                    ? BooknewColors.amberGold
                     : neo.paperSurface,
                 child: Text(
                   'Tất cả',
@@ -144,7 +144,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     color: _subTab == _AudiobookSubTab.all
-                        ? BookTifloColors.neoInkLight
+                        ? BooknewColors.neoInkLight
                         : cs.onSurface,
                   ),
                 ),
@@ -158,7 +158,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                 height: 34,
                 shadowOffset: 2,
                 containerColor: _subTab == _AudiobookSubTab.collections
-                    ? BookTifloColors.amberGold
+                    ? BooknewColors.amberGold
                     : neo.paperSurface,
                 child: Text(
                   'Bộ sưu tập',
@@ -166,7 +166,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     color: _subTab == _AudiobookSubTab.collections
-                        ? BookTifloColors.neoInkLight
+                        ? BooknewColors.neoInkLight
                         : cs.onSurface,
                   ),
                 ),
@@ -283,7 +283,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
           text: 'Tạo bộ sưu tập sách nói mới',
           height: 38,
           leadingIcon: const Icon(Icons.create_new_folder_rounded,
-              size: 16, color: BookTifloColors.cobaltBlue),
+              size: 16, color: BooknewColors.cobaltBlue),
           onTap: () => showCreateCollectionDialog(
             context: context,
             title: 'Tạo bộ sưu tập sách nói',
@@ -320,7 +320,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                       child: Row(
                         children: [
                           const Icon(Icons.folder_rounded,
-                              size: 22, color: BookTifloColors.cloudAccent),
+                              size: 22, color: BooknewColors.cloudAccent),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -379,7 +379,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
       onTap: () => c.playOrToggleAudiobook(item),
       cornerRadius: 14,
       containerColor:
-          isCurrent ? BookTifloColors.amberGoldSoft : neo.paperSurface,
+          isCurrent ? BooknewColors.amberGoldSoft : neo.paperSurface,
       padding: const EdgeInsets.all(10),
       child: Row(
         children: [
@@ -427,7 +427,7 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
             onTap: () => c.playOrToggleAudiobook(item),
             size: 34,
             highlighted: isPlaying,
-            highlightBg: BookTifloColors.cobaltBlue,
+            highlightBg: BooknewColors.cobaltBlue,
             child: Icon(
               isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
               size: 18,
@@ -563,7 +563,7 @@ class _AudiobookMiniPlayerCard extends StatelessWidget {
     final item = playback.activeItem!;
     return NeoCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      backgroundColor: BookTifloColors.amberGoldSoft,
+      backgroundColor: BooknewColors.amberGoldSoft,
       child: Row(
         children: [
           IconButton(
@@ -575,7 +575,7 @@ class _AudiobookMiniPlayerCard extends StatelessWidget {
             onTap: onPlayPause,
             size: 34,
             highlighted: true,
-            highlightBg: BookTifloColors.cobaltBlue,
+            highlightBg: BooknewColors.cobaltBlue,
             child: Icon(
               playback.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
               size: 18,
@@ -598,7 +598,7 @@ class _AudiobookMiniPlayerCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: BookTifloColors.neoInkLight,
+                    color: BooknewColors.neoInkLight,
                   ),
                 ),
                 Text(
@@ -619,7 +619,7 @@ class _AudiobookMiniPlayerCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
-                color: BookTifloColors.neoInkLight,
+                color: BooknewColors.neoInkLight,
               ),
             ),
           ),

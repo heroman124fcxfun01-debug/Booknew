@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 /// Swiss Neo-Brutalist 3D Paper & Bookbinder color tokens
-/// Ported faithfully from BookTiflo's Color.kt.
-class BookTifloColors {
-  BookTifloColors._();
+/// Ported faithfully from Booknew's Color.kt.
+class BooknewColors {
+  BooknewColors._();
 
   // Light Mode — Warm Archival Book Paper
   static const Color lightBackground = Color(0xFFF3EFE6);

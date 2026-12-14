@@ -25,7 +25,7 @@ class _StudioScreenState extends State<StudioScreen> {
   final TextEditingController _cloneDescCtrl = TextEditingController();
 
   static const _samplePreviewText =
-      'BookTiflo xin chào! Ánh trăng dịu nhẹ phủ xuống khu vườn yên tĩnh, sẵn sàng cùng bạn lắng nghe những trang sách hay.';
+      'Booknew xin chào! Ánh trăng dịu nhẹ phủ xuống khu vườn yên tĩnh, sẵn sàng cùng bạn lắng nghe những trang sách hay.';
 
   @override
   void initState() {
@@ -131,8 +131,8 @@ class _StudioScreenState extends State<StudioScreen> {
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: isVieNeu
-                              ? BookTifloColors.amberGoldSoft
-                              : BookTifloColors.cobaltBlueSoft,
+                              ? BooknewColors.amberGoldSoft
+                              : BooknewColors.cobaltBlueSoft,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: neo.inkBorder, width: 1.2),
                         ),
@@ -141,7 +141,7 @@ class _StudioScreenState extends State<StudioScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            color: BookTifloColors.neoInkLight,
+                            color: BooknewColors.neoInkLight,
                           ),
                         ),
                       ),
@@ -221,7 +221,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: BookTifloColors.cobaltBlue,
+                    color: BooknewColors.cobaltBlue,
                     shape: BoxShape.circle,
                     border:
                         Border.all(color: context.neo.inkBorder, width: 1.4),
@@ -302,8 +302,8 @@ class _StudioScreenState extends State<StudioScreen> {
                     text: isPreviewing ? 'Dừng' : 'Nghe thử',
                     height: 44,
                     color: isPreviewing
-                        ? BookTifloColors.coralRed
-                        : BookTifloColors.cobaltBlue,
+                        ? BooknewColors.coralRed
+                        : BooknewColors.cobaltBlue,
                     onTap: () => c.toggleVoicePreview(
                       tag: 'studio_system_narrator',
                       sampleText: _samplePreviewText,
@@ -424,7 +424,7 @@ class _StudioScreenState extends State<StudioScreen> {
               Row(
                 children: [
                   const Icon(Icons.memory_rounded,
-                      size: 20, color: BookTifloColors.cobaltBlue),
+                      size: 20, color: BooknewColors.cobaltBlue),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -435,7 +435,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
                   if (m.phase == VieNeuModelPhase.ready)
                     const Icon(Icons.check_circle_rounded,
-                        size: 18, color: BookTifloColors.emeraldGreen),
+                        size: 18, color: BooknewColors.emeraldGreen),
                 ],
               ),
               const SizedBox(height: 6),
@@ -543,7 +543,7 @@ class _StudioScreenState extends State<StudioScreen> {
                           horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
                         color: selected
-                            ? BookTifloColors.amberGoldSoft
+                            ? BooknewColors.amberGoldSoft
                             : context.neo.secondaryPaper,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
@@ -561,7 +561,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                 : Icons.radio_button_off_rounded,
                             size: 18,
                             color: selected
-                                ? BookTifloColors.neoInkLight
+                                ? BooknewColors.neoInkLight
                                 : cs.onSurfaceVariant,
                           ),
                           const SizedBox(width: 8),
@@ -575,7 +575,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
                                     color: selected
-                                        ? BookTifloColors.neoInkLight
+                                        ? BooknewColors.neoInkLight
                                         : cs.onSurface,
                                   ),
                                 ),
@@ -586,7 +586,7 @@ class _StudioScreenState extends State<StudioScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: selected
-                                        ? BookTifloColors.neoInkLight
+                                        ? BooknewColors.neoInkLight
                                             .withValues(alpha: 0.78)
                                         : cs.onSurfaceVariant,
                                   ),
@@ -601,8 +601,8 @@ class _StudioScreenState extends State<StudioScreen> {
                                   ? Icons.stop_circle_rounded
                                   : Icons.play_circle_fill_rounded,
                               color: playing
-                                  ? BookTifloColors.coralRed
-                                  : BookTifloColors.cobaltBlue,
+                                  ? BooknewColors.coralRed
+                                  : BooknewColors.cobaltBlue,
                             ),
                             onPressed: () => c.toggleVoicePreview(
                               tag: previewTag,
@@ -740,7 +740,7 @@ class _StudioScreenState extends State<StudioScreen> {
           Row(
             children: [
               const Icon(Icons.headphones_rounded,
-                  size: 19, color: BookTifloColors.emeraldGreen),
+                  size: 19, color: BooknewColors.emeraldGreen),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -792,8 +792,8 @@ class _StudioScreenState extends State<StudioScreen> {
                         ? Icons.stop_circle_rounded
                         : Icons.play_circle_fill_rounded,
                     color: playing
-                        ? BookTifloColors.coralRed
-                        : BookTifloColors.emeraldGreen,
+                        ? BooknewColors.coralRed
+                        : BooknewColors.emeraldGreen,
                   ),
                   onPressed: () => c.togglePreviewCustomAmbient(t),
                 ),
@@ -861,7 +861,7 @@ class _EnginePillChoice extends StatelessWidget {
       cornerRadius: 12,
       shadowOffset: selected ? 2.5 : 1.5,
       containerColor:
-          selected ? BookTifloColors.amberGold : neo.secondaryPaper,
+          selected ? BooknewColors.amberGold : neo.secondaryPaper,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       child: Column(
         children: [
@@ -872,7 +872,7 @@ class _EnginePillChoice extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w900,
-              color: selected ? BookTifloColors.neoInkLight : cs.onSurface,
+              color: selected ? BooknewColors.neoInkLight : cs.onSurface,
             ),
           ),
           Text(
@@ -882,7 +882,7 @@ class _EnginePillChoice extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               color: selected
-                  ? BookTifloColors.neoInkLight.withValues(alpha: 0.78)
+                  ? BooknewColors.neoInkLight.withValues(alpha: 0.78)
                   : cs.onSurfaceVariant,
             ),
           ),

@@ -27,7 +27,7 @@ class CloudSyncController extends ChangeNotifier {
     required this.studioController,
   });
 
-  static const rootFolderName = 'BookTiflo';
+  static const rootFolderName = 'Booknew';
   static const progressFileName = 'reading_progress.json';
 
   static const _keyActiveProvider = 'cloud_sync_active_provider_v1';
@@ -651,21 +651,21 @@ class CloudSyncController extends ChangeNotifier {
     final dir = Directory('${docs.path}/backups');
     if (!await dir.exists()) await dir.create(recursive: true);
     final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
-    final outFile = File('${dir.path}/BookTiflo_Backup_$stamp.zip');
+    final outFile = File('${dir.path}/Booknew_Backup_$stamp.zip');
     await outFile.writeAsBytes(zipBytes, flush: true);
     return outFile;
   }
 
   Future<void> exportBackupToDevice({required bool includeStudioData}) async {
     _isBusy = true;
-    _busyMessage = 'Đang tạo tệp sao lưu BookTiflo (.zip)…';
+    _busyMessage = 'Đang tạo tệp sao lưu Booknew (.zip)…';
     notifyListeners();
     try {
       final zipFile =
           await _buildBackupZipFile(includeStudioData: includeStudioData);
       await Share.shareXFiles(
         [XFile(zipFile.path)],
-        text: 'Bản sao lưu BookTiflo (.zip)',
+        text: 'Bản sao lưu Booknew (.zip)',
       );
       _toast('Đã xuất tệp sao lưu (${formatCloudBytes(await zipFile.length())})');
     } catch (e) {
@@ -690,7 +690,7 @@ class CloudSyncController extends ChangeNotifier {
       final zipFile =
           await _buildBackupZipFile(includeStudioData: includeStudioData);
       final bytes = await zipFile.readAsBytes();
-      final remoteName = 'BookTiflo_Backup.zip';
+      final remoteName = 'Booknew_Backup.zip';
 
       if (_activeProvider == CloudProviderType.webDav) {
         final target = Uri.parse('$_webDavUrl/$remoteName');
@@ -815,8 +815,8 @@ class CloudSyncController extends ChangeNotifier {
       }
 
       _toast(restoredSections > 0
-          ? 'Khôi phục thành công $restoredSections phân vùng dữ liệu BookTiflo!'
-          : 'Tệp .zip không chứa dữ liệu sao lưu BookTiflo hợp lệ.');
+          ? 'Khôi phục thành công $restoredSections phân vùng dữ liệu Booknew!'
+          : 'Tệp .zip không chứa dữ liệu sao lưu Booknew hợp lệ.');
     } catch (e) {
       _toast('Không thể khôi phục bản sao lưu: $e');
     } finally {

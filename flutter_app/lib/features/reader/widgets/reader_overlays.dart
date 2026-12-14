@@ -308,7 +308,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                         leading: CircleAvatar(
                           radius: 13,
                           backgroundColor: active
-                              ? BookTifloColors.coralRed
+                              ? BooknewColors.coralRed
                               : Colors.grey.withValues(alpha: 0.2),
                           child: Text(
                             '${i + 1}',
@@ -327,7 +327,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             fontSize: 13.5,
                             fontWeight:
                                 active ? FontWeight.w900 : FontWeight.w600,
-                            color: active ? BookTifloColors.coralRed : null,
+                            color: active ? BooknewColors.coralRed : null,
                           ),
                         ),
                         subtitle: Text(
@@ -359,7 +359,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             return ListTile(
                               dense: true,
                               leading: const Icon(Icons.bookmark_rounded,
-                                  color: BookTifloColors.amberGold),
+                                  color: BooknewColors.amberGold),
                               title: Text(
                                 '${bm.chapterTitle} · Đoạn #${bm.paragraphIndex + 1}',
                                 style: const TextStyle(
@@ -405,7 +405,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             return ListTile(
                               dense: true,
                               leading: const Icon(Icons.sticky_note_2_rounded,
-                                  color: BookTifloColors.emeraldGreen),
+                                  color: BooknewColors.emeraldGreen),
                               title: Text(
                                 n.noteText,
                                 style: const TextStyle(
@@ -531,7 +531,7 @@ Future<void> showReaderAppearanceSheet({
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
-                                  ? BookTifloColors.coralRed
+                                  ? BooknewColors.coralRed
                                   : Colors.grey.withValues(alpha: 0.4),
                               width: selected ? 2.4 : 1.2,
                             ),

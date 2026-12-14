@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:booktiflo_flutter/main.dart';
+import 'package:booknew/main.dart';
 
 void main() {
-  test('BookTifloApp widget can be instantiated', () {
-    const app = BookTifloApp();
-    expect(app, isA<BookTifloApp>());
+  test('BooknewApp widget can be instantiated', () {
+    const app = BooknewApp();
+    expect(app, isA<BooknewApp>());
   });
 }

@@ -1053,7 +1053,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                           ? Icons.stop_circle_rounded
                           : Icons.volume_up_rounded,
                       size: 19,
-                      color: _isSpeaking ? BookTifloColors.coralRed : _sepiaInk,
+                      color: _isSpeaking ? BooknewColors.coralRed : _sepiaInk,
                     ),
                     onPressed: _toggleSpeakActiveParagraph,
                   ),
@@ -1267,7 +1267,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  color: BookTifloColors.coralRed)),
+                                  color: BooknewColors.coralRed)),
                         ),
                       ],
                     ),
@@ -1628,14 +1628,14 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 5),
-                color: BookTifloColors.coralRedSoft,
+                color: BooknewColors.coralRedSoft,
                 child: const Text(
                   'BẢN GỐC',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
-                    color: BookTifloColors.coralRed,
+                    color: BooknewColors.coralRed,
                   ),
                 ),
               ),
@@ -1657,7 +1657,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
                         color: changed
-                            ? BookTifloColors.coralRedSoft
+                            ? BooknewColors.coralRedSoft
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -1684,14 +1684,14 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 5),
-                color: BookTifloColors.emeraldGreenSoft,
+                color: BooknewColors.emeraldGreenSoft,
                 child: const Text(
                   'BẢN SẠCH (HIỆN TẠI)',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
-                    color: BookTifloColors.emeraldGreen,
+                    color: BooknewColors.emeraldGreen,
                   ),
                 ),
               ),
@@ -1713,7 +1713,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen> {
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
                         color: changed
-                            ? BookTifloColors.emeraldGreenSoft
+                            ? BooknewColors.emeraldGreenSoft
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),

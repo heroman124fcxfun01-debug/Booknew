@@ -259,14 +259,14 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
                             if (snap.phase == ProcessingPhase.error &&
                                 snap.errorMessage != null) ...[
                               NeoCard(
-                                backgroundColor: BookTifloColors.coralRedSoft,
+                                backgroundColor: BooknewColors.coralRedSoft,
                                 padding: const EdgeInsets.all(12),
                                 child: Text(
                                   snap.errorMessage!,
                                   style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
-                                      color: BookTifloColors.coralRed),
+                                      color: BooknewColors.coralRed),
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -392,7 +392,7 @@ class _CleanbookProcessingScreenState extends State<CleanbookProcessingScreen> {
     switch (state) {
       case StepState.completed:
         return Icon(Icons.check_circle_rounded,
-            size: 20, color: BookTifloColors.emeraldGreen);
+            size: 20, color: BooknewColors.emeraldGreen);
       case StepState.running:
         return SizedBox(
           width: 19,

@@ -9,7 +9,7 @@ import 'cleanbook_processing_screen.dart';
 import 'manual_editor_screen.dart';
 
 /// Full Cleanbook Home Screen ported from `MainScreen.kt`:
-/// - Header: BOOK TIFLO brand, Info (!), Dark Mode toggle, Cleanbook Settings
+/// - Header: BOOKNEW brand, Info (!), Dark Mode toggle, Cleanbook Settings
 /// - NeoFolderCard: Single file clean (EPUB/PDF/TXT/MOBI/AZW3/FB2) + Batch auto-clean
 /// - 6 Live 3D Feature Toggles wired directly to `CleanbookController.options`
 /// - Quick "Thư viện sách" shortcut card
@@ -115,7 +115,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'BOOK TIFLO · Cleanbook Offline',
+              'BOOKNEW · Cleanbook Offline',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
@@ -248,11 +248,11 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                 await c.deleteHistoryItem(item.id);
               },
               icon: const Icon(Icons.delete_outline_rounded,
-                  size: 16, color: BookTifloColors.coralRed),
+                  size: 16, color: BooknewColors.coralRed),
               label: const Text(
                 'Xóa khỏi danh sách',
                 style: TextStyle(
-                    color: BookTifloColors.coralRed,
+                    color: BooknewColors.coralRed,
                     fontWeight: FontWeight.w800),
               ),
             ),
@@ -300,7 +300,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'BOOK TIFLO',
+                                      'BOOKNEW',
                                       style: TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w900,
@@ -352,12 +352,12 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                             child: NeoCard(
-                              backgroundColor: BookTifloColors.coralRedSoft,
+                              backgroundColor: BooknewColors.coralRedSoft,
                               padding: const EdgeInsets.all(10),
                               child: Row(
                                 children: [
                                   const Icon(Icons.error_outline_rounded,
-                                      color: BookTifloColors.coralRed,
+                                      color: BooknewColors.coralRed,
                                       size: 18),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -366,7 +366,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: BookTifloColors.coralRed,
+                                        color: BooknewColors.coralRed,
                                       ),
                                     ),
                                   ),
@@ -538,7 +538,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: BookTifloColors.amberGoldSoft,
+                                      color: BooknewColors.amberGoldSoft,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                           color: neo.inkBorder, width: 1.4),
@@ -546,7 +546,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                     child: const Icon(
                                       Icons.local_library_rounded,
                                       size: 20,
-                                      color: BookTifloColors.neoInkLight,
+                                      color: BooknewColors.neoInkLight,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -627,7 +627,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
                                           color: _confirmClearAllArmed
-                                              ? BookTifloColors.coralRed
+                                              ? BooknewColors.coralRed
                                               : cs.onSurfaceVariant,
                                         ),
                                       ),
@@ -711,8 +711,8 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                         height: 42,
                                         decoration: BoxDecoration(
                                           color: isDraft
-                                              ? BookTifloColors.amberGoldSoft
-                                              : BookTifloColors.emeraldGreenSoft,
+                                              ? BooknewColors.amberGoldSoft
+                                              : BooknewColors.emeraldGreenSoft,
                                           borderRadius: BorderRadius.circular(12),
                                           border: Border.all(
                                               color: neo.inkBorder, width: 1.3),
@@ -723,7 +723,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                           style: const TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w900,
-                                            color: BookTifloColors.neoInkLight,
+                                            color: BooknewColors.neoInkLight,
                                           ),
                                         ),
                                       ),
@@ -913,7 +913,7 @@ class _BatchAutoCleanOverlay extends StatelessWidget {
                         Text(
                           'Bỏ qua ${state.failedFileNames.length} tệp lỗi: ${state.failedFileNames.join(", ")}',
                           style: const TextStyle(
-                              fontSize: 11.5, color: BookTifloColors.coralRed),
+                              fontSize: 11.5, color: BooknewColors.coralRed),
                         ),
                       ],
                       const SizedBox(height: 14),

@@ -168,7 +168,7 @@ class _WdeScreenState extends State<WdeScreen> {
                   ] else if (cp != null) ...[
                     // Pending Checkpoint Recovery Banner
                     NeoCard(
-                      backgroundColor: BookTifloColors.amberGoldSoft,
+                      backgroundColor: BooknewColors.amberGoldSoft,
                       padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,7 +178,7 @@ class _WdeScreenState extends State<WdeScreen> {
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w900,
-                              color: BookTifloColors.neoInkLight,
+                              color: BooknewColors.neoInkLight,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -186,7 +186,7 @@ class _WdeScreenState extends State<WdeScreen> {
                             'Đã tải ${cp.scrapedChapters.length} chương · Còn ${cp.remainingLinks.length} chương chờ.',
                             style: const TextStyle(
                               fontSize: 11.5,
-                              color: BookTifloColors.neoInkLight,
+                              color: BooknewColors.neoInkLight,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -399,14 +399,14 @@ class _WdeScreenState extends State<WdeScreen> {
                                   width: 40,
                                   height: 40,
                                   decoration: BoxDecoration(
-                                    color: BookTifloColors.cobaltBlueSoft,
+                                    color: BooknewColors.cobaltBlueSoft,
                                     borderRadius: BorderRadius.circular(11),
                                     border: Border.all(
                                         color: neo.inkBorder, width: 1.3),
                                   ),
                                   child: const Icon(Icons.menu_book_rounded,
                                       size: 20,
-                                      color: BookTifloColors.cobaltBlue),
+                                      color: BooknewColors.cobaltBlue),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -434,7 +434,7 @@ class _WdeScreenState extends State<WdeScreen> {
                                 IconButton(
                                   tooltip: 'Mở đọc',
                                   icon: const Icon(Icons.play_arrow_rounded,
-                                      color: BookTifloColors.cobaltBlue),
+                                      color: BooknewColors.cobaltBlue),
                                   onPressed: () =>
                                       widget.onOpenLibraryBook(rec.libraryBookId),
                                 ),
@@ -614,7 +614,7 @@ class _WdeScreenState extends State<WdeScreen> {
                   child: NeoPrimaryButton(
                     text: 'Dừng & Lưu EPUB',
                     height: 38,
-                    color: BookTifloColors.emeraldGreen,
+                    color: BooknewColors.emeraldGreen,
                     onTap: c.requestStopAndSave,
                   ),
                 ),
@@ -632,7 +632,7 @@ class _WdeScreenState extends State<WdeScreen> {
             Row(
               children: [
                 const Icon(Icons.check_circle_rounded,
-                    color: BookTifloColors.emeraldGreen),
+                    color: BooknewColors.emeraldGreen),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -671,7 +671,7 @@ class _WdeScreenState extends State<WdeScreen> {
             Row(
               children: [
                 const Icon(Icons.error_outline_rounded,
-                    color: BookTifloColors.coralRed),
+                    color: BooknewColors.coralRed),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -679,7 +679,7 @@ class _WdeScreenState extends State<WdeScreen> {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: BookTifloColors.coralRed,
+                      color: BooknewColors.coralRed,
                     ),
                   ),
                 ),
@@ -772,7 +772,7 @@ class _WdeScreenState extends State<WdeScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: BookTifloColors.amberGoldSoft,
+                                  color: BooknewColors.amberGoldSoft,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
@@ -780,7 +780,7 @@ class _WdeScreenState extends State<WdeScreen> {
                                   style: const TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
-                                    color: BookTifloColors.neoInkLight,
+                                    color: BooknewColors.neoInkLight,
                                   ),
                                 ),
                               ),
