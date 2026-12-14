@@ -338,17 +338,51 @@ class CleanbookController extends ChangeNotifier {
   // SINGLE FILE PICK -> METADATA -> 5-STEP PROCESSING -> REVIEW
   // ---------------------------------------------------------------------------
 
-  Future<void> pickSingleFileForClean() async {
+  /// [ask] hỏi người dùng khi tệp chữ không phải EPUB:
+  /// true = chuyển EPUB và nhập luôn, false = làm sạch, null = hủy.
+  Future<void> pickSingleFileForClean(
+      Future<bool?> Function(String what) ask) async {
     _errorBanner = null;
-    final res = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['epub', 'pdf', 'txt', 'mobi', 'azw3', 'fb2'],
-    );
+    final res = await FilePicker.platform.pickFiles(type: FileType.any);
     if (res == null || res.files.single.path == null) return;
     final path = res.files.single.path!;
     final name = res.files.single.name;
     await SourceNames.remember(path, name);
+    final PendingImportItem item;
+    try {
+      item = await libraryController.inspectImport(path, name);
+    } catch (e) {
+      _errorBanner =
+          e is FormatException ? e.message : 'Không đọc được tệp: $e';
+      notifyListeners();
+      return;
+    }
+    // Truyện tranh không có chữ để làm sạch: đưa thẳng vào Thư viện.
+    if (item.isComic || item.scanned) {
+      await _importToLibrary([item], convertToEpub: false);
+      return;
+    }
+    if (!item.isEpub) {
+      final convert = await ask('Tệp "$name"');
+      if (convert == null) return;
+      if (convert) {
+        await _importToLibrary([item], convertToEpub: true);
+        return;
+      }
+    }
     await inspectFileForClean(path, name);
+  }
+
+  Future<void> _importToLibrary(List<PendingImportItem> items,
+      {required bool convertToEpub}) async {
+    _isLoadingMetadata = true;
+    notifyListeners();
+    final count = await libraryController.importDirect(items,
+        convertToEpub: convertToEpub);
+    _isLoadingMetadata = false;
+    _toast(count == items.length
+        ? 'Đã đưa $count tệp vào Thư viện.'
+        : 'Đã đưa $count/${items.length} tệp vào Thư viện.');
   }
 
   Future<void> inspectFileForClean(String filePath, String fileName) async {
@@ -921,16 +955,50 @@ class CleanbookController extends ChangeNotifier {
   // BATCH AUTO-CLEAN ("Quét hàng loạt sách tự động")
   // ---------------------------------------------------------------------------
 
-  Future<void> startBatchAutoClean() async {
+  Future<void> startBatchAutoClean(
+      Future<bool?> Function(String what) ask) async {
     if (_batchState.phase == BatchCleanPhase.running) return;
     final res = await FilePicker.platform.pickFiles(
       allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: const ['epub', 'pdf', 'txt', 'mobi', 'azw3', 'fb2'],
+      type: FileType.any,
     );
     if (res == null || res.files.isEmpty) return;
 
-    final files = res.files.where((f) => f.path != null).toList();
+    final files = <PlatformFile>[];
+    final texts = <PlatformFile, PendingImportItem>{};
+    final comics = <PendingImportItem>[];
+    var unsupported = 0;
+    for (final f in res.files) {
+      if (f.path == null) continue;
+      try {
+        final item = await libraryController.inspectImport(f.path!, f.name);
+        if (item.isComic || item.scanned) {
+          comics.add(item);
+        } else if (item.isEpub) {
+          files.add(f);
+        } else {
+          texts[f] = item;
+        }
+      } catch (_) {
+        unsupported++;
+      }
+    }
+    if (unsupported > 0) _toast('Bỏ qua $unsupported tệp không hỗ trợ.');
+
+    var convert = false;
+    if (texts.isNotEmpty) {
+      final choice = await ask('${texts.length} tệp');
+      if (choice == null) return;
+      convert = choice;
+    }
+    if (comics.isNotEmpty) {
+      await _importToLibrary(comics, convertToEpub: false);
+    }
+    if (convert) {
+      await _importToLibrary(texts.values.toList(), convertToEpub: true);
+    } else {
+      files.addAll(texts.keys);
+    }
     if (files.isEmpty) return;
 
     _cancelBatchRequested = false;

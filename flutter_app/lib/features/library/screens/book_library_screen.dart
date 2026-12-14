@@ -1857,6 +1857,8 @@ filled: false,
         );
 
       case ImportFlowStep.textBookScanChoice:
+        final nonEpub =
+            st.pendingItems.any((e) => !e.isEpub && !e.isComic && !e.scanned);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1864,50 +1866,40 @@ filled: false,
             Text('Nhập ${st.pendingItems.length} cuốn sách',
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            const Text(
-              'Bạn có muốn chạy bộ lọc CleanBook (dọn link quảng cáo, chuẩn hóa khoảng trắng & dấu câu) ngay khi nhập không?',
-              style: TextStyle(fontSize: 12.5, height: 1.4),
+            Text(
+              nonEpub
+                  ? 'Có tệp PDF / TXT / sách chữ chưa phải EPUB. Bạn muốn nhập thế nào?'
+                  : 'Bạn có muốn chạy bộ lọc CleanBook (dọn link quảng cáo, chuẩn hóa khoảng trắng & dấu câu) ngay khi nhập không?',
+              style: const TextStyle(fontSize: 12.5, height: 1.4),
             ),
             const SizedBox(height: 14),
-            NeoPrimaryButton(
-              text: 'Quét làm sạch ngay (Khuyên dùng)',
-              onTap: c.chooseScanCleanImport,
-            ),
-            const SizedBox(height: 8),
-            NeoSurfacePillButton(
-              text: 'Bỏ qua quét · Nhập nhanh',
-              onTap: c.chooseSkipScanImport,
-            ),
+            if (nonEpub) ...[
+              NeoPrimaryButton(
+                text: 'Đọc bằng EPUB & nhập',
+                onTap: c.chooseConvertToEpubImport,
+              ),
+              const SizedBox(height: 8),
+              NeoSurfacePillButton(
+                text: 'EPUB + quét làm sạch',
+                onTap: c.chooseScanCleanImport,
+              ),
+              const SizedBox(height: 8),
+              NeoSurfacePillButton(
+                text: 'Giữ nguyên định dạng gốc',
+                onTap: c.chooseKeepOriginalImport,
+              ),
+            ] else ...[
+              NeoPrimaryButton(
+                text: 'Quét làm sạch ngay (Khuyên dùng)',
+                onTap: c.chooseScanCleanImport,
+              ),
+              const SizedBox(height: 8),
+              NeoSurfacePillButton(
+                text: 'Bỏ qua quét · Nhập nhanh',
+                onTap: c.chooseSkipScanImport,
+              ),
+            ],
             const SizedBox(height: 6),
-            TextButton(
-              onPressed: c.dismissImportFlow,
-              child: const Text('Hủy'),
-            ),
-          ],
-        );
-
-      case ImportFlowStep.nonEpubFormatChoice:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Định dạng không phải EPUB',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            const Text(
-              'Phát hiện tệp PDF / TXT / MOBI / AZW3 / FB2. Bạn muốn giữ định dạng gốc hay chuyển đổi sang EPUB chuẩn hóa?',
-              style: TextStyle(fontSize: 12.5, height: 1.4),
-            ),
-            const SizedBox(height: 14),
-            NeoPrimaryButton(
-              text: 'Chuyển sang EPUB chuẩn hóa',
-              onTap: c.chooseConvertToEpubImport,
-            ),
-            const SizedBox(height: 8),
-            NeoSurfacePillButton(
-              text: 'Giữ nguyên định dạng gốc',
-              onTap: c.chooseKeepOriginalImport,
-            ),
             TextButton(
               onPressed: c.dismissImportFlow,
               child: const Text('Hủy'),

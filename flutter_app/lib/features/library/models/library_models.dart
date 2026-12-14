@@ -673,11 +673,19 @@ class PendingImportItem {
     required this.filePath,
     required this.fileName,
     required this.extension,
+    this.comic = false,
+    this.scanned = false,
   });
 
   final String filePath;
   final String fileName;
   final String extension;
+
+  /// Truyện tranh nén (kể cả tệp .zip toàn ảnh).
+  final bool comic;
+
+  /// PDF chỉ có ảnh, không có chữ.
+  final bool scanned;
 
   String get baseName {
     final idx = fileName.lastIndexOf('.');
@@ -686,14 +694,15 @@ class PendingImportItem {
 
   bool get isEpub => extension.toLowerCase() == 'epub';
   bool get isComic =>
-      extension.toLowerCase() == 'cbz' || extension.toLowerCase() == 'cbr';
+      comic ||
+      extension.toLowerCase() == 'cbz' ||
+      extension.toLowerCase() == 'cbr';
 }
 
 enum ImportFlowStep {
   idle,
   collectionNamePrompt,
   textBookScanChoice,
-  nonEpubFormatChoice,
   importingProgress,
   completedSummary,
   error,

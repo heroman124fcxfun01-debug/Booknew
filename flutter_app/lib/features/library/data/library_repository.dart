@@ -6,10 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 import '../../../services/source_names.dart';
+import '../../cleanbook/data/cleanbook_pipeline.dart';
+import '../../cleanbook/models/cleanbook_models.dart';
 import '../models/library_models.dart';
 import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
 import 'book_parsers.dart';
+import 'comic_archive.dart';
 
 class LibraryIndexData {
   const LibraryIndexData({
@@ -209,13 +212,17 @@ class LibraryRepository {
 
     String title = item.baseName.trim().isEmpty ? 'Sách mới' : item.baseName.trim();
     String author = 'Chưa rõ tác giả';
-    String sourceType = convertToEpub && !item.isComic ? 'EPUB' : ext.toUpperCase();
+    String sourceType = ext == 'zip' ? 'CBZ' : ext.toUpperCase();
+    String? coverPath;
+    // Có chữ thật để đóng thành EPUB hay không.
+    var realText = false;
     String readingMode = LibraryBook.readingModeText;
     List<LibraryChapterContent> chapters = [];
 
     if (item.isComic) {
       readingMode = LibraryBook.readingModeComic;
-      author = 'Truyện tranh ${ext.toUpperCase()}';
+      author = 'Truyện tranh $sourceType';
+      coverPath = await _comicCover(archivedFile.path, bookDir.path);
       chapters = [
         LibraryChapterContent(
           index: 0,
@@ -231,6 +238,7 @@ class LibraryRepository {
     } else if (ext == 'txt' && await archivedFile.exists()) {
       final rawText = await archivedFile.readAsString();
       chapters = _splitPlainTextIntoChapters(rawText, fallbackTitle: title);
+      realText = rawText.trim().isNotEmpty;
     } else if (const ['mobi', 'azw3', 'fb2'].contains(ext) &&
         await archivedFile.exists()) {
       final bytes = await archivedFile.readAsBytes();
@@ -252,6 +260,7 @@ class LibraryRepository {
             paragraphs: parsed[i].paragraphs,
           ),
       ];
+      realText = chapters.isNotEmpty;
       if (chapters.isEmpty) {
         chapters = [
           LibraryChapterContent(
@@ -261,7 +270,10 @@ class LibraryRepository {
           ),
         ];
       }
-    } else if (ext == 'pdf' && convertToEpub && await archivedFile.exists()) {
+    } else if (ext == 'pdf' &&
+        convertToEpub &&
+        !item.scanned &&
+        await archivedFile.exists()) {
       List<PdfChapter> parsed;
       try {
         parsed = await readPdfChapters(archivedFile.path, title);
@@ -276,6 +288,7 @@ class LibraryRepository {
             paragraphs: parsed[i].paragraphs,
           ),
       ];
+      realText = chapters.isNotEmpty;
       if (chapters.isEmpty) {
         // Ảnh quét không có lớp chữ: giữ nguyên bản để vẫn xem được.
         readingMode = LibraryBook.readingModeNativePdf;
@@ -291,7 +304,7 @@ class LibraryRepository {
       }
     } else if (ext == 'pdf') {
       readingMode = LibraryBook.readingModeNativePdf;
-      author = 'Tài liệu PDF gốc';
+      author = item.scanned ? 'PDF ảnh' : 'Tài liệu PDF gốc';
       chapters = [
         LibraryChapterContent(
           index: 0,
@@ -325,6 +338,29 @@ class LibraryRepository {
       ];
     }
 
+    var bookFile = archivedFile;
+    // Chuyển hẳn thành tệp EPUB để đọc, chia sẻ, lưu ra đều là EPUB.
+    if (convertToEpub && realText) {
+      final epub = await CleanbookPipeline().buildCleanEpubFile(
+        targetFile: File('${bookDir.path}/source.epub'),
+        metadata: CleanbookMetadata(title: title, author: author),
+        chapters: [
+          for (final c in chapters)
+            ManualChapterContent(
+              index: c.index,
+              title: c.title,
+              originalParagraphs: c.paragraphs,
+              currentParagraphs: c.paragraphs,
+            ),
+        ],
+      );
+      await SourceNames.alias(item.filePath, epub.path);
+      if (await archivedFile.exists()) await archivedFile.delete();
+      bookFile = epub;
+      sizeBytes = await epub.length();
+      sourceType = 'EPUB';
+    }
+
     await saveBookChapters(bookId, chapters);
 
     return LibraryBook(
@@ -336,9 +372,27 @@ class LibraryRepository {
       addedAtMillis: DateTime.now().millisecondsSinceEpoch,
       readingMode: readingMode,
       fileSizeBytes: sizeBytes,
-      sourceFilePath: archivedFile.path,
+      sourceFilePath: bookFile.path,
+      coverPath: coverPath,
       coverTemplateKey: BookCoverTemplate.forTitle(title).keyName,
     );
+  }
+
+  /// Trang đầu của truyện tranh làm bìa.
+  Future<String?> _comicCover(String path, String dir) async {
+    try {
+      final comic = await openComic(path);
+      try {
+        final page = comic.pages.first;
+        final file = File('$dir/cover.${page.name.split('.').last}');
+        await file.writeAsBytes(page.content as List<int>);
+        return file.path;
+      } finally {
+        await comic.input.close();
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Imports an external audio file into the local `audiobooks/` folder.

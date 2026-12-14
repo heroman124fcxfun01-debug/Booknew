@@ -107,6 +107,41 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
     }
   }
 
+  Future<bool?> _askEpub(String what) async {
+    if (!mounted) return null;
+    return showNeoFloatingDialog<bool>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Định dạng không phải EPUB',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text('$what chưa phải EPUB. Bạn muốn làm gì?',
+                style: const TextStyle(fontSize: 12.5, height: 1.4)),
+            const SizedBox(height: 14),
+            NeoPrimaryButton(
+              text: 'Đọc bằng EPUB & nhập',
+              onTap: () => Navigator.of(ctx).pop(true),
+            ),
+            const SizedBox(height: 8),
+            NeoSurfacePillButton(
+              text: 'Quét làm sạch',
+              onTap: () => Navigator.of(ctx).pop(false),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showAboutDialog() {
     showNeoFloatingDialog<void>(
       context: context,
@@ -407,7 +442,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   height: 44,
                                   leadingIcon: const Icon(Icons.add_rounded,
                                       size: 18, color: Colors.white),
-                                  onTap: c.pickSingleFileForClean,
+                                  onTap: () => c.pickSingleFileForClean(_askEpub),
                                 ),
                                 const SizedBox(height: 8),
                                 NeoSurfacePillButton(
@@ -433,7 +468,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       ),
                                     ),
                                   ),
-                                  onTap: c.startBatchAutoClean,
+                                  onTap: () => c.startBatchAutoClean(_askEpub),
                                 ),
                               ],
                             ),

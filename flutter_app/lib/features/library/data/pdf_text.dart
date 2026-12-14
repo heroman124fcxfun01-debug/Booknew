@@ -22,6 +22,23 @@ Future<List<String>> extractPdfPages(String path) async {
   }
 }
 
+/// Lấy mẫu vài trang xem PDF có chữ thật hay chỉ là ảnh.
+Future<bool> pdfHasText(String path) async {
+  final doc = await PdfDocument.openFile(path);
+  try {
+    final count = doc.pages.length;
+    final step = count <= 8 ? 1 : count ~/ 8;
+    for (var i = 0; i < count; i += step) {
+      final text = await doc.pages[i].loadText();
+      // Vài chữ đóng dấu trên trang ảnh không tính là sách chữ.
+      if ((text?.fullText.trim().length ?? 0) > 80) return true;
+    }
+    return false;
+  } finally {
+    await doc.dispose();
+  }
+}
+
 Future<List<PdfChapter>> readPdfChapters(
     String path, String fallbackTitle) async {
   return pdfPagesToChapters(await extractPdfPages(path), fallbackTitle);

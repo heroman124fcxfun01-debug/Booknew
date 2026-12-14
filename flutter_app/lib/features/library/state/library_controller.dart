@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../../../services/source_names.dart';
+import '../data/comic_archive.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';
 
@@ -433,19 +434,34 @@ class LibraryController extends ChangeNotifier {
     if (_isImporting) return;
     final res = await FilePicker.platform.pickFiles(
       allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: const ['epub', 'pdf', 'txt', 'mobi', 'azw3', 'fb2', 'cbz', 'cbr'],
+      // Android không biết kiểu .cbz/.azw3... nên lọc đuôi tệp ở đây.
+      type: FileType.any,
     );
     if (res == null || res.files.isEmpty) return;
 
+    _importFlowState = const LibraryImportFlowState(
+      step: ImportFlowStep.importingProgress,
+      statusDetail: 'Đang kiểm tra tệp…',
+    );
+    notifyListeners();
+
     final items = <PendingImportItem>[];
+    final rejected = <String>[];
     for (final f in res.files) {
       if (f.path == null) continue;
-      final ext = (f.extension ?? '').toLowerCase();
       await SourceNames.remember(f.path!, f.name);
-      items.add(PendingImportItem(filePath: f.path!, fileName: f.name, extension: ext));
+      try {
+        items.add(await inspectImport(f.path!, f.name));
+      } catch (e) {
+        rejected.add(
+            '${f.name}: ${e is FormatException ? e.message : 'không đọc được'}');
+      }
     }
-    if (items.isEmpty) return;
+    if (rejected.isNotEmpty) _setMessage(rejected.join('\n'));
+    if (items.isEmpty) {
+      dismissImportFlow();
+      return;
+    }
 
     if (asCollection) {
       _importFlowState = LibraryImportFlowState(
@@ -456,27 +472,65 @@ class LibraryController extends ChangeNotifier {
       return;
     }
 
-    // Comic archives go directly without scan choice
-    if (items.every((e) => e.isComic)) {
-      await _executeImport(items, runCleanFilter: false, convertToEpub: false);
-    } else {
-      _importFlowState = LibraryImportFlowState(
-        step: ImportFlowStep.textBookScanChoice,
-        pendingItems: items,
-      );
-      notifyListeners();
-    }
+    await _askOrImport(items);
   }
 
   void confirmCollectionImportName(String collectionName) {
     final clean = collectionName.trim();
     if (clean.isEmpty) return;
+    _askOrImport(_importFlowState.pendingItems, collection: clean);
+  }
+
+  /// Truyện tranh và PDF ảnh nhập thẳng, còn lại hỏi trước.
+  Future<void> _askOrImport(List<PendingImportItem> items,
+      {String? collection}) async {
+    if (items.every((e) => e.isComic || e.scanned)) {
+      await _executeImport(items,
+          runCleanFilter: false,
+          convertToEpub: false,
+          targetCollectionName: collection);
+      return;
+    }
     _importFlowState = LibraryImportFlowState(
       step: ImportFlowStep.textBookScanChoice,
-      pendingItems: _importFlowState.pendingItems,
-      targetCollectionName: clean,
+      pendingItems: items,
+      targetCollectionName: collection,
     );
     notifyListeners();
+  }
+
+  /// Phân loại một tệp vừa chọn.
+  Future<PendingImportItem> inspectImport(String path, String name) async {
+    final dot = name.lastIndexOf('.');
+    final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+    final kind = await classifyImport(path, ext);
+    return PendingImportItem(
+      filePath: path,
+      fileName: name,
+      extension: ext,
+      comic: kind == ImportKind.comic,
+      scanned: kind == ImportKind.scannedPdf,
+    );
+  }
+
+  /// Nhập thẳng vào Thư viện (dùng từ CleanBook), trả về số tệp nhập được.
+  Future<int> importDirect(List<PendingImportItem> items,
+      {required bool convertToEpub}) async {
+    var count = 0;
+    for (final item in items) {
+      try {
+        final book = await _repo.importBookFile(
+          item: item,
+          runCleanFilter: false,
+          convertToEpub: convertToEpub,
+        );
+        _books = [book, ..._books];
+        count++;
+      } catch (_) {}
+    }
+    await _persistIndex();
+    notifyListeners();
+    return count;
   }
 
   Future<void> chooseScanCleanImport() async {
@@ -488,25 +542,7 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
-  Future<void> chooseSkipScanImport() async {
-    final items = _importFlowState.pendingItems;
-    final hasNonEpubText = items.any((e) => !e.isEpub && !e.isComic);
-    if (hasNonEpubText) {
-      _importFlowState = LibraryImportFlowState(
-        step: ImportFlowStep.nonEpubFormatChoice,
-        pendingItems: items,
-        targetCollectionName: _importFlowState.targetCollectionName,
-      );
-      notifyListeners();
-    } else {
-      await _executeImport(
-        items,
-        runCleanFilter: false,
-        convertToEpub: false,
-        targetCollectionName: _importFlowState.targetCollectionName,
-      );
-    }
-  }
+  Future<void> chooseSkipScanImport() => chooseKeepOriginalImport();
 
   Future<void> chooseKeepOriginalImport() async {
     await _executeImport(
