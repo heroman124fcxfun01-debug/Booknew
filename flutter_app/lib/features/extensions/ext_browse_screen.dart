@@ -5,6 +5,8 @@ import '../../ui/widgets/fast_scrollbar.dart';
 import '../../ui/widgets/neo_components.dart';
 import '../../ui/widgets/neo_controls.dart';
 import '../library/state/library_controller.dart';
+import '../wde/widgets/wde_browser_widgets.dart';
+import 'ext_job_dialog.dart';
 import 'ext_reader_screen.dart';
 import 'ext_store.dart';
 import 'ext_widgets.dart';
@@ -180,7 +182,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                   ),
                 ),
               ),
-            const ExtDownloadBanner(),
+            ExtDownloadBanner(library: widget.library),
             Expanded(
               child: CustomScrollView(
                 slivers: [
@@ -249,7 +251,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
   }
 }
 
-/// Trang truyện với ba nút chính: Tải truyện, Đọc online, Yêu thích.
+/// Trang truyện; Yêu thích, Lưu đọc online, Tải truyện nằm trong nút home ảo.
 class ExtDetailScreen extends StatefulWidget {
   const ExtDetailScreen(
       {super.key, required this.ext, required this.item, required this.library});
@@ -267,6 +269,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   List<ExtChapter>? _chapters;
   String? _error;
   bool _reversed = false;
+  bool _menu = false;
   final _scroll = ScrollController();
 
   ExtItem get item => widget.item;
@@ -301,6 +304,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   Future<void> _save({bool? favorite, bool? online}) async {
     item.favorite = favorite ?? item.favorite;
     item.online = online ?? item.online;
+    if (item.addedAt == 0) item.addedAt = DateTime.now().millisecondsSinceEpoch;
     store.shelf[item.key] = item;
     await store.saveShelf();
   }
@@ -318,13 +322,53 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
     ));
   }
 
-  Future<void> _download() async {
+  void _download() {
+    if (widget.ext.isComic) {
+      extToast(context, 'Chưa hỗ trợ tải truyện tranh.');
+      return;
+    }
     try {
-      await store.downloadBook(widget.ext, item, widget.library);
+      store.startScan(widget.ext, item, widget.library, known: _chapters);
+      showExtJobDialog(context, widget.library);
     } catch (e) {
-      if (mounted) extToast(context, e);
+      extToast(context, e);
     }
   }
+
+  List<WdeMenuEntry> _actions() => [
+        WdeMenuEntry(
+          item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+          item.favorite
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
+          const Color(0xFFD32F2F),
+          () {
+            setState(() => _menu = false);
+            final next = !item.favorite;
+            _save(favorite: next);
+            extToast(context, next ? 'Đã thêm yêu thích' : 'Đã bỏ yêu thích');
+          },
+        ),
+        WdeMenuEntry(
+          item.online ? 'Bỏ lưu đọc online' : 'Lưu đọc online',
+          item.online
+              ? Icons.bookmark_added_rounded
+              : Icons.bookmark_add_outlined,
+          const Color(0xFF2B56C5),
+          () {
+            setState(() => _menu = false);
+            final next = !item.online;
+            _save(online: next);
+            extToast(context,
+                next ? 'Đã lưu đọc online' : 'Đã bỏ lưu đọc online');
+          },
+        ),
+        WdeMenuEntry('Tải truyện', Icons.download_rounded,
+            const Color(0xFFD9A648), () {
+          setState(() => _menu = false);
+          _download();
+        }),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +378,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       body: SafeArea(
         child: AnimatedBuilder(
           animation: store,
-          builder: (context, _) => Column(
+          builder: (context, _) => Stack(fit: StackFit.expand, children: [
+            Column(
             children: [
               ExtHeader(title: widget.ext.name),
               Expanded(
@@ -368,40 +413,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        NeoBlockButton(
-                          text: widget.ext.isComic ? 'Tải truyện (chưa hỗ trợ tranh)' : 'Tải truyện',
-                          icon: Icons.download_rounded,
-                          fill: const Color(0xFFFFD66B),
-                          foreground: const Color(0xFF17130F),
-                          enabled: !widget.ext.isComic && store.download?.running != true,
-                          onTap: _download,
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: NeoBlockButton(
-                                text: item.online ? 'Đã lưu online' : 'Đọc online',
-                                icon: item.online
-                                    ? Icons.bookmark_added_rounded
-                                    : Icons.bookmark_add_outlined,
-                                onTap: () => _save(online: !item.online),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: NeoBlockButton(
-                                text: 'Yêu thích',
-                                icon: item.favorite
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                onTap: () => _save(favorite: !item.favorite),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        const ExtDownloadBanner(),
+                        ExtDownloadBanner(library: widget.library),
                         NeoBlockButton(
                           text: item.chapterIndex > 0
                               ? 'Đọc tiếp chương ${item.chapterIndex + 1}'
@@ -459,6 +471,15 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
               ),
             ],
           ),
+            Positioned.fill(
+              child: WdeFloatingHome(
+                open: _menu,
+                busy: false,
+                onTap: () => setState(() => _menu = !_menu),
+                actions: _actions(),
+              ),
+            ),
+          ]),
         ),
       ),
     );

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/widgets/neo_components.dart';
 import '../../ui/widgets/neo_controls.dart';
+import '../library/state/library_controller.dart';
+import 'ext_job_dialog.dart';
 import 'ext_store.dart';
 
 /// Thanh tiêu đề có nút quay lại kiểu khối nổi.
@@ -103,48 +105,75 @@ class ExtImage extends StatelessWidget {
   }
 }
 
-/// Dải tiến độ tải truyện.
+/// Dải tiến độ tải truyện, chạm để mở hộp chi tiết.
 class ExtDownloadBanner extends StatelessWidget {
-  const ExtDownloadBanner({super.key});
+  const ExtDownloadBanner({super.key, required this.library});
+
+  final LibraryController library;
 
   @override
   Widget build(BuildContext context) {
+    final store = ExtStore.instance;
     return AnimatedBuilder(
-      animation: ExtStore.instance,
+      animation: store,
       builder: (context, _) {
-        final job = ExtStore.instance.download;
+        final job = store.job;
         if (job == null) return const SizedBox.shrink();
-        return Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          padding: const EdgeInsets.all(12),
-          decoration: neoRaised(context, radius: 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(job.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                    Text(job.message, style: const TextStyle(fontSize: 11.5)),
-                    if (job.running && job.total > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: LinearProgressIndicator(value: job.done / job.total),
-                      ),
-                  ],
+        return GestureDetector(
+          onTap: () => showExtJobDialog(context, library),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            padding: const EdgeInsets.all(12),
+            decoration: neoRaised(context, radius: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(job.item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w800)),
+                      Text(job.message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5)),
+                      if (job.busy)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: LinearProgressIndicator(
+                              value:
+                                  job.total > 0 ? job.done / job.total : null),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: job.running ? 'Dừng và lưu phần đã tải' : 'Đóng',
-                icon: Icon(job.running ? Icons.stop_circle_rounded : Icons.close_rounded),
-                onPressed: job.running
-                    ? ExtStore.instance.cancelDownload
-                    : ExtStore.instance.dismissDownload,
-              ),
-            ],
+                if (job.phase == ExtJobPhase.done)
+                  IconButton(
+                    tooltip: 'Lưu vào Thư viện',
+                    icon: const Icon(Icons.save_rounded),
+                    onPressed: () => openExtSaveForm(context, library),
+                  )
+                else if (job.phase == ExtJobPhase.choose)
+                  IconButton(
+                    tooltip: 'Chọn chương',
+                    icon: const Icon(Icons.checklist_rounded),
+                    onPressed: () => showExtJobDialog(context, library),
+                  ),
+                if (job.phase != ExtJobPhase.done)
+                  IconButton(
+                    tooltip: job.busy ? 'Hủy' : 'Đóng',
+                    icon: Icon(job.busy
+                        ? Icons.stop_circle_rounded
+                        : Icons.close_rounded),
+                    onPressed: job.phase == ExtJobPhase.downloading
+                        ? store.stopDownload
+                        : store.discardJob,
+                  ),
+              ],
+            ),
           ),
         );
       },

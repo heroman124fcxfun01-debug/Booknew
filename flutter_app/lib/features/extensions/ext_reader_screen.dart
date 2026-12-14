@@ -46,6 +46,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
       _error = null;
     });
     widget.item.chapterIndex = _index;
+    widget.item.openedAt = DateTime.now().millisecondsSinceEpoch;
     if (store.shelf.containsKey(widget.item.key)) store.saveShelf();
     try {
       final chapter = widget.chapters[_index];

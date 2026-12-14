@@ -5,6 +5,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../features/extensions/ext_job_dialog.dart';
+import '../features/extensions/ext_store.dart';
 import '../features/wde/screens/wde_browser_screen.dart';
 import '../features/wde/state/wde_controller.dart';
 import '../features/wde/state/wde_ocr_session.dart';
@@ -18,10 +20,14 @@ void wdeNoticeAction(NotificationResponse response) {
 }
 
 /// Thông báo tiến độ quét truyện: Tạm dừng / Quét tiếp, Lưu, chạm để xem.
+/// Kèm thông báo tải truyện của Thư viện mở rộng: Hủy / Dừng, Lưu.
 class WdeNotice {
   WdeNotice._();
 
   static const _id = 4720;
+  static const _extId = 4721;
+  static bool _extLive = false;
+  static String _extShown = '';
   static final _plugin = FlutterLocalNotificationsPlugin();
   static final _port = ReceivePort();
   static bool _live = false;
@@ -36,8 +42,25 @@ class WdeNotice {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     final session = WdeOcrSession.shared;
 
+    final store = ExtStore.instance;
+
     Future<void> handle(String action) async {
       switch (action) {
+        case 'ext_stop':
+          if (store.job?.phase == ExtJobPhase.downloading) {
+            store.stopDownload();
+          } else if (store.job?.phase == ExtJobPhase.scanning) {
+            await store.discardJob();
+          }
+        case 'ext_open' || 'ext_save':
+          final context = navigator.currentState?.overlay?.context;
+          final library = store.job?.library;
+          if (context == null || library == null) return;
+          if (action == 'ext_save') {
+            await openExtSaveForm(context, library);
+          } else {
+            await showExtJobDialog(context, library);
+          }
         case 'pause':
           session.stop();
         case 'resume':
@@ -69,6 +92,8 @@ class WdeNotice {
 
     // Mọi lệnh thông báo xếp hàng sau khi khởi tạo xong.
     _queue = _init(handle).catchError((_) {});
+
+    store.addListener(() => _extChanged(store));
 
     session.addListener(() {
       // Chỉ hiện khi phiên này có quét, không nhắc bản tạm cũ lúc mở app.
@@ -115,14 +140,80 @@ class WdeNotice {
           ],
         ),
       ),
-      onDidReceiveNotificationResponse: (r) => handle(r.actionId ?? 'open'),
+      onDidReceiveNotificationResponse: (r) =>
+          handle(r.actionId ?? (r.id == _extId ? 'ext_open' : 'open')),
       onDidReceiveBackgroundNotificationResponse: wdeNoticeAction,
     );
     // Thông báo còn sót từ lần chạy trước.
     await _plugin.cancel(_id);
+    await _plugin.cancel(_extId);
   }
 
-  static Future<void> _show(String title, String text, bool running) async {
+  static void _extChanged(ExtStore store) {
+    final job = store.job;
+    if (job != null && job.busy) _extLive = true;
+    if (!_extLive) return;
+    if (job == null) {
+      _extLive = false;
+      _extShown = '';
+      _enqueue(() => _plugin.cancel(_extId));
+      return;
+    }
+    final title = switch (job.phase) {
+      ExtJobPhase.scanning => 'Đang quét mục lục',
+      ExtJobPhase.choose => 'Quét xong, chạm để chọn chương',
+      ExtJobPhase.downloading => 'Đang tải truyện',
+      ExtJobPhase.done => 'Tải xong, bấm Lưu',
+      ExtJobPhase.failed => 'Tải truyện bị lỗi',
+    };
+    final text = '${job.item.title} · ${job.message}';
+    final signature = '$title|$text';
+    if (signature == _extShown) return;
+    _extShown = signature;
+    // iOS không có thông báo cố định, chỉ báo khi một bước đã xong.
+    if (Platform.isIOS && job.busy) return;
+    final busy = job.busy;
+    final done = job.done;
+    final total = job.total;
+    final phase = job.phase;
+    _enqueue(() async {
+      await _ask();
+      await _plugin.show(
+        _extId,
+        title,
+        text,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'booknew_ext',
+            'Tải truyện',
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: busy,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            showProgress: busy,
+            indeterminate: busy && total == 0,
+            maxProgress: total,
+            progress: done,
+            actions: [
+              if (busy)
+                AndroidNotificationAction(
+                  'ext_stop',
+                  phase == ExtJobPhase.scanning ? 'Hủy' : 'Dừng',
+                  cancelNotification: false,
+                ),
+              if (phase == ExtJobPhase.done)
+                const AndroidNotificationAction('ext_save', 'Lưu',
+                    showsUserInterface: true, cancelNotification: false),
+            ],
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+      );
+    });
+  }
+
+  static Future<void> _ask() async {
     if (!_asked) {
       _asked = true;
       try {
@@ -138,6 +229,10 @@ class WdeNotice {
         // Đang có hộp xin quyền khác.
       }
     }
+  }
+
+  static Future<void> _show(String title, String text, bool running) async {
+    await _ask();
     await _plugin.show(
       _id,
       title,

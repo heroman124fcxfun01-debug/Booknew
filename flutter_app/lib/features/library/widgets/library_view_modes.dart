@@ -19,6 +19,7 @@ class LibraryBookCallbacks {
     required this.onExportBook,
     required this.onDeleteBook,
     this.deleteLabel = 'Xóa khỏi thư viện',
+    this.menuItems,
   });
 
   final ValueChanged<LibraryBook> onOpenBook;
@@ -30,6 +31,9 @@ class LibraryBookCallbacks {
   final ValueChanged<LibraryBook> onExportBook;
   final ValueChanged<String> onDeleteBook;
   final String deleteLabel;
+
+  /// Menu riêng thay cho menu sách mặc định (dùng cho Tủ truyện).
+  final List<NeoMenuItem> Function(LibraryBook book)? menuItems;
 }
 
 /// Switches cleanly between all 5 display layouts:
@@ -117,6 +121,11 @@ void _showBookActionSheet(
   LibraryBook book,
   LibraryBookCallbacks callbacks,
 ) {
+  final custom = callbacks.menuItems;
+  if (custom != null) {
+    showNeoMenu(context, custom(book));
+    return;
+  }
   showNeoMenu(context, [
     NeoMenuItem('Đọc sách', Icons.menu_book_rounded,
         () => callbacks.onOpenBook(book),

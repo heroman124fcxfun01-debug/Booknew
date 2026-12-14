@@ -3,8 +3,12 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/widgets/neo_components.dart';
 import '../../ui/widgets/neo_controls.dart';
+import '../library/models/library_models.dart';
 import '../library/state/library_controller.dart';
+import '../library/widgets/library_dialogs.dart';
+import '../library/widgets/library_view_modes.dart';
 import 'ext_browse_screen.dart';
+import 'ext_job_dialog.dart';
 import 'ext_store.dart';
 import 'ext_widgets.dart';
 
@@ -22,10 +26,38 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   final store = ExtStore.instance;
   int _tab = 0;
   String _repo = kExtRepos.first.key;
-  String _filter = '';
-  bool _onlyFavorite = false;
+  /// Ô tìm kiếm trên đầu, lọc theo tab đang mở.
+  final _search = TextEditingController();
+  bool _searching = false;
+
+  // Bộ lọc tủ truyện.
+  String _shelfKind = '';
+  String _shelfSource = '';
+  String _shelfAuthor = '';
+  LibraryReadStatusFilter _status = LibraryReadStatusFilter.all;
+  LibrarySortOption _sort = LibrarySortOption.recent;
   String? _repoError;
   final Set<String> _busy = {};
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String get _query => normalizeVietnameseQuery(_search.text);
+
+  bool _matches(String text) =>
+      _query.isEmpty || normalizeVietnameseQuery(text).contains(_query);
+
+  void _switchTab(int tab) {
+    setState(() {
+      _tab = tab;
+      _searching = false;
+      _search.clear();
+    });
+    if (tab == 1) _loadRepo(_repo);
+  }
 
   @override
   void initState() {
@@ -35,10 +67,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     });
   }
 
-  void _openStore() {
-    setState(() => _tab = 1);
-    _loadRepo(_repo);
-  }
+  void _openStore() => _switchTab(1);
 
   Future<void> _loadRepo(String key, {bool force = false}) async {
     setState(() {
@@ -173,23 +202,49 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         NeoBlockButton(text: 'Mở kho tiện ích', icon: Icons.extension_rounded, onTap: _openStore),
       ];
     }
+    final list = [
+      for (final e in store.ordered)
+        if (_matches('${e.name} ${e.source}')) e,
+    ];
     return [
-      for (final e in store.installed)
+      if (list.isEmpty)
+        const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Không tìm thấy nguồn.', textAlign: TextAlign.center)),
+      for (final e in list)
         _card(
           leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
           title: e.name,
           subtitle: '${_kind(e)} · ${Uri.tryParse(e.source)?.host ?? e.source}',
           onTap: () => _open(e),
           onLongPress: () => _manage(e),
-          trailing: IconButton(
-              icon: const Icon(Icons.more_vert_rounded), onPressed: () => _manage(e)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: store.pinned.contains(e.id) ? 'Bỏ ghim' : 'Ghim lên đầu',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  store.pinned.contains(e.id)
+                      ? Icons.push_pin_rounded
+                      : Icons.push_pin_outlined,
+                  size: 20,
+                  color: store.pinned.contains(e.id) ? const Color(0xFFD32F2F) : null,
+                ),
+                onPressed: () => store.togglePin(e.id),
+              ),
+              IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onPressed: () => _manage(e)),
+            ],
+          ),
         ),
     ];
   }
 
   List<Widget> _storeList() {
     final items = store.repoItems[_repo];
-    final query = _filter.toLowerCase();
     return [
       Wrap(
         spacing: 8,
@@ -200,11 +255,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         ],
       ),
       const SizedBox(height: 10),
-      TextField(
-        onChanged: (v) => setState(() => _filter = v),
-        decoration: const InputDecoration(
-            isDense: true, prefixIcon: Icon(Icons.search_rounded), hintText: 'Tìm tiện ích'),
-      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
@@ -223,7 +273,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
       else
         for (final e in items)
-          if ((store.showAdult || !e.nsfw) && e.name.toLowerCase().contains(query))
+          if ((store.showAdult || !e.nsfw) && _matches(e.name))
             _card(
               leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
               title: e.name,
@@ -249,51 +299,225 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
   }
 
-  List<Widget> _shelfList() {
-    final items = [
-      for (final i in store.shelf.values)
-        if (_onlyFavorite ? i.favorite : i.online) i,
-    ];
+  // ------------------------------------------------------------- tủ truyện
+
+  String _sourceName(ExtItem i) => store.byId(i.extId)?.name ?? 'Nguồn đã gỡ';
+
+  /// Đổi truyện online thành "sách" để dùng chung 5 kiểu xem của Thư viện.
+  LibraryBook _asBook(ExtItem i) => LibraryBook(
+        id: i.key,
+        title: i.title,
+        author: i.author.isEmpty ? 'Chưa rõ tác giả' : i.author,
+        sourceType: store.byId(i.extId)?.isComic == true ? 'TRANH' : 'ONLINE',
+        genre: _sourceName(i),
+        coverPath: store.coverFile(i),
+        chapterCount: i.chapterCount,
+        addedAtMillis: i.addedAt,
+        lastOpenedAtMillis: i.openedAt,
+        lastChapterIndex: i.chapterIndex,
+        readingStatus: i.openedAt > 0 &&
+                i.chapterCount > 0 &&
+                i.chapterIndex + 1 >= i.chapterCount
+            ? BookReadingStatus.completed
+            : BookReadingStatus.reading,
+      );
+
+  List<ExtItem> get _saved => [
+        for (final i in store.shelf.values)
+          if (i.favorite || i.online) i,
+      ];
+
+  List<LibraryBook> _shelfBooks() {
+    final books = <LibraryBook>[];
+    for (final i in _saved) {
+      if (_shelfKind == 'online' && !i.online) continue;
+      if (_shelfKind == 'favorite' && !i.favorite) continue;
+      if (_shelfSource.isNotEmpty && _sourceName(i) != _shelfSource) continue;
+      if (_shelfAuthor.isNotEmpty && i.author != _shelfAuthor) continue;
+      if (!_matches('${i.title} ${i.author} ${_sourceName(i)}')) continue;
+      final b = _asBook(i);
+      final pct = b.progressPercent;
+      final keep = switch (_status) {
+        LibraryReadStatusFilter.all => true,
+        LibraryReadStatusFilter.reading => pct > 0 && pct < 100,
+        LibraryReadStatusFilter.unread => pct == 0,
+        LibraryReadStatusFilter.completed => pct >= 100,
+      };
+      if (keep) books.add(b);
+    }
+    int byText(String a, String b) =>
+        normalizeVietnameseQuery(a).compareTo(normalizeVietnameseQuery(b));
+    books.sort((a, b) => switch (_sort) {
+          LibrarySortOption.recent =>
+            a.lastOpenedAtMillis != b.lastOpenedAtMillis
+                ? b.lastOpenedAtMillis.compareTo(a.lastOpenedAtMillis)
+                : b.addedAtMillis.compareTo(a.addedAtMillis),
+          LibrarySortOption.newest => b.addedAtMillis.compareTo(a.addedAtMillis),
+          LibrarySortOption.titleAz => byText(a.title, b.title),
+          LibrarySortOption.authorAz => byText(a.author, b.author),
+          LibrarySortOption.progressDesc =>
+            b.progressPercent.compareTo(a.progressPercent),
+        });
+    return books;
+  }
+
+  void _openStory(ExtItem i) {
+    final ext = store.byId(i.extId);
+    if (ext == null) {
+      extToast(context, 'Cài lại nguồn của truyện này để đọc.');
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ExtDetailScreen(ext: ext, item: i, library: widget.library)));
+  }
+
+  List<NeoMenuItem> _storyMenu(ExtItem i) {
+    final ext = store.byId(i.extId);
     return [
-      Row(
+      NeoMenuItem('Mở truyện', Icons.menu_book_rounded, () => _openStory(i)),
+      NeoMenuItem(i.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+          i.favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, () {
+        i.favorite = !i.favorite;
+        store.saveShelf();
+      }),
+      NeoMenuItem(i.online ? 'Bỏ lưu đọc online' : 'Lưu đọc online',
+          i.online ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined, () {
+        i.online = !i.online;
+        store.saveShelf();
+      }),
+      if (ext != null && !ext.isComic)
+        NeoMenuItem('Tải truyện', Icons.download_rounded, () {
+          try {
+            store.startScan(ext, i, widget.library);
+            showExtJobDialog(context, widget.library);
+          } catch (e) {
+            extToast(context, e);
+          }
+        }),
+      NeoMenuItem('Xóa khỏi tủ truyện', Icons.delete_outline_rounded, () {
+        i.favorite = false;
+        i.online = false;
+        store.shelf.remove(i.key);
+        store.saveShelf();
+      }),
+    ];
+  }
+
+  void _openShelfFilter() => showLibrarySortFilterSheet(
+        context: context,
+        statusFilter: _status,
+        sortOption: _sort,
+        viewMode: store.shelfView,
+        onStatusChanged: (v) => setState(() => _status = v),
+        onSortChanged: (v) => setState(() => _sort = v),
+        onViewModeChanged: (v) {
+          store.shelfView = v;
+          store.saveShelf();
+        },
+      );
+
+  Widget _shelfView() {
+    final books = _shelfBooks();
+    List<String> options(Iterable<String> values) =>
+        ['', ...(values.where((v) => v.isNotEmpty).toSet().toList()..sort())];
+    final sources = options(_saved.map(_sourceName));
+    final authors = options(_saved.map((i) => i.author));
+    // Giá trị đang lọc có thể vừa biến mất khỏi tủ.
+    if (!sources.contains(_shelfSource)) _shelfSource = '';
+    if (!authors.contains(_shelfAuthor)) _shelfAuthor = '';
+    final filtering =
+        _status != LibraryReadStatusFilter.all || _sort != LibrarySortOption.recent;
+
+    ExtItem item(String key) => store.shelf[key]!;
+    void nothing(Object _) {}
+    final callbacks = LibraryBookCallbacks(
+      onOpenBook: (b) => _openStory(item(b.id)),
+      onToggleSelect: nothing,
+      onEditBook: nothing,
+      onPreTranslateBook: nothing,
+      onCleanBook: nothing,
+      onAddToCollection: nothing,
+      onExportBook: nothing,
+      onDeleteBook: nothing,
+      menuItems: (b) => _storyMenu(item(b.id)),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ExtPill(
-              label: 'Đọc online',
-              selected: !_onlyFavorite,
-              onTap: () => setState(() => _onlyFavorite = false)),
-          const SizedBox(width: 8),
-          ExtPill(
-              label: 'Yêu thích',
-              selected: _onlyFavorite,
-              onTap: () => setState(() => _onlyFavorite = true)),
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      for (final (kind, label) in const [
+                        ('', 'Tất cả'),
+                        ('online', 'Đọc online'),
+                        ('favorite', 'Yêu thích'),
+                      ]) ...[
+                        ExtPill(
+                            label: label,
+                            selected: _shelfKind == kind,
+                            onTap: () => setState(() => _shelfKind = kind)),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              NeoCircleIconButton(
+                highlighted: filtering,
+                onTap: _openShelfFilter,
+                child: const Icon(Icons.tune_rounded, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: NeoDropdown<String>(
+                  values: sources,
+                  selected: _shelfSource,
+                  labelOf: (v) => v.isEmpty ? 'Mọi nguồn' : v,
+                  onChanged: (v) => setState(() => _shelfSource = v),
+                  title: 'Nguồn',
+                  expand: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NeoDropdown<String>(
+                  values: authors,
+                  selected: _shelfAuthor,
+                  labelOf: (v) => v.isEmpty ? 'Mọi tác giả' : v,
+                  onChanged: (v) => setState(() => _shelfAuthor = v),
+                  title: 'Tác giả',
+                  expand: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: books.isEmpty
+                ? const Center(child: Text('Chưa có truyện nào.'))
+                : LibraryBooksDisplaySwitch(
+                    viewMode: store.shelfView,
+                    books: books,
+                    isMultiSelectMode: false,
+                    selectedBookIds: const {},
+                    callbacks: callbacks,
+                  ),
+          ),
         ],
       ),
-      const SizedBox(height: 12),
-      if (items.isEmpty)
-        const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Chưa có truyện nào.', textAlign: TextAlign.center)),
-      for (final i in items)
-        _card(
-          leading: ExtImage(i.cover,
-              referer: store.byId(i.extId)?.source ?? '', width: 46, height: 64),
-          title: i.title,
-          subtitle: [
-            store.byId(i.extId)?.name ?? 'Nguồn đã gỡ',
-            if (i.chapterCount > 0) 'Chương ${i.chapterIndex + 1}/${i.chapterCount}',
-          ].join(' · '),
-          onTap: () {
-            final ext = store.byId(i.extId);
-            if (ext == null) {
-              extToast(context, 'Cài lại nguồn của truyện này để đọc.');
-              return;
-            }
-            Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => ExtDetailScreen(ext: ext, item: i, library: widget.library)));
-          },
-          trailing: const Icon(Icons.chevron_right_rounded),
-        ),
-    ];
+    );
   }
 
   @override
@@ -305,7 +529,34 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           animation: store,
           builder: (context, _) => Column(
             children: [
-              const ExtHeader(title: 'Thư viện mở rộng'),
+              ExtHeader(title: 'Thư viện mở rộng', actions: [
+                NeoCircleIconButton(
+                  highlighted: _searching,
+                  onTap: () => setState(() {
+                    _searching = !_searching;
+                    if (!_searching) _search.clear();
+                  }),
+                  child: const Icon(Icons.search_rounded, size: 18),
+                ),
+              ]),
+              if (_searching)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                  child: TextField(
+                    controller: _search,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      hintText: const [
+                        'Tìm nguồn đã cài',
+                        'Tìm tiện ích trong kho',
+                        'Tìm truyện trong tủ',
+                      ][_tab],
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
                 child: Row(
@@ -318,7 +569,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                             child: ExtPill(
                               label: label,
                               selected: _tab == i,
-                              onTap: () => i == 1 ? _openStore() : setState(() => _tab = i),
+                              onTap: () => _switchTab(i),
                             ),
                           ),
                         ),
@@ -327,13 +578,15 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   ],
                 ),
               ),
-              const ExtDownloadBanner(),
+              ExtDownloadBanner(library: widget.library),
               Expanded(
-                child: ListView(
-                  key: ValueKey('$_tab$_repo'),
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-                  children: [_installedList, _storeList, _shelfList][_tab](),
-                ),
+                child: _tab == 2
+                    ? _shelfView()
+                    : ListView(
+                        key: ValueKey('$_tab$_repo'),
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+                        children: _tab == 0 ? _installedList() : _storeList(),
+                      ),
               ),
             ],
           ),

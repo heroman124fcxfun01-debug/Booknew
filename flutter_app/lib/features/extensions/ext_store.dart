@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -118,6 +119,8 @@ class ExtItem {
     this.online = false,
     this.chapterIndex = 0,
     this.chapterCount = 0,
+    this.addedAt = 0,
+    this.openedAt = 0,
   });
 
   final String extId;
@@ -130,6 +133,8 @@ class ExtItem {
   bool online;
   int chapterIndex;
   int chapterCount;
+  int addedAt;
+  int openedAt;
 
   String get key => '$extId|$url';
 
@@ -143,6 +148,8 @@ class ExtItem {
         'online': online,
         'chapterIndex': chapterIndex,
         'chapterCount': chapterCount,
+        'addedAt': addedAt,
+        'openedAt': openedAt,
       };
 
   factory ExtItem.fromJson(Map<String, dynamic> j) => ExtItem(
@@ -155,6 +162,8 @@ class ExtItem {
         online: j['online'] == true,
         chapterIndex: int.tryParse('${j['chapterIndex']}') ?? 0,
         chapterCount: int.tryParse('${j['chapterCount']}') ?? 0,
+        addedAt: int.tryParse('${j['addedAt']}') ?? 0,
+        openedAt: int.tryParse('${j['openedAt']}') ?? 0,
       );
 }
 
@@ -171,15 +180,35 @@ class ExtChapter {
   final String url;
 }
 
-class ExtDownload {
-  ExtDownload(this.key, this.title);
-  final String key;
-  final String title;
+enum ExtJobPhase { scanning, choose, downloading, done, failed }
+
+/// Một lượt tải truyện: quét mục lục → chọn chương → tải → chờ bấm Lưu.
+class ExtJob {
+  ExtJob(this.ext, this.item, [this.library]);
+  final ExtInfo ext;
+  final ExtItem item;
+  LibraryController? library;
+  ExtJobPhase phase = ExtJobPhase.scanning;
+  List<ExtChapter> toc = const [];
+  final List<LibraryChapterContent> chapters = [];
   int done = 0;
   int total = 0;
+  int failed = 0;
   bool cancelled = false;
-  bool running = true;
-  String message = 'Đang lấy mục lục…';
+  bool saving = false;
+  String message = 'Đang quét mục lục…';
+
+  String get key => item.key;
+  bool get busy =>
+      phase == ExtJobPhase.scanning || phase == ExtJobPhase.downloading;
+}
+
+String _hashName(String s) {
+  var h = 0x811c9dc5;
+  for (final c in s.codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  return h.toRadixString(16);
 }
 
 /// Nối link tương đối với `host` mà tiện ích trả về.
@@ -214,7 +243,12 @@ class ExtStore extends ChangeNotifier {
   final Map<String, ExtItem> shelf = {};
   double fontSize = 20;
   bool showAdult = false;
-  ExtDownload? download;
+  /// Nguồn được ghim lên đầu.
+  final Set<String> pinned = {};
+  LibraryViewMode shelfView = LibraryViewMode.list;
+  ExtJob? job;
+  final Map<String, String> _covers = {};
+  final Set<String> _coverTried = {};
 
   Future<void>? _loading;
   Future<void> _runQueue = Future<void>.value();
@@ -246,12 +280,15 @@ class ExtStore extends ChangeNotifier {
         final j = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         fontSize = (j['fontSize'] as num?)?.toDouble() ?? 20;
         showAdult = j['showAdult'] == true;
+        pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
+        shelfView = LibraryViewMode.fromStorageKey(j['shelfView'] as String?);
         for (final raw in j['items'] as List) {
           final item = ExtItem.fromJson(raw as Map<String, dynamic>);
           shelf[item.key] = item;
         }
       } catch (_) {}
     }
+    await _restorePending(root);
     notifyListeners();
   }
 
@@ -260,12 +297,26 @@ class ExtStore extends ChangeNotifier {
     await File('${root.path}/shelf.json').writeAsString(jsonEncode({
       'fontSize': fontSize,
       'showAdult': showAdult,
+      'pinned': pinned.toList(),
+      'shelfView': shelfView.storageKey,
       'items': [
         for (final i in shelf.values)
           if (i.favorite || i.online) i.toJson(),
       ],
     }));
     notifyListeners();
+  }
+
+  /// Nguồn đã cài, mục ghim đứng trước.
+  List<ExtInfo> get ordered => [
+        ...installed.where((e) => pinned.contains(e.id)),
+        ...installed.where((e) => !pinned.contains(e.id)),
+      ];
+
+  Future<void> togglePin(String id) async {
+    if (!pinned.remove(id)) pinned.add(id);
+    notifyListeners();
+    await saveShelf();
   }
 
   ExtInfo? byId(String id) {
@@ -275,9 +326,41 @@ class ExtStore extends ChangeNotifier {
     return null;
   }
 
-  Future<Uint8List> _download(String url) async {
+  /// Ảnh bìa đã lưu về máy; chưa có thì tải ngầm rồi báo vẽ lại.
+  String? coverFile(ExtItem item) {
+    final url = item.cover;
+    final hit = _covers[url];
+    if (hit != null) return hit;
+    if (url.startsWith('http') && _coverTried.add(url)) {
+      unawaited(fetchCover(url, byId(item.extId)?.source ?? ''));
+    }
+    return null;
+  }
+
+  Future<String?> fetchCover(String url, String referer) async {
+    final hit = _covers[url];
+    if (hit != null) return hit;
+    if (!url.startsWith('http')) return null;
+    try {
+      final dir = Directory('${(await _root()).path}/covers');
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/${_hashName(url)}.img');
+      if (!await file.exists()) {
+        await file.writeAsBytes(await _download(url, referer: referer));
+      }
+      _covers[url] = file.path;
+      notifyListeners();
+      return file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List> _download(String url, {String referer = ''}) async {
     final uri = WdeHtmlScraper.validateSafePublicHttpUrl(url);
-    final res = await http.get(uri).timeout(const Duration(seconds: 30));
+    final res = await http
+        .get(uri, headers: referer.isEmpty ? null : {'Referer': '$referer/'})
+        .timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw ExtError('Tải lỗi (HTTP ${res.statusCode})');
     if (res.bodyBytes.length > 6 * 1024 * 1024) throw const ExtError('Tệp quá lớn.');
     return res.bodyBytes;
@@ -454,7 +537,9 @@ class ExtStore extends ChangeNotifier {
     item.description = extParagraphs('${d['description'] ?? ''}').join('\n');
   }
 
-  Future<List<ExtChapter>> toc(ExtInfo ext, ExtItem item) async {
+  Future<List<ExtChapter>> toc(ExtInfo ext, ExtItem item,
+      {void Function(int page, int pages, int found)? onPage,
+      bool Function()? stop}) async {
     var pages = [item.url];
     if (ext.scripts['page'] != null) {
       final r = await _run(ext, _script(ext, 'page'), [item.url]);
@@ -462,12 +547,14 @@ class ExtStore extends ChangeNotifier {
     }
     final out = <ExtChapter>[];
     final seen = <String>{};
-    for (final page in pages) {
-      final r = await _run(ext, _script(ext, 'toc'), [page]);
+    for (var i = 0; i < pages.length; i++) {
+      if (stop?.call() == true) break;
+      final r = await _run(ext, _script(ext, 'toc'), [pages[i]]);
       for (final m in (r['data'] as List? ?? []).whereType<Map>()) {
         final url = joinExtUrl('${m['url'] ?? ''}', '${m['host'] ?? ext.source}');
         if (url.isNotEmpty && seen.add(url)) out.add(ExtChapter('${m['name'] ?? ''}'.trim(), url));
       }
+      onPage?.call(i + 1, pages.length, out.length);
     }
     return out;
   }
@@ -501,97 +588,262 @@ class ExtStore extends ChangeNotifier {
 
   // ------------------------------------------------------------- tải về Thư viện
 
-  void cancelDownload() {
-    download?.cancelled = true;
+  /// Mở một lượt tải. [known] là mục lục trang truyện đã lấy sẵn.
+  void startScan(ExtInfo ext, ExtItem item, LibraryController library,
+      {List<ExtChapter>? known}) {
+    final old = job;
+    if (old != null && old.phase != ExtJobPhase.failed) {
+      if (old.key == item.key) {
+        old.library = library;
+        return;
+      }
+      if (old.busy) throw const ExtError('Đang tải một truyện khác.');
+      if (old.phase == ExtJobPhase.done) {
+        throw const ExtError(
+            'Truyện tải trước chưa lưu. Lưu hoặc bỏ nó đã (thanh phía trên).');
+      }
+    }
+    final next = job = ExtJob(ext, item, library);
+    if (known != null && known.isNotEmpty) {
+      _ready(next, known);
+    } else {
+      unawaited(_scan(next));
+    }
+  }
+
+  void rescan() {
+    final j = job;
+    if (j != null && !j.busy && j.phase != ExtJobPhase.done) unawaited(_scan(j));
+  }
+
+  void _ready(ExtJob j, List<ExtChapter> list) {
+    j
+      ..toc = list
+      ..phase = ExtJobPhase.choose
+      ..done = 0
+      ..total = list.length
+      ..message = 'Quét xong: ${list.length} chương';
     notifyListeners();
   }
 
-  void dismissDownload() {
-    download = null;
-    notifyListeners();
-  }
+  void _release() => BackgroundKeeper.set('ext', job?.busy == true);
 
-  /// Tải cả truyện, đóng EPUB vào Thư viện. Dừng giữa chừng vẫn lưu phần đã tải.
-  Future<void> downloadBook(ExtInfo ext, ExtItem item, LibraryController library) async {
-    if (download?.running == true) throw const ExtError('Đang tải một truyện khác.');
-    final job = download = ExtDownload(item.key, item.title);
+  Future<void> _scan(ExtJob j) async {
+    j
+      ..phase = ExtJobPhase.scanning
+      ..done = 0
+      ..total = 0
+      ..message = 'Đang quét mục lục…';
     BackgroundKeeper.set('ext', true);
     notifyListeners();
-    final chapters = <LibraryChapterContent>[];
-    String? problem;
     try {
-      final list = await toc(ext, item);
+      final list = await toc(j.ext, j.item, stop: () => job != j,
+          onPage: (page, pages, found) {
+        if (job != j) return;
+        j
+          ..done = page
+          ..total = pages
+          ..message = 'Đang quét trang $page/$pages · $found chương';
+        notifyListeners();
+      });
+      if (job != j) return;
       if (list.isEmpty) throw const ExtError('Không có mục lục.');
-      job.total = list.length;
-      final delay = int.tryParse('${ext.config['delay'] ?? ''}') ?? 300;
-      var failures = 0;
-      for (final chapter in list) {
-        if (job.cancelled) break;
-        job.message = 'Đang tải ${job.done + 1}/${job.total}';
-        notifyListeners();
-        try {
-          final lines = await chapterText(ext, chapter);
-          chapters.add(LibraryChapterContent(
-              index: chapters.length, title: chapter.title, paragraphs: lines));
-          failures = 0;
-        } catch (e) {
-          problem = '$e';
-          // Lỗi liên tiếp thì dừng, không cố gọi tiếp trang đang từ chối.
-          if (++failures >= 3) break;
-        }
-        job.done++;
-        notifyListeners();
-        await Future<void>.delayed(Duration(milliseconds: delay));
-      }
-      if (chapters.isEmpty) throw ExtError(problem ?? 'Chưa tải được chương nào.');
-      job.message = 'Đang đóng gói EPUB…';
-      notifyListeners();
-      await _import(ext, item, chapters, library);
-      job.message = 'Đã lưu ${chapters.length}/${job.total} chương vào Thư viện';
+      _ready(j, list);
     } catch (e) {
-      job.message = 'Không tải được: $e';
-    } finally {
-      job.running = false;
-      BackgroundKeeper.set('ext', false);
+      if (job != j) return;
+      j
+        ..phase = ExtJobPhase.failed
+        ..message = 'Không quét được: $e';
       notifyListeners();
+    } finally {
+      _release();
     }
   }
 
-  Future<void> _import(ExtInfo ext, ExtItem item, List<LibraryChapterContent> chapters,
-      LibraryController library) async {
-    final root = await _root();
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-    final epub = File('${root.path}/ext_$stamp.epub');
-    final author = item.author.isEmpty ? ext.name : item.author;
-    await CleanbookPipeline().buildCleanEpubFile(
-      targetFile: epub,
-      metadata: CleanbookMetadata(title: item.title, author: author, genre: ext.name),
-      chapters: [
-        for (final c in chapters)
-          ManualChapterContent(
-            index: c.index,
-            title: c.title,
-            originalParagraphs: c.paragraphs,
-            currentParagraphs: c.paragraphs,
-          ),
-      ],
-    );
-    String? cover;
-    if (item.cover.startsWith('http')) {
+  /// Tải các chương từ [first] đến [last] (tính từ 0, gồm cả hai đầu).
+  Future<void> startDownload(int first, int last) async {
+    final j = job;
+    if (j == null || j.phase != ExtJobPhase.choose) return;
+    final list = j.toc.sublist(first, last + 1);
+    j
+      ..phase = ExtJobPhase.downloading
+      ..cancelled = false
+      ..done = 0
+      ..failed = 0
+      ..total = list.length
+      ..message = 'Đang tải 0/${list.length}';
+    j.chapters.clear();
+    BackgroundKeeper.set('ext', true);
+    notifyListeners();
+    final delay = int.tryParse('${j.ext.config['delay'] ?? ''}') ?? 300;
+    String? problem;
+    var streak = 0;
+    for (final chapter in list) {
+      if (j.cancelled || job != j) break;
+      j.message = 'Đang tải ${j.done + 1}/${j.total}';
+      notifyListeners();
       try {
-        final file = File('${root.path}/cover_$stamp.jpg');
-        await file.writeAsBytes(await _download(item.cover));
-        cover = file.path;
+        final lines = await chapterText(j.ext, chapter);
+        j.chapters.add(LibraryChapterContent(
+            index: j.chapters.length, title: chapter.title, paragraphs: lines));
+        streak = 0;
+      } catch (e) {
+        problem = '$e';
+        j.failed++;
+        // Lỗi liên tiếp thì dừng, không cố gọi tiếp trang đang từ chối.
+        if (++streak >= 3) break;
+      }
+      j.done++;
+      notifyListeners();
+      await Future<void>.delayed(Duration(milliseconds: delay));
+    }
+    if (job != j) {
+      _release();
+      return;
+    }
+    if (j.chapters.isEmpty) {
+      if (j.cancelled) {
+        job = null;
+      } else {
+        j
+          ..phase = ExtJobPhase.failed
+          ..message = 'Không tải được: ${problem ?? 'chưa có chương nào'}';
+      }
+    } else {
+      j
+        ..phase = ExtJobPhase.done
+        ..message = [
+          'Đã tải ${j.chapters.length}/${j.total} chương',
+          if (j.failed > 0) '${j.failed} chương lỗi',
+          if (streak >= 3) 'dừng vì lỗi: $problem',
+        ].join(' · ');
+      try {
+        await _savePending(j);
       } catch (_) {}
     }
-    await library.importCleanedBookFromCleanbook(
-      title: item.title,
-      author: author,
-      genre: ext.name,
-      chapters: chapters,
-      sourceFilePath: epub.path,
-      coverPath: cover,
-      fileSizeBytes: await epub.length(),
-    );
+    _release();
+    notifyListeners();
+  }
+
+  /// Dừng tải nhưng giữ các chương đã có để lưu.
+  void stopDownload() {
+    final j = job;
+    if (j == null || j.phase != ExtJobPhase.downloading) return;
+    j
+      ..cancelled = true
+      ..message = 'Đang dừng…';
+    notifyListeners();
+  }
+
+  /// Bỏ hẳn lượt tải (hủy quét, hủy tải hoặc không lưu).
+  Future<void> discardJob() async {
+    job = null;
+    _release();
+    notifyListeners();
+    await _deletePending();
+  }
+
+  Future<File> _pendingFile() async =>
+      File('${(await _root()).path}/pending.json');
+
+  // Truyện tải xong mà chưa bấm Lưu vẫn còn sau khi tắt app.
+  Future<void> _savePending(ExtJob j) async {
+    await (await _pendingFile()).writeAsString(jsonEncode({
+      'ext': j.ext.toJson(),
+      'item': j.item.toJson(),
+      'total': j.total,
+      'chapters': [for (final c in j.chapters) c.toJson()],
+    }));
+  }
+
+  Future<void> _deletePending() async {
+    final file = await _pendingFile();
+    if (await file.exists()) await file.delete();
+  }
+
+  Future<void> _restorePending(Directory root) async {
+    final file = File('${root.path}/pending.json');
+    if (job != null || !await file.exists()) return;
+    try {
+      final m = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final j = ExtJob(ExtInfo.fromJson(m['ext'] as Map<String, dynamic>),
+          ExtItem.fromJson(m['item'] as Map<String, dynamic>));
+      j.chapters.addAll([
+        for (final c in m['chapters'] as List)
+          LibraryChapterContent.fromJson(c as Map<String, dynamic>),
+      ]);
+      j
+        ..phase = ExtJobPhase.done
+        ..total = (m['total'] as num?)?.toInt() ?? j.chapters.length
+        ..message = 'Đã tải ${j.chapters.length} chương, chưa lưu';
+      job = j;
+    } catch (_) {}
+  }
+
+  /// Đóng EPUB và đưa truyện đã tải vào Thư viện chính.
+  Future<void> saveJob(
+    LibraryController library, {
+    required String title,
+    required String author,
+    required String genre,
+    required BookReadingStatus status,
+    String? coverPath,
+    BookCoverTemplate? template,
+    int? accentArgb,
+  }) async {
+    final j = job;
+    if (j == null || j.phase != ExtJobPhase.done || j.saving) return;
+    j.saving = true;
+    final before = j.message;
+    j.message = 'Đang lưu vào Thư viện…';
+    notifyListeners();
+    try {
+      final root = await _root();
+      final epub =
+          File('${root.path}/ext_${DateTime.now().millisecondsSinceEpoch}.epub');
+      final name = title.trim().isEmpty ? j.item.title : title.trim();
+      await CleanbookPipeline().buildCleanEpubFile(
+        targetFile: epub,
+        metadata: CleanbookMetadata(title: name, author: author, genre: genre),
+        chapters: [
+          for (final c in j.chapters)
+            ManualChapterContent(
+              index: c.index,
+              title: c.title,
+              originalParagraphs: c.paragraphs,
+              currentParagraphs: c.paragraphs,
+            ),
+        ],
+      );
+      final book = await library.importCleanedBookFromCleanbook(
+        title: name,
+        author: author,
+        genre: genre,
+        chapters: List.of(j.chapters),
+        sourceFilePath: epub.path,
+        coverPath: coverPath,
+        coverTemplateKey: template?.keyName,
+        coverAccentArgb: accentArgb,
+        fileSizeBytes: await epub.length(),
+      );
+      if (status != BookReadingStatus.reading) {
+        await library.updateBookMetadataAndCover(
+          bookId: book.id,
+          title: book.title,
+          author: book.author,
+          genre: book.genre,
+          readingStatus: status,
+          template: template,
+          coverAccentArgb: accentArgb,
+        );
+      }
+      await discardJob();
+    } catch (_) {
+      j.message = before;
+      notifyListeners();
+      rethrow;
+    } finally {
+      j.saving = false;
+    }
   }
 }

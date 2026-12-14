@@ -148,7 +148,7 @@ void showLibrarySortFilterSheet({
   required ValueChanged<LibraryReadStatusFilter> onStatusChanged,
   required ValueChanged<LibrarySortOption> onSortChanged,
   required ValueChanged<LibraryViewMode> onViewModeChanged,
-  required VoidCallback onOpenReaderSettings,
+  VoidCallback? onOpenReaderSettings,
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -217,15 +217,18 @@ void showLibrarySortFilterSheet({
                     onViewModeChanged(v);
                   },
                 ),
-                const SizedBox(height: 16),
-                NeoPrimaryButton(
-                  text: 'Cài đặt đọc sách',
-                  leadingIcon: const Icon(Icons.settings_rounded, size: 16, color: Colors.white),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    onOpenReaderSettings();
-                  },
-                ),
+                if (onOpenReaderSettings != null) ...[
+                  const SizedBox(height: 16),
+                  NeoPrimaryButton(
+                    text: 'Cài đặt đọc sách',
+                    leadingIcon: const Icon(Icons.settings_rounded,
+                        size: 16, color: Colors.white),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      onOpenReaderSettings();
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -416,6 +419,7 @@ void showEditLibraryBookDialog({
   String? initialTemplateKey,
   int? initialAccentArgb,
   String dialogTitle = 'Sửa thông tin & bìa sách',
+  String saveLabel = 'Lưu thay đổi',
   required void Function({
     required String title,
     required String author,
@@ -504,7 +508,7 @@ void showEditLibraryBookDialog({
                 const SizedBox(width: 8),
                 Expanded(
                   child: NeoPrimaryButton(
-                    text: 'Lưu thay đổi',
+                    text: saveLabel,
                     onTap: () {
                       onSave(
                         title: titleCtrl.text,
