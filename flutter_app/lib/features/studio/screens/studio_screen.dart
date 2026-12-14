@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/neo_components.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
@@ -324,34 +325,17 @@ class _StudioScreenState extends State<StudioScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: DropdownButtonFormField<StudioVoicePreset>(
-                        value: s.narratorPreset,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        items: StudioVoicePreset.values
-                            .map((p) => DropdownMenuItem(
-                                  value: p,
-                                  child: Text(
-                                    p.displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v == null) return;
-                          c.updateSettings(s.copyWith(
-                            narratorPreset: v,
-                            pitch: advanced ? s.pitch : v.defaultPitch,
-                            speechRate: advanced ? s.speechRate : v.defaultRate,
-                          ));
-                        },
+                      child: NeoDropdown<StudioVoicePreset>(
+                        expand: true,
+                        title: 'Giọng hệ thống',
+                        values: StudioVoicePreset.values,
+                        selected: s.narratorPreset,
+                        labelOf: (p) => p.displayName,
+                        onChanged: (v) => c.updateSettings(s.copyWith(
+                          narratorPreset: v,
+                          pitch: advanced ? s.pitch : v.defaultPitch,
+                          speechRate: advanced ? s.speechRate : v.defaultRate,
+                        )),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -385,7 +369,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Icons.tune_rounded,
                 'Tùy chỉnh nâng cao',
                 null,
-                trailing: Switch.adaptive(
+                trailing: NeoDropletSwitch(
                   value: advanced,
                   onChanged: (v) => c.updateSettings(
                       s.copyWith(advancedCustomEnabled: v)),
@@ -575,7 +559,8 @@ class _StudioScreenState extends State<StudioScreen> {
                   children: [
                     Expanded(
                       child: _StudioSlider(
-                        label: 'Tốc độ AI (${(s.speechRate * 2).toStringAsFixed(2)}×)',
+                        label: 'Tốc độ AI',
+                        format: (v) => '${(v * 2).toStringAsFixed(2)}x',
                         value: s.speechRate,
                         min: 0.25,
                         max: 0.90,
@@ -754,12 +739,8 @@ class _StudioScreenState extends State<StudioScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              SwitchListTile.adaptive(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Khử nhiễu nền trước khi trích xuất',
-                    style:
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              NeoSwitchRow(
+                title: 'Khử nhiễu nền trước khi trích xuất',
                 value: draft.denoiseEnabled,
                 onChanged: (v) =>
                     c.updateCloneDraft(draft.copyWith(denoiseEnabled: v)),
@@ -855,21 +836,23 @@ class _StudioScreenState extends State<StudioScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: ReaderAmbientSound.values
-                .where((t) => t != ReaderAmbientSound.custom)
-                .map((track) {
-              return ChoiceChip(
-                label: Text(track.label, style: const TextStyle(fontSize: 11.5)),
-                selected: s.ambientSound == track &&
-                    s.selectedCustomAmbientId == null,
-                onSelected: (_) => c.updateSettings(
-                  s.copyWith(ambientSound: track, clearCustomAmbient: true),
-                ),
-              );
-            }).toList(),
+          NeoDropdown<ReaderAmbientSound>(
+            expand: true,
+            title: 'Âm thanh nền',
+            values: [
+              for (final t in ReaderAmbientSound.values)
+                if (t != ReaderAmbientSound.custom) t,
+              if (s.selectedCustomAmbientId != null) ReaderAmbientSound.custom,
+            ],
+            selected: s.selectedCustomAmbientId != null
+                ? ReaderAmbientSound.custom
+                : s.ambientSound,
+            labelOf: (t) => t.label,
+            onChanged: (t) {
+              if (t == ReaderAmbientSound.custom) return;
+              c.updateSettings(
+                  s.copyWith(ambientSound: t, clearCustomAmbient: true));
+            },
           ),
           if (c.customAmbientTracks.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -917,21 +900,18 @@ class _StudioScreenState extends State<StudioScreen> {
           ],
           const SizedBox(height: 6),
           _StudioSlider(
-            label: 'Âm lượng nền (${(s.ambientVolume * 100).round()}%)',
+            label: 'Âm lượng nền',
             value: s.ambientVolume,
             min: 0.05,
             max: 1.0,
             onChanged: (v) => c.updateSettings(s.copyWith(ambientVolume: v)),
           ),
-          SwitchListTile.adaptive(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Tự động phát âm nền khi bật nghe đọc sách',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-            value: s.autoPlayAmbient,
-            onChanged: (v) =>
+          NeoSwitchRow(
+                title: 'Tự động phát âm nền khi bật nghe đọc sách',
+                value: s.autoPlayAmbient,
+                onChanged: (v) =>
                 c.updateSettings(s.copyWith(autoPlayAmbient: v)),
-          ),
+              ),
         ],
       ),
     );
@@ -945,6 +925,7 @@ class _StudioSlider extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.format,
   });
 
   final String label;
@@ -952,21 +933,19 @@ class _StudioSlider extends StatelessWidget {
   final double min;
   final double max;
   final ValueChanged<double> onChanged;
+  final String Function(double value)? format;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          onChanged: onChanged,
-        ),
-      ],
+    // Nhãn gọi đã kèm giá trị, ô giữa hiện phần trăm trong khoảng
+    return NeoStepper(
+      label: label,
+      value: value.clamp(min, max).toDouble(),
+      min: min,
+      max: max,
+      step: 0.05,
+      format: format ?? (v) => '${(v * 100).round()}%',
+      onChanged: onChanged,
     );
   }
 }

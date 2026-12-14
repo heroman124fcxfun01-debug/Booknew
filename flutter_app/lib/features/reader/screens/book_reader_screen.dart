@@ -6,6 +6,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../theme/app_colors.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../../cleanbook/screens/manual_editor_screen.dart';
@@ -1319,22 +1320,8 @@ class _RoundHudButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: surface,
-        elevation: 3,
-        shape: CircleBorder(
-          side: BorderSide(color: ink.withValues(alpha: 0.3), width: 1.2),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(icon, size: 20, color: ink),
-          ),
-        ),
-      ),
+      child: NeoDropletButton(
+          icon: icon, onTap: onTap, size: 46, iconColor: ink),
     );
   }
 }

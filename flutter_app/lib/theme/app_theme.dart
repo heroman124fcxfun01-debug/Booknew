@@ -100,6 +100,22 @@ extension NeoThemeContext on BuildContext {
 class BooknewTheme {
   BooknewTheme._();
 
+  static ChipThemeData _neoChips(ColorScheme scheme, Color ink) =>
+      ChipThemeData(
+        backgroundColor: scheme.surface,
+        selectedColor: scheme.surfaceContainerHighest,
+        elevation: 3,
+        pressElevation: 1,
+        shadowColor: ink,
+        side: BorderSide(color: ink, width: 1.4),
+        shape: const StadiumBorder(),
+      );
+
+  static SwitchThemeData _neoSwitch(Color ink) => SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Color(0xFFF4F2EE)),
+        trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
+      );
+
   static ThemeData light() {
     const scheme = ColorScheme.light(
       primary: BooknewColors.cobaltBlue,
@@ -134,6 +150,12 @@ class BooknewTheme {
       scaffoldBackgroundColor: BooknewColors.lightBackground,
       extensions: const [NeoBrutalistTokens.light],
       splashFactory: InkSparkle.splashFactory,
+      chipTheme: _neoChips(scheme, NeoBrutalistTokens.light.inkBorder),
+      switchTheme: _neoSwitch(NeoBrutalistTokens.light.inkBorder),
+      sliderTheme: const SliderThemeData(
+        trackHeight: 8,
+        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
+      ),
     );
   }
 
@@ -171,6 +193,12 @@ class BooknewTheme {
       scaffoldBackgroundColor: BooknewColors.darkBackground,
       extensions: const [NeoBrutalistTokens.dark],
       splashFactory: InkSparkle.splashFactory,
+      chipTheme: _neoChips(scheme, NeoBrutalistTokens.dark.inkBorder),
+      switchTheme: _neoSwitch(NeoBrutalistTokens.dark.inkBorder),
+      sliderTheme: const SliderThemeData(
+        trackHeight: 8,
+        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
+      ),
     );
   }
 }

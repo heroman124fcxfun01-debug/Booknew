@@ -342,14 +342,17 @@ class ReaderAudioController extends ChangeNotifier {
   /// Scans chapters for recurring character names around Vietnamese dialogue verbs.
   void scanCharacters(List<LibraryChapterContent> chapters) {
     final counts = <String, int>{};
+    // \b của Dart không hiểu chữ có dấu (từng cắt "mỉm" thành tên "ỉm")
     final speakerRe = RegExp(
-      r'\b([A-ZÀ-ỸĐ][a-zà-ỹđ]+(?:\s+[A-ZÀ-ỸĐ][a-zà-ỹđ]+){0,2})\s+(?:nói|hỏi|đáp|cười|thì thầm|quát|bảo|nhắc|kể|nhắn|thở dài)',
+      r'(?<![\p{L}\p{M}])(\p{Lu}[\p{Ll}\p{M}]+(?:\s+\p{Lu}[\p{Ll}\p{M}]+){0,2})\s+(?:nói|hỏi|đáp|cười|mỉm|thì thầm|quát|bảo|nhắc|kể|nhắn|thở dài)',
+      unicode: true,
     );
+    const notNames = {'Tiếng', 'Rồi', 'Vừa', 'Hắn', 'Nàng', 'Anh', 'Cô', 'Ông', 'Bà', 'Nói', 'Lời'};
     for (final ch in chapters) {
       for (final p in ch.paragraphs) {
         for (final m in speakerRe.allMatches(p)) {
           final name = (m.group(1) ?? '').trim();
-          if (name.length >= 2) {
+          if (name.length >= 2 && !notNames.contains(name)) {
             counts[name] = (counts[name] ?? 0) + 1;
           }
         }

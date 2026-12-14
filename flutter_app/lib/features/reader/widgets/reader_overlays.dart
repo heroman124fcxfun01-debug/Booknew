@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../../ui/widgets/neo_components.dart';
+import '../../../ui/widgets/neo_controls.dart';
 import '../../../ui/widgets/neo_droplet_segmented.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../models/reader_models.dart';
@@ -478,38 +479,166 @@ Future<void> showReaderAppearanceSheet({
             onChanged(next);
           }
 
-          return DraggableScrollableSheet(
-            initialChildSize: 0.78,
-            minChildSize: 0.45,
-            maxChildSize: 0.94,
-            expand: false,
-            builder: (_, scrollCtrl) => ListView(
-              controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
+          Widget line(String label, Widget control) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Expanded(
+                        child: Text(label,
+                            style: const TextStyle(fontSize: 13.5))),
+                    control,
+                  ],
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Giao diện & Trình bày sách (Aa)',
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 14),
+              );
 
-                // 1. 11 Paper Themes + Custom Photo
-                const Text(
-                  'MÀU GIẤY & ẢNH NỀN (11 CHỦ ĐỀ)',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
+          return DraggableScrollableSheet(
+            initialChildSize: 0.62,
+            minChildSize: 0.4,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                const NeoSheetHeader(title: 'Cài đặt hiển thị'),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    controller: scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(18, 8, 20, 28),
+                    children: [
+                      line(
+                        'Font chữ',
+                        NeoDropdown<ReaderFontOption>(
+                          title: 'Font chữ',
+                          values: ReaderFontOption.values,
+                          selected: local.font,
+                          labelOf: (f) => f.label,
+                          styleOf: (f) =>
+                              TextStyle(fontFamily: f.fontFamily, fontSize: 14),
+                          onChanged: (f) => emit(local.copyWith(font: f)),
+                        ),
+                      ),
+                      const Text('Độ đậm chữ', style: TextStyle(fontSize: 13.5)),
+                      const SizedBox(height: 8),
+                      NeoDropletSegmented<ReaderFontWeightOption>(
+                        values: const [
+                          ReaderFontWeightOption.light,
+                          ReaderFontWeightOption.regular,
+                          ReaderFontWeightOption.semiBold,
+                        ],
+                        selected: local.fontWeight,
+                        labelOf: (w) => switch (w) {
+                          ReaderFontWeightOption.light => 'Mảnh',
+                          ReaderFontWeightOption.regular => 'Đậm vừa',
+                          _ => 'Đậm',
+                        },
+                        onChanged: (w) => emit(local.copyWith(fontWeight: w)),
+                      ),
+                      const Divider(height: 22),
+                      line(
+                        'Dịch',
+                        NeoDropdown<ReaderTranslationMode>(
+                          title: 'Dịch',
+                          values: ReaderTranslationMode.values,
+                          selected: local.translationMode,
+                          labelOf: (m) => m.label,
+                          onChanged: (m) =>
+                              emit(local.copyWith(translationMode: m)),
+                        ),
+                      ),
+                      NeoStepper(
+                        label: 'Cỡ chữ',
+                        value: local.fontSize,
+                        min: 13,
+                        max: 30,
+                        step: 1,
+                        format: (v) => '${v.round()} sp',
+                        onChanged: (v) => emit(local.copyWith(fontSize: v)),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('Kiểu lật trang',
+                          style: TextStyle(fontSize: 13.5)),
+                      const SizedBox(height: 8),
+                      NeoDropletSegmented<bool>(
+                        values: const [false, true],
+                        selected: local.isPaginatedMode,
+                        labelOf: (v) => v ? 'Chạm lật trang' : 'Cuộn dọc',
+                        onChanged: (v) =>
+                            emit(local.copyWith(isPaginatedMode: v)),
+                      ),
+                      if (local.isPaginatedMode) ...[
+                        line(
+                          'Hiệu ứng lật',
+                          NeoDropdown<ReaderPageEffect>(
+                            title: 'Hiệu ứng lật',
+                            values: ReaderPageEffect.values,
+                            selected: local.pageEffect,
+                            labelOf: (e) => e.label,
+                            onChanged: (e) =>
+                                emit(local.copyWith(pageEffect: e)),
+                          ),
+                        ),
+                        NeoStepper(
+                          label: 'Tốc độ lật',
+                          value: local.pageTurnSpeedMs.toDouble(),
+                          min: 150,
+                          max: 650,
+                          step: 50,
+                          format: (v) => '${v.round()} ms',
+                          onChanged: (v) => emit(
+                              local.copyWith(pageTurnSpeedMs: v.round())),
+                        ),
+                      ],
+                      const Divider(height: 22),
+                      NeoStepper(
+                        label: 'Lề trái / phải',
+                        value: local.horizontalMargin,
+                        min: 10,
+                        max: 44,
+                        step: 2,
+                        format: (v) => '${v.round()} dp',
+                        onChanged: (v) =>
+                            emit(local.copyWith(horizontalMargin: v)),
+                      ),
+                      NeoStepper(
+                        label: 'Giãn dòng',
+                        value: local.lineHeight,
+                        min: 1.2,
+                        max: 2.25,
+                        step: 0.1,
+                        format: (v) => '${v.toStringAsFixed(2)}x',
+                        onChanged: (v) => emit(local.copyWith(lineHeight: v)),
+                      ),
+                      NeoStepper(
+                        label: 'Cách đoạn',
+                        value: local.paragraphSpacing,
+                        min: 4,
+                        max: 28,
+                        step: 2,
+                        format: (v) => '${v.round()} dp',
+                        onChanged: (v) =>
+                            emit(local.copyWith(paragraphSpacing: v)),
+                      ),
+                      NeoSwitchRow(
+                        title: 'Căn đều hai bên',
+                        value: local.justifyText,
+                        onChanged: (v) =>
+                            emit(local.copyWith(justifyText: v)),
+                      ),
+                      NeoSwitchRow(
+                        title: 'Thụt đầu dòng',
+                        value: local.firstLineIndent,
+                        onChanged: (v) =>
+                            emit(local.copyWith(firstLineIndent: v)),
+                      ),
+                      NeoSwitchRow(
+                        title: 'Vân giấy thật',
+                        value: local.paperGrainEnabled,
+                        onChanged: (v) =>
+                            emit(local.copyWith(paperGrainEnabled: v)),
+                      ),
+                      const Divider(height: 22),
+                      const Text('Màu giấy', style: TextStyle(fontSize: 13.5)),
+                      const SizedBox(height: 8),
                 SizedBox(
                   height: 76,
                   child: ListView.separated(
@@ -625,126 +754,9 @@ Future<void> showReaderAppearanceSheet({
                   ),
                 ],
 
-                const SizedBox(height: 14),
-                const Text(
-                  'PHÔNG CHỮ & ĐỘ ĐẬM',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ReaderFontOption.values.map((f) {
-                    return ChoiceChip(
-                      label: Text(f.label,
-                          style: TextStyle(fontFamily: f.fontFamily)),
-                      selected: local.font == f,
-                      onSelected: (_) => emit(local.copyWith(font: f)),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                NeoDropletSegmented<ReaderFontWeightOption>(
-                  values: ReaderFontWeightOption.values,
-                  selected: local.fontWeight,
-                  labelOf: (w) => w.label,
-                  onChanged: (w) => emit(local.copyWith(fontWeight: w)),
-                ),
-
-                const SizedBox(height: 14),
-                const Text(
-                  'KÍCH THƯỚC & CĂN LỀ',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-                _LabeledSlider(
-                  label: 'Cỡ chữ (${local.fontSize.toStringAsFixed(1)} pt)',
-                  value: local.fontSize,
-                  min: 13,
-                  max: 30,
-                  onChanged: (v) => emit(local.copyWith(fontSize: v)),
-                ),
-                _LabeledSlider(
-                  label: 'Giãn dòng (${local.lineHeight.toStringAsFixed(2)}×)',
-                  value: local.lineHeight,
-                  min: 1.2,
-                  max: 2.25,
-                  onChanged: (v) => emit(local.copyWith(lineHeight: v)),
-                ),
-                _LabeledSlider(
-                  label: 'Khoảng cách đoạn (${local.paragraphSpacing.round()} px)',
-                  value: local.paragraphSpacing,
-                  min: 4,
-                  max: 28,
-                  onChanged: (v) => emit(local.copyWith(paragraphSpacing: v)),
-                ),
-                _LabeledSlider(
-                  label: 'Lề ngang (${local.horizontalMargin.round()} px)',
-                  value: local.horizontalMargin,
-                  min: 10,
-                  max: 44,
-                  onChanged: (v) => emit(local.copyWith(horizontalMargin: v)),
-                ),
-
-                SwitchListTile.adaptive(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Căn đều hai bên (Justify)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  value: local.justifyText,
-                  onChanged: (v) => emit(local.copyWith(justifyText: v)),
-                ),
-                SwitchListTile.adaptive(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Thụt đầu dòng mỗi đoạn văn',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  value: local.firstLineIndent,
-                  onChanged: (v) => emit(local.copyWith(firstLineIndent: v)),
-                ),
-                SwitchListTile.adaptive(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Vân giấy tự nhiên (Paper Grain)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  value: local.paperGrainEnabled,
-                  onChanged: (v) => emit(local.copyWith(paperGrainEnabled: v)),
-                ),
-
-                const Divider(height: 22),
-                const Text(
-                  'CHẾ ĐỘ ĐỌC & HIỆU ỨNG LẬT TRANG',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                NeoDropletSegmented<bool>(
-                  values: const [false, true],
-                  selected: local.isPaginatedMode,
-                  labelOf: (paged) => paged ? 'Lật trang ngang' : 'Cuộn dọc',
-                  onChanged: (v) => emit(local.copyWith(isPaginatedMode: v)),
-                ),
-
-                if (local.isPaginatedMode) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: ReaderPageEffect.values.map((e) {
-                      return ChoiceChip(
-                        label: Text(e.label),
-                        selected: local.pageEffect == e,
-                        onSelected: (_) => emit(local.copyWith(pageEffect: e)),
-                      );
-                    }).toList(),
+                    ],
                   ),
-                  _LabeledSlider(
-                    label: 'Tốc độ lật trang (${local.pageTurnSpeedMs} ms)',
-                    value: local.pageTurnSpeedMs.toDouble(),
-                    min: 150,
-                    max: 650,
-                    onChanged: (v) =>
-                        emit(local.copyWith(pageTurnSpeedMs: v.round())),
-                  ),
-                ],
+                ),
               ],
             ),
           );
@@ -765,6 +777,7 @@ Future<void> showReaderAudioSettingsSheet({
   final wordCtrl = TextEditingController();
   final spokenCtrl = TextEditingController();
   bool isGlobalRule = true;
+  bool showAdvanced = false;
 
   return showModalBottomSheet<void>(
     context: context,
@@ -781,159 +794,154 @@ Future<void> showReaderAudioSettingsSheet({
             onChanged(next);
           }
 
+          final advanced = local.ttsSpeechRate != 0.5 ||
+              local.ttsPitch != 1.0 ||
+              showAdvanced;
+          final vieNeu = local.ttsEngine == ReaderTtsEngine.vieNeuTurbo;
+
           return AnimatedBuilder(
             animation: audioController,
             builder: (_, __) => DraggableScrollableSheet(
-              initialChildSize: 0.82,
+              initialChildSize: 0.8,
               minChildSize: 0.45,
               maxChildSize: 0.95,
               expand: false,
-              builder: (_, scrollCtrl) => ListView(
-                controller: scrollCtrl,
-                padding: EdgeInsets.fromLTRB(
-                  18,
-                  12,
-                  18,
-                  MediaQuery.of(ctx).viewInsets.bottom + 24,
-                ),
+              builder: (_, scrollCtrl) => Column(
                 children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
-                        borderRadius: BorderRadius.circular(99),
+                  const NeoSheetHeader(
+                    title: 'Cài đặt nghe sách',
+                    subtitle: 'Giọng dẫn truyện, tinh chỉnh TTS & âm thanh nền',
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollCtrl,
+                      padding: EdgeInsets.fromLTRB(
+                        18,
+                        14,
+                        20,
+                        MediaQuery.of(ctx).viewInsets.bottom + 24,
                       ),
-                    ),
+                      children: [
+                  NeoDropletSegmented<ReaderTtsEngine>(
+                    height: 52,
+                    values: ReaderTtsEngine.values,
+                    selected: local.ttsEngine,
+                    labelOf: (e) => e == ReaderTtsEngine.vieNeuTurbo
+                        ? 'VieNeu V3 Turbo'
+                        : 'TTS hệ thống',
+                    onChanged: (e) => emit(local.copyWith(ttsEngine: e)),
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Cài đặt Đọc sách (TTS) & Âm thanh',
-                    style:
-                        TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 1. Engine & Voice Profile
-                  const Text('BỘ MÁY GIỌNG ĐỌC',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: ReaderTtsEngine.values.map((e) {
-                      return ChoiceChip(
-                        label: Text(e.label),
-                        selected: local.ttsEngine == e,
-                        onSelected: (_) => emit(local.copyWith(ttsEngine: e)),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                  if (local.ttsEngine == ReaderTtsEngine.vieNeuTurbo)
+                  const SizedBox(height: 14),
+                  if (vieNeu)
                     const _VieNeuVoicePicker()
-                  else ...[
-                    const Text('GIỌNG ĐỌC MẪU',
-                        style:
-                            TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: kReaderVoiceProfiles.map((v) {
-                        return ChoiceChip(
-                          label: Text(v, style: const TextStyle(fontSize: 11.5)),
-                          selected: local.ttsVoiceProfile == v,
-                          onSelected: (_) =>
-                              emit(local.copyWith(ttsVoiceProfile: v)),
-                        );
-                      }).toList(),
+                  else
+                    NeoDropdown<String>(
+                      expand: true,
+                      title: 'Giọng hệ thống',
+                      values: kReaderVoiceProfiles,
+                      selected: local.ttsVoiceProfile,
+                      labelOf: (v) => v,
+                      onChanged: (v) =>
+                          emit(local.copyWith(ttsVoiceProfile: v)),
                     ),
-                  ],
-
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: neoRaised(context),
+                    child: Column(
+                      children: [
+                        NeoSwitchRow(
+                          icon: Icons.tune_rounded,
+                          title: 'Tùy chỉnh nâng cao',
+                          value: advanced,
+                          onChanged: (v) {
+                            showAdvanced = v;
+                            emit(v
+                                ? local.copyWith()
+                                : local.copyWith(
+                                    ttsSpeechRate: 0.5, ttsPitch: 1.0));
+                          },
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Độ cao',
+                          value: local.ttsPitch,
+                          min: 0.7,
+                          max: 1.45,
+                          step: 0.05,
+                          format: (v) => '${v.toStringAsFixed(2)}x',
+                          onChanged: (v) => emit(local.copyWith(ttsPitch: v)),
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Tốc độ',
+                          value: local.ttsSpeechRate,
+                          min: 0.25,
+                          max: 0.95,
+                          step: 0.05,
+                          format: (v) => '${(v * 2).toStringAsFixed(2)}x',
+                          onChanged: (v) =>
+                              emit(local.copyWith(ttsSpeechRate: v)),
+                        ),
+                        NeoStepper(
+                          enabled: advanced,
+                          label: 'Ngắt câu',
+                          value: local.ttsParagraphPauseMs.toDouble(),
+                          min: 0,
+                          max: 1200,
+                          step: 50,
+                          format: (v) => '${v.round()}ms',
+                          onChanged: (v) => emit(local.copyWith(
+                              ttsParagraphPauseMs: v.round())),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  _LabeledSlider(
-                    label:
-                        'Tốc độ đọc (${(local.ttsSpeechRate * 2).toStringAsFixed(2)}×)',
-                    value: local.ttsSpeechRate,
-                    min: 0.25,
-                    max: 0.95,
-                    onChanged: (v) => emit(local.copyWith(ttsSpeechRate: v)),
-                  ),
-                  _LabeledSlider(
-                    label: 'Cao độ giọng (${local.ttsPitch.toStringAsFixed(2)})',
-                    value: local.ttsPitch,
-                    min: 0.70,
-                    max: 1.45,
-                    onChanged: (v) => emit(local.copyWith(ttsPitch: v)),
-                  ),
-                  _LabeledSlider(
-                    label: 'Nghỉ giữa đoạn (${local.ttsParagraphPauseMs} ms)',
-                    value: local.ttsParagraphPauseMs.toDouble(),
-                    min: 0,
-                    max: 1200,
-                    onChanged: (v) =>
-                        emit(local.copyWith(ttsParagraphPauseMs: v.round())),
-                  ),
-                  SwitchListTile.adaptive(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Tô sáng từng từ khi đang đọc',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  NeoSwitchRow(
+                    title: 'Tô sáng từng từ khi đang đọc',
                     value: local.ttsHighlightWord,
                     onChanged: (v) => emit(local.copyWith(ttsHighlightWord: v)),
                   ),
-
-                  const Divider(height: 20),
-                  // 2. Sleep Timer
-                  const Text('HẸN GIỜ TẮT NGỦ',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    children: const [0, 15, 30, 45, 60].map((m) {
-                      return ChoiceChip(
-                        label: Text(m == 0 ? 'Tắt' : '$m phút'),
-                        selected: local.sleepTimerMinutes == m,
-                        onSelected: (_) =>
-                            emit(local.copyWith(sleepTimerMinutes: m)),
-                      );
-                    }).toList(),
+                  const Text('Hẹn giờ tắt', style: TextStyle(fontSize: 13.5)),
+                  const SizedBox(height: 8),
+                  NeoDropletSegmented<int>(
+                    values: const [0, 15, 30, 45, 60],
+                    selected: local.sleepTimerMinutes,
+                    labelOf: (m) => m == 0 ? 'Tắt' : "$m'",
+                    onChanged: (m) =>
+                        emit(local.copyWith(sleepTimerMinutes: m)),
                   ),
-
-                  const Divider(height: 20),
-                  // 3. Ambient Sound
-                  const Text('ÂM THANH NỀN THƯ GIÃN',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: ReaderAmbientSound.values.map((s) {
-                      return ChoiceChip(
-                        label: Text(s.label,
-                            style: const TextStyle(fontSize: 11.5)),
-                        selected: local.ambientSound == s,
-                        onSelected: (_) =>
-                            emit(local.copyWith(ambientSound: s)),
-                      );
-                    }).toList(),
+                  const SizedBox(height: 12),
+                  NeoSwitchRow(
+                    icon: Icons.music_note_rounded,
+                    title: 'Âm thanh nền',
+                    value: local.ambientSound != ReaderAmbientSound.none,
+                    onChanged: (v) => emit(local.copyWith(
+                        ambientSound: v
+                            ? ReaderAmbientSound.eveningPiano
+                            : ReaderAmbientSound.none)),
+                  ),
+                  NeoDropdown<ReaderAmbientSound>(
+                    expand: true,
+                    title: 'Âm thanh nền',
+                    values: ReaderAmbientSound.values,
+                    selected: local.ambientSound,
+                    labelOf: (v) => v.label,
+                    onChanged: (v) => emit(local.copyWith(ambientSound: v)),
                   ),
                   if (local.ambientSound != ReaderAmbientSound.none)
-                    _LabeledSlider(
-                      label:
-                          'Âm lượng nền (${(local.ambientVolume * 100).round()}%)',
+                    NeoStepper(
+                      label: 'Âm lượng nền',
                       value: local.ambientVolume,
                       min: 0.05,
-                      max: 0.90,
+                      max: 0.9,
+                      step: 0.05,
+                      format: (v) => '${(v * 100).round()}%',
                       onChanged: (v) => emit(local.copyWith(ambientVolume: v)),
                     ),
-
-                  const Divider(height: 20),
+                  const Divider(height: 26),
                   // 4. Story Character Scanner & Voice Casting
                   Row(
                     children: [
@@ -965,25 +973,20 @@ Future<void> showReaderAudioSettingsSheet({
                           title: Text('${ch.name} (${ch.dialogueCount} thoại)',
                               style: const TextStyle(
                                   fontSize: 12.5, fontWeight: FontWeight.w800)),
-                          trailing: DropdownButton<String>(
-                            value: kReaderVoiceProfiles.contains(ch.assignedVoice)
-                                ? ch.assignedVoice
-                                : kReaderVoiceProfiles.first,
-                            underline: const SizedBox.shrink(),
-                            items: kReaderVoiceProfiles
-                                .map((v) => DropdownMenuItem(
-                                      value: v,
-                                      child: Text(v,
-                                          style:
-                                              const TextStyle(fontSize: 11.5)),
-                                    ))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                audioController.assignVoiceToCharacter(
-                                    ch.name, v);
-                              }
-                            },
+                          trailing: SizedBox(
+                            width: 170,
+                            child: NeoDropdown<String>(
+                              expand: true,
+                              title: 'Giọng cho ${ch.name}',
+                              values: kReaderVoiceProfiles,
+                              selected: kReaderVoiceProfiles
+                                      .contains(ch.assignedVoice)
+                                  ? ch.assignedVoice
+                                  : kReaderVoiceProfiles.first,
+                              labelOf: (v) => v,
+                              onChanged: (v) => audioController
+                                  .assignVoiceToCharacter(ch.name, v),
+                            ),
                           ),
                         )),
 
@@ -1021,11 +1024,13 @@ Future<void> showReaderAudioSettingsSheet({
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      ChoiceChip(
-                        label: Text(isGlobalRule ? 'Toàn ứng dụng' : 'Chỉ sách này'),
-                        selected: isGlobalRule,
-                        onSelected: (v) => setS(() => isGlobalRule = v),
+                      NeoDropletSwitch(
+                        value: isGlobalRule,
+                        onChanged: (v) => setS(() => isGlobalRule = v),
                       ),
+                      const SizedBox(width: 8),
+                      Text(isGlobalRule ? 'Toàn ứng dụng' : 'Chỉ sách này',
+                          style: const TextStyle(fontSize: 12)),
                       const Spacer(),
                       SizedBox(
                         width: 148,
@@ -1065,6 +1070,9 @@ Future<void> showReaderAudioSettingsSheet({
                               audioController.deletePronunciationRule(r.id),
                         ),
                       )),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1147,16 +1155,18 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: _voices
-          .map((v) => ChoiceChip(
-                label: Text(v.name, style: const TextStyle(fontSize: 11.5)),
-                selected: _selected == v.name,
-                onSelected: (_) => _select(v.name),
-              ))
-          .toList(),
+    if (_voices.isEmpty) {
+      return const Text('Chưa có danh sách giọng (tải gói VieNeu trong Studio)',
+          style: TextStyle(fontSize: 12));
+    }
+    final names = [for (final v in _voices) v.name];
+    return NeoDropdown<String>(
+      expand: true,
+      title: 'Thư viện giọng',
+      values: names,
+      selected: names.contains(_selected) ? _selected : names.first,
+      labelOf: (v) => v,
+      onChanged: _select,
     );
   }
 }
