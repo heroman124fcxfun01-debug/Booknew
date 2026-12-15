@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 
 /// 3D Sculpted Crystal Water-Droplet Pill ported from `NeoLiquidGlassDropletPill`.
 /// Renders multi-layer soft lift shadow, refractive dome body, inner meniscus bevel,
-/// bottom caustic light arc, top specular gloss, glint dot, and crisp Fresnel rim.
+/// glint dot, and crisp Fresnel rim.
 class NeoLiquidGlassDropletPill extends StatelessWidget {
   const NeoLiquidGlassDropletPill({
     super.key,
@@ -164,63 +164,18 @@ class _LiquidDropletPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // 5. Bottom caustic refraction arc
-    final causticInsetX = math.min(w * 0.10, 14.0);
-    final causticW = math.max(1.0, w - causticInsetX * 2);
-    final causticH = (h * 0.26).clamp(3.0, 11.0);
-    final causticRect = Rect.fromLTWH(
-      causticInsetX,
-      h - causticH - 1.8,
-      causticW,
-      causticH,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(causticRect, Radius.circular(causticH / 2)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.transparent,
-            Colors.white.withValues(alpha: isDark ? 0.40 : 0.90),
-            Colors.white.withValues(alpha: isDark ? 0.18 : 0.42),
-          ],
-        ).createShader(causticRect),
-    );
-
-    // 6. Top specular gloss & glint dot
-    final glossInsetX = math.min(w * 0.10, 14.0);
-    const glossInsetY = 2.0;
-    final glossH = (h * 0.30).clamp(3.5, 12.0);
-    final glossW = math.max(1.0, w - glossInsetX * 2);
-    final glossRect = Rect.fromLTWH(glossInsetX, glossInsetY, glossW, glossH);
-    final glossCr = math.min(glossH / 2, math.max(1.0, cr - glossInsetY));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(glossRect, Radius.circular(glossCr)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0.0, 0.48, 1.0],
-          colors: [
-            Colors.white.withValues(alpha: isDark ? 0.72 : 0.98),
-            Colors.white.withValues(alpha: isDark ? 0.22 : 0.42),
-            Colors.transparent,
-          ],
-        ).createShader(glossRect),
-    );
-
+    // 5. Chấm sáng nhỏ (không vẽ vệt ngang trên/dưới).
     final glintR = (math.min(w, h) * 0.068).clamp(1.5, 2.8);
     canvas.drawCircle(
       Offset(
         math.max(cr * 0.62, glintR * 2.2),
-        glossInsetY + glossH * 0.42,
+        (h * 0.22).clamp(4.0, 10.0),
       ),
       glintR,
       Paint()..color = Colors.white.withValues(alpha: isDark ? 0.85 : 0.98),
     );
 
-    // 7. Inner Fresnel rim + crisp outer border
+    // 6. Inner Fresnel rim + crisp outer border
     const innerStroke = 1.15;
     final innerInset = borderWidth + innerStroke * 0.35;
     canvas.drawRRect(
