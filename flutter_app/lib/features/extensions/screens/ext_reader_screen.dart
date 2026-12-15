@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/overlay_icon_button.dart';
 import '../../reader/services/translation_service.dart';
 import '../../reader/utils/reader_paginator.dart';
 import '../../reader/widgets/reader_page_turn_engine.dart';
@@ -43,6 +45,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
 
   /// Truyện tranh: chạm màn hình để hiện/ẩn thanh nút.
   bool _bars = true;
+  Timer? _autoHide;
   int _retry = 0;
   ComicTranslator? _comicTranslator;
   bool _comicTranslate = false;
@@ -70,6 +73,9 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     super.initState();
     if (_comic) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      _autoHide = Timer(const Duration(milliseconds: 2500), () {
+        if (mounted) setState(() => _bars = false);
+      });
     }
     _load();
   }
@@ -77,6 +83,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   @override
   void dispose() {
     if (_comic) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _autoHide?.cancel();
     _translator?.close();
     _comicTranslator?.close();
     super.dispose();
@@ -278,11 +285,10 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
           errorBuilder: (_, __, ___) => SizedBox(
             height: 220,
             child: Center(
-              child: IconButton(
+              child: OverlayIconButton(
                 tooltip: 'Tải lại ảnh',
-                icon: const Icon(Icons.refresh_rounded,
-                    color: Colors.white, size: 34),
-                onPressed: () => setState(() => _retry++),
+                icon: Icons.refresh_rounded,
+                onTap: () => setState(() => _retry++),
               ),
             ),
           ),
@@ -300,7 +306,10 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _bars = !_bars),
+            onTap: () {
+              _autoHide?.cancel();
+              setState(() => _bars = !_bars);
+            },
             child: NotificationListener<ScrollStartNotification>(
               onNotification: (n) {
                 if (_bars && n.dragDetails != null) {
@@ -322,10 +331,10 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
                   bottom: false,
                   child: Row(
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        color: Colors.white,
-                        onPressed: () => Navigator.of(context).pop(),
+                      OverlayIconButton(
+                        tooltip: 'Quay lại',
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Navigator.of(context).pop(),
                       ),
                       Expanded(
                         child: Text(widget.chapters[_index].title,

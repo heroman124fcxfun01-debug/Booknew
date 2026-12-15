@@ -1,16 +1,48 @@
+import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/widgets/overlay_icon_button.dart';
 import '../../extensions/widgets/ext_reader_options.dart';
 import '../../extensions/state/ext_store.dart';
 import '../../library/data/comic_archive.dart';
+import '../models/reader_models.dart';
+import '../widgets/reader_page_turn_engine.dart';
+
+/// Ảnh một trang trong tệp nén. So sánh theo chính trang đó nên vẽ lại màn
+/// hình không giải mã lại (trước đây mỗi lần vẽ lại là một lần nháy).
+class _ComicPage extends ImageProvider<_ComicPage> {
+  const _ComicPage(this.file);
+
+  final ArchiveFile file;
+
+  @override
+  Future<_ComicPage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<_ComicPage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_ComicPage key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(codec: _decode(decode), scale: 1);
+
+  Future<ui.Codec> _decode(ImageDecoderCallback decode) async => decode(
+      await ui.ImmutableBuffer.fromUint8List(file.content as Uint8List));
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ComicPage && identical(other.file, file);
+
+  @override
+  int get hashCode => identityHashCode(file);
+}
 
 /// Đọc truyện tranh nhập vào máy (CBZ / CBR kiểu ZIP / ZIP ảnh), tràn màn hình:
-/// cuộn dọc hoặc lật ngang, chạm để hiện/ẩn thanh trên.
+/// cuộn dọc hoặc lật ngang kiểu lật sách 3D; thanh nút tự ẩn khi đọc.
 class ComicReaderView extends StatefulWidget {
   const ComicReaderView({
     super.key,
@@ -34,7 +66,6 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   InputFileStream? _input;
   List<ArchiveFile> _pages = const [];
   List<({String title, int page})> _toc = const [];
-  PageController? _controller;
   String? _error;
   int _index = 0;
 
@@ -43,6 +74,16 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   bool _horizontal = false;
   bool _bars = true;
   final Map<int, GlobalKey> _keys = {};
+
+  /// Chiều cao đã biết của trang (cuộn dọc) để giữ chỗ, không giật.
+  final Map<int, double> _heights = {};
+
+  /// Tăng mỗi lần nhảy trang để dựng lại danh sách cuộn.
+  int _jump = 0;
+  final _zoom = TransformationController();
+  bool _zoomed = false;
+  Offset _down = Offset.zero;
+  Timer? _autoHide;
 
   String get _prefKey => 'comic_page_${widget.bookId}';
 
@@ -68,8 +109,10 @@ class _ComicReaderViewState extends State<ComicReaderView> {
         _horizontal = prefs.getBool(_modeKey) ?? false;
         _index = (prefs.getInt(_prefKey) ?? 0).clamp(0, _pages.length - 1).toInt();
         _start = _index;
-        _controller = PageController(initialPage: _index);
       });
+      _precache();
+      // Mở truyện xong thì thanh nút tự lui đi.
+      _autoHide = Timer(const Duration(milliseconds: 2500), _hideBars);
     } catch (e) {
       if (mounted) {
         setState(() => _error =
@@ -81,7 +124,8 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _controller?.dispose();
+    _autoHide?.cancel();
+    _zoom.dispose();
     _input?.close();
     super.dispose();
   }
@@ -89,6 +133,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   Future<void> _remember(int i) async {
     if (i == _index) return;
     setState(() => _index = i);
+    _precache();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_prefKey, i);
   }
@@ -107,16 +152,48 @@ class _ComicReaderViewState extends State<ComicReaderView> {
     }
   }
 
-  Future<void> _toggleMode() async {
+  void _hideBars() {
+    if (mounted && _bars) setState(() => _bars = false);
+  }
+
+  void _toggleBars() {
+    _autoHide?.cancel();
+    setState(() => _bars = !_bars);
+  }
+
+  void _restart() {
     setState(() {
-      _horizontal = !_horizontal;
       _start = _index;
+      _jump++;
       _keys.clear();
-      _controller?.dispose();
-      _controller = PageController(initialPage: _index);
+      _zoom.value = Matrix4.identity();
+      _zoomed = false;
     });
+    _precache();
+  }
+
+  Future<void> _toggleMode() async {
+    _horizontal = !_horizontal;
+    _restart();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_modeKey, _horizontal);
+  }
+
+  /// Ảnh trang dùng cho chế độ lật ngang (đủ nét khi phóng to vừa phải).
+  ImageProvider _sheetImage(int i) {
+    final media = MediaQuery.of(context);
+    return ResizeImage(_ComicPage(_pages[i]),
+        width: (media.size.width * media.devicePixelRatio * 1.5).round());
+  }
+
+  /// Giải mã sẵn trang trước và sau để lật không bị trắng.
+  void _precache() {
+    if (!_horizontal || !mounted) return;
+    for (final i in [_index, _index + 1, _index - 1]) {
+      if (i >= 0 && i < _pages.length) {
+        precacheImage(_sheetImage(i), context, onError: (_, __) {});
+      }
+    }
   }
 
   Future<void> _openToc() async {
@@ -128,35 +205,37 @@ class _ComicReaderViewState extends State<ComicReaderView> {
         context, [for (final c in _toc) ExtChapter(c.title, '')], current);
     if (picked == null || !mounted) return;
     await _remember(_toc[picked].page);
-    setState(() {
-      _start = _index;
-      _keys.clear();
-      _controller?.dispose();
-      _controller = PageController(initialPage: _index);
-    });
+    _restart();
   }
 
-  Uint8List _bytes(int i) => _pages[i].content as Uint8List;
+  static const _broken = Center(
+      child: Text('Trang ảnh bị hỏng',
+          style: TextStyle(color: Colors.white70)));
 
   Widget _strip(int i) {
     final width = MediaQuery.sizeOf(context).width;
+    final key = _keys.putIfAbsent(i, GlobalKey.new);
     return KeyedSubtree(
-      key: _keys.putIfAbsent(i, GlobalKey.new),
-      child: Image.memory(
-        _bytes(i),
+      key: key,
+      child: Image(
+        image: ResizeImage(_ComicPage(_pages[i]),
+            width: (width * MediaQuery.devicePixelRatioOf(context)).round()),
         width: width,
         fit: BoxFit.fitWidth,
-        cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
         gaplessPlayback: true,
         // Giữ chỗ trong lúc giải mã để danh sách không dựng hết mọi trang.
-        frameBuilder: (_, child, frame, sync) =>
-            sync || frame != null ? child : const SizedBox(height: 420),
-        errorBuilder: (_, __, ___) => const SizedBox(
-          height: 220,
-          child: Center(
-              child: Text('Trang ảnh bị hỏng',
-                  style: TextStyle(color: Colors.white70))),
-        ),
+        frameBuilder: (_, child, frame, sync) {
+          if (!sync && frame == null) {
+            return SizedBox(height: _heights[i] ?? width * 1.4);
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final box = key.currentContext?.findRenderObject();
+            if (box is RenderBox && box.hasSize) _heights[i] = box.size.height;
+          });
+          return child;
+        },
+        errorBuilder: (_, __, ___) =>
+            const SizedBox(height: 220, child: _broken),
       ),
     );
   }
@@ -168,8 +247,10 @@ class _ComicReaderViewState extends State<ComicReaderView> {
         },
         // Dựng từ trang đang đọc: lên trên là trang trước, xuống là trang sau.
         child: CustomScrollView(
-          key: ValueKey(_start),
+          key: ValueKey(_jump),
           center: _center,
+          // Giải mã trước hơn một màn hình để lướt không gặp ô trống.
+          cacheExtent: MediaQuery.sizeOf(context).height * 1.5,
           slivers: [
             SliverList(
               delegate: SliverChildBuilderDelegate(
@@ -188,24 +269,52 @@ class _ComicReaderViewState extends State<ComicReaderView> {
         ),
       );
 
-  Widget _sideways() => PageView.builder(
-        // Đổi bộ điều khiển khi nhảy chương thì dựng lại từ trang mới.
-        key: ObjectKey(_controller),
-        controller: _controller,
-        itemCount: _pages.length,
-        onPageChanged: _remember,
-        itemBuilder: (_, i) => InteractiveViewer(
-          maxScale: 4,
-          child: Center(
-            child: Image.memory(
-              _bytes(i),
-              gaplessPlayback: true,
-              // Đủ nét khi phóng to, ảnh quét cỡ lớn không chiếm hết RAM.
-              cacheWidth: (MediaQuery.sizeOf(context).width *
-                      MediaQuery.devicePixelRatioOf(context) *
-                      2)
-                  .round(),
-            ),
+  Widget _sheet(int i) => ColoredBox(
+        color: Colors.black,
+        child: SizedBox.expand(
+          child: Image(
+            image: _sheetImage(i),
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _broken,
+          ),
+        ),
+      );
+
+  void _turn(int page) {
+    _autoHide?.cancel();
+    _bars = false;
+    _remember(page);
+  }
+
+  void _checkZoom() {
+    final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.02;
+    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+  }
+
+  /// Lật ngang như lật sách. Chụm hai ngón để phóng to; đang phóng to thì
+  /// kéo để xem chứ không lật trang.
+  Widget _sideways() => InteractiveViewer(
+        transformationController: _zoom,
+        maxScale: 4,
+        panEnabled: _zoomed,
+        onInteractionUpdate: (_) => _checkZoom(),
+        onInteractionEnd: (_) => _checkZoom(),
+        child: IgnorePointer(
+          ignoring: _zoomed,
+          child: ReaderPageTurnEngine(
+            currentPage: _index,
+            totalPages: _pages.length,
+            effect: ReaderPageEffect.curl3D,
+            turnDurationMs: 340,
+            paperColor: const Color(0xFFF3EFE6),
+            isDarkPaper: false,
+            canGoPrev: _index > 0,
+            canGoNext: _index + 1 < _pages.length,
+            onGoPrev: () => _turn(_index - 1),
+            onGoNext: () => _turn(_index + 1),
+            onToggleHud: _toggleBars,
+            pageBuilder: _sheet,
           ),
         ),
       );
@@ -226,13 +335,23 @@ class _ComicReaderViewState extends State<ComicReaderView> {
                     style: const TextStyle(color: Colors.white)),
               ),
             )
-          else if (_controller == null)
+          else if (_pages.isEmpty)
             const Center(child: CircularProgressIndicator())
           else
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _bars = !_bars),
-              child: _horizontal ? _sideways() : _vertical(),
+            // Bắt đầu lướt là ẩn thanh nút, chạm thì hiện lại.
+            Listener(
+              onPointerDown: (e) => _down = e.position,
+              onPointerMove: (e) {
+                if (_bars && (e.position - _down).distance > 18) {
+                  _autoHide?.cancel();
+                  _hideBars();
+                }
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleBars,
+                child: _horizontal ? _sideways() : _vertical(),
+              ),
             ),
           if (_bars || _error != null)
             Positioned(
@@ -245,10 +364,10 @@ class _ComicReaderViewState extends State<ComicReaderView> {
                   bottom: false,
                   child: Row(
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        color: Colors.white,
-                        onPressed: () => Navigator.of(context).maybePop(),
+                      OverlayIconButton(
+                        tooltip: 'Quay lại',
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => Navigator.of(context).maybePop(),
                       ),
                       Expanded(
                         child: Text(widget.title,
@@ -264,20 +383,18 @@ class _ComicReaderViewState extends State<ComicReaderView> {
                             style: const TextStyle(
                                 color: Colors.white70, fontSize: 12)),
                       if (_toc.length > 1)
-                        IconButton(
+                        OverlayIconButton(
                           tooltip: 'Mục lục',
-                          icon: const Icon(Icons.format_list_bulleted_rounded),
-                          color: Colors.white,
-                          onPressed: _openToc,
+                          icon: Icons.format_list_bulleted_rounded,
+                          onTap: _openToc,
                         ),
-                      IconButton(
+                      OverlayIconButton(
                         tooltip:
                             _horizontal ? 'Đổi sang cuộn dọc' : 'Đổi sang lật ngang',
-                        icon: Icon(_horizontal
+                        icon: _horizontal
                             ? Icons.swap_vert_rounded
-                            : Icons.swap_horiz_rounded),
-                        color: Colors.white,
-                        onPressed: _toggleMode,
+                            : Icons.swap_horiz_rounded,
+                        onTap: _toggleMode,
                       ),
                     ],
                   ),
