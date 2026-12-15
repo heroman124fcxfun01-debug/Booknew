@@ -263,9 +263,18 @@ class ReaderAudioController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Chuỗi đại diện mọi thứ ảnh hưởng tới việc chọn giọng khi đọc.
+  static String _castKey(ReaderCast c) => jsonEncode([
+        c.globalJson(),
+        [for (final ch in c.characters) ch.toJson()],
+      ]);
+
   Future<void> updateCast(ReaderCast next) async {
+    final changed = _castKey(_cast) != _castKey(next);
     _cast = next;
     notifyListeners();
+    // Đang đọc mà đổi giọng nhân vật/nam/nữ: áp dụng ngay, không cần tắt bật.
+    if (changed && _isPlaying) unawaited(applyVoiceChange());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyCast, jsonEncode(next.globalJson()));
     await prefs.setString('$_keyCast:$bookId:${_useVieNeu ? 'v' : 's'}',
@@ -415,6 +424,10 @@ class ReaderAudioController extends ChangeNotifier {
 
   /// Đổi bộ máy hoặc giọng: tắt tiếng cũ ngay, đang đọc thì đọc lại đoạn này.
   Future<void> applyVoiceChange() async {
+    // VieNeu không dịch: đọc tiếp từ đúng từ đang đọc thay vì quay về đầu đoạn.
+    if (_useVieNeu && translate == null && _wordStart >= 0) {
+      _startChar = _wordStart;
+    }
     _speakToken++;
     _wordStart = -1;
     _wordEnd = -1;
