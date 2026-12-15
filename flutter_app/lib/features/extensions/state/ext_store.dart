@@ -55,6 +55,31 @@ const kExtRepos = <({String key, String name, String url})>[
     name: 'iChickn/vbook-extensions',
     url: 'https://raw.githubusercontent.com/iChickn/vbook-extensions/HEAD/plugin.json',
   ),
+  (
+    key: 'longvuu',
+    name: 'longvuu/ext',
+    url: 'https://raw.githubusercontent.com/longvuu/ext/master/plugin.json',
+  ),
+  (
+    key: 'duongden',
+    name: 'duongden/vbook',
+    url: 'https://raw.githubusercontent.com/duongden/vbook/main/plugin.json',
+  ),
+  (
+    key: 'alexson',
+    name: 'alexsonxxx/vbook',
+    url: 'https://raw.githubusercontent.com/alexsonxxx/vbook/main/plugin.json',
+  ),
+  (
+    key: 'hongtran',
+    name: 'hongtrantiende/Ext-Vbook',
+    url: 'https://raw.githubusercontent.com/hongtrantiende/ext-vbook/main/plugin.json',
+  ),
+  (
+    key: 'baobao',
+    name: 'BaoBao666888/ext-vbook-w',
+    url: 'https://raw.githubusercontent.com/BaoBao666888/ext-vbook-w/main/plugin.json',
+  ),
 ];
 
 const _readableTypes = {'novel', 'chinese_novel', 'comic'};
