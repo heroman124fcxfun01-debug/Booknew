@@ -18,67 +18,15 @@ import '../../../core/services/background_keeper.dart';
 import '../../wde/data/wde_html_scraper.dart';
 import '../data/ext_health.dart';
 
-/// Các kho tiện ích VBook công khai trên GitHub.
+/// Kho tiện ích VBook của riêng Booknew: chỉ gồm các nguồn đã chọn lọc.
+/// (Các kho công khai trước đây — dat-bi, Darkrai9x, lethituyen, Moleys, Gold2k,
+/// Holozok, iChickn, longvuu, duongden, alexsonxxx, hongtrantiende, BaoBao666888 —
+/// nằm trong lịch sử git nếu cần thêm lại.)
 const kExtRepos = <({String key, String name, String url})>[
   (
-    key: 'datbi',
-    name: 'dat-bi/ext-vbook',
-    url: 'https://raw.githubusercontent.com/dat-bi/ext-vbook/main/plugin.json',
-  ),
-  (
-    key: 'darkrai',
-    name: 'Darkrai9x/vbook-extensions',
-    url: 'https://raw.githubusercontent.com/Darkrai9x/vbook-extensions/master/plugin.json',
-  ),
-  (
-    key: 'lethituyen',
-    name: 'lethituyen/vbooks-extension',
-    url: 'https://raw.githubusercontent.com/lethituyen/vbooks-extension/HEAD/plugin.json',
-  ),
-  (
-    key: 'moleys',
-    name: 'Moleys/vbook-ext',
-    url: 'https://raw.githubusercontent.com/Moleys/vbook-ext/HEAD/plugin.json',
-  ),
-  (
-    key: 'gold2k',
-    name: 'Gold2k2k2k/HTri-Vbook-Ext',
-    url: 'https://raw.githubusercontent.com/Gold2k2k2k/HTri-Vbook-Ext/HEAD/plugin.json',
-  ),
-  (
-    key: 'holozok',
-    name: 'Holozok/vbook-extensions',
-    url: 'https://raw.githubusercontent.com/Holozok/vbook-extensions/HEAD/plugin.json',
-  ),
-  (
-    key: 'ichickn',
-    name: 'iChickn/vbook-extensions',
-    url: 'https://raw.githubusercontent.com/iChickn/vbook-extensions/HEAD/plugin.json',
-  ),
-  (
-    key: 'longvuu',
-    name: 'longvuu/ext',
-    url: 'https://raw.githubusercontent.com/longvuu/ext/master/plugin.json',
-  ),
-  (
-    key: 'duongden',
-    name: 'duongden/vbook',
-    url: 'https://raw.githubusercontent.com/duongden/vbook/main/plugin.json',
-  ),
-  (
-    key: 'alexson',
-    name: 'alexsonxxx/vbook',
-    url: 'https://raw.githubusercontent.com/alexsonxxx/vbook/main/plugin.json',
-  ),
-  (
-    key: 'hongtran',
-    name: 'hongtrantiende/Ext-Vbook',
-    url: 'https://raw.githubusercontent.com/hongtrantiende/ext-vbook/main/plugin.json',
-  ),
-  (
-    key: 'baobao',
-    name: 'BaoBao666888/ext-vbook-w',
-    url: 'https://raw.githubusercontent.com/BaoBao666888/ext-vbook-w/main/plugin.json',
+    key: 'khotruyen',
+    name: 'Kho truyện',
+    url: 'https://raw.githubusercontent.com/heroman124fcxfun01-debug/Khotruyen/main/plugin.json',
   ),
 ];
 
