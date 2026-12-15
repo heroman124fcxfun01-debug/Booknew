@@ -6,6 +6,8 @@ void showEditLibraryBookDialog({
   required String initialTitle,
   required String initialAuthor,
   required String initialGenre,
+  List<String> initialTags = const [],
+  void Function(List<String> tags)? onTagsChosen,
   required BookReadingStatus initialStatus,
   String? initialCoverPath,
   String? initialTemplateKey,
@@ -29,6 +31,7 @@ void showEditLibraryBookDialog({
   var selectedTemplate = BookCoverTemplate.fromKey(initialTemplateKey);
   var pickedCoverPath = initialCoverPath;
   var accentArgb = initialAccentArgb;
+  final tags = <String>{...initialTags};
 
   showNeoFloatingDialog(
     context: context,
@@ -80,6 +83,36 @@ void showEditLibraryBookDialog({
                 isDense: true,
               ),
             ),
+            if (onTagsChosen != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                tags.isEmpty ? 'Tag (chọn nhiều)' : 'Tag · đã chọn ${tags.length}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 7,
+                children: [
+                  for (final t in {...kBookTagChoices, ...initialTags})
+                    GestureDetector(
+                      onTap: () => setStateDialog(() {
+                        if (!tags.remove(t)) tags.add(t);
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: neoRaised(
+                          ctx,
+                          radius: 99,
+                          color: tags.contains(t) ? BooknewColors.amberGold : null,
+                        ),
+                        child: Text(t, style: const TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             _DropdownRow<BookReadingStatus>(
               label: 'Trạng thái đọc',
@@ -102,6 +135,7 @@ void showEditLibraryBookDialog({
                   child: NeoPrimaryButton(
                     text: saveLabel,
                     onTap: () {
+                      onTagsChosen?.call(tags.toList());
                       onSave(
                         title: titleCtrl.text,
                         author: authorCtrl.text,

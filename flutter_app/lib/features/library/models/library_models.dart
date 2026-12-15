@@ -91,6 +91,11 @@ enum BookCoverTemplate {
   slipcase3d(
       'photo_3d_collector_slipcase', 'Hộp 3D', 0xFF1D2A27, 0xFFD9AE5F, true),
   crystal3d('photo_3d_crystal_prism', 'Kính 3D', 0xFF161E2E, 0xFF7DD3FC, true),
+  ribbon('photo_ribbon_banner', 'Ruy băng', 0xFF1B1F2A, 0xFFC8322B, true),
+  sideStripe('photo_side_stripe', 'Sọc bên', 0xFF20262E, 0xFFF2C94C, true),
+  vignette('photo_vignette_glow', 'Viền tối', 0xFF0E0F14, 0xFFEAD7A1, true),
+  duotone('photo_duotone_wash', 'Hai tông', 0xFF1A2A3A, 0xFF2D7FF9, true),
+  film('photo_film_strip', 'Dải phim', 0xFF0B0B0D, 0xFFF5F5F0, true),
   classicPaper('classic_paper', 'Cổ điển', 0xFFF3E6CE, 0xFF7A3E24, false),
   minimal('modern_minimal', 'Tối giản', 0xFF1F2733, 0xFFE86A33, false),
   mystic('mystic_warm', 'Huyền huyễn', 0xFF2B1C24, 0xFFD9A648, false),
@@ -134,6 +139,13 @@ enum BookCoverTemplate {
     return _legacy[key];
   }
 }
+
+/// Danh sách tag gợi ý khi sửa thông tin sách.
+const kBookTagChoices = <String>[
+  'Tiểu thuyết', 'Phiêu lưu', 'Văn học', 'Self-help', 'Kỹ năng', 'Trinh thám',
+  'Truyện tranh', 'Tâm lý', 'Khoa học', 'Huyền huyễn', 'Tình cảm', 'Kịch tính',
+  'Kinh dị', 'Tâm lý học', 'Yêu đời', 'Nhân sinh', 'Đạo', 'Khám phá',
+];
 
 enum ReaderPaperTheme {
   bookBrown('book_brown', 'Giấy cổ điển', Color(0xFFEBDDC0), Color(0xFF1A140E), false),
@@ -237,6 +249,7 @@ class LibraryBook {
     this.lastParagraphIndex = 0,
     this.readingMode = readingModeText,
     this.genre = '',
+    this.tags = const [],
     this.readingStatus = BookReadingStatus.reading,
     this.fileSizeBytes = 0,
     this.sourceFilePath,
@@ -260,6 +273,7 @@ class LibraryBook {
   final int lastParagraphIndex;
   final String readingMode;
   final String genre;
+  final List<String> tags;
   final BookReadingStatus readingStatus;
   final int fileSizeBytes;
   final String? sourceFilePath;
@@ -303,6 +317,7 @@ class LibraryBook {
     int? lastParagraphIndex,
     String? readingMode,
     String? genre,
+    List<String>? tags,
     BookReadingStatus? readingStatus,
     int? fileSizeBytes,
     String? sourceFilePath,
@@ -324,6 +339,7 @@ class LibraryBook {
       lastParagraphIndex: lastParagraphIndex ?? this.lastParagraphIndex,
       readingMode: readingMode ?? this.readingMode,
       genre: genre ?? this.genre,
+      tags: tags ?? this.tags,
       readingStatus: readingStatus ?? this.readingStatus,
       fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
       sourceFilePath: sourceFilePath ?? this.sourceFilePath,
@@ -345,6 +361,7 @@ class LibraryBook {
         'lastParagraphIndex': lastParagraphIndex,
         'readingMode': readingMode,
         'genre': genre,
+        'tags': tags,
         'readingStatus': readingStatus.storageKey,
         'fileSizeBytes': fileSizeBytes,
         'sourceFilePath': sourceFilePath ?? '',
@@ -373,6 +390,10 @@ class LibraryBook {
       lastParagraphIndex: (json['lastParagraphIndex'] as num?)?.toInt() ?? 0,
       readingMode: (json['readingMode'] as String?) ?? readingModeText,
       genre: (json['genre'] as String?) ?? '',
+      tags: [
+        for (final t in (json['tags'] as List?) ?? const [])
+          if (t is String && t.trim().isNotEmpty) t.trim(),
+      ],
       readingStatus: BookReadingStatus.fromKey(json['readingStatus'] as String?),
       fileSizeBytes: (json['fileSizeBytes'] as num?)?.toInt() ?? 0,
       sourceFilePath: srcPath != null && srcPath.isNotEmpty ? srcPath : null,

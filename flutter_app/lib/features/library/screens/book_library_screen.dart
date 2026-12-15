@@ -194,15 +194,18 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
   }
 
   void _openEditBookDialog(LibraryBook book) {
+    List<String>? pendingTags;
     showEditLibraryBookDialog(
       context: context,
       initialTitle: book.title,
       initialAuthor: book.author,
       initialGenre: book.genre,
+      initialTags: book.tags,
       initialStatus: book.readingStatus,
       initialCoverPath: book.coverPath,
       initialTemplateKey: book.coverTemplateKey,
       initialAccentArgb: book.coverAccentArgb,
+      onTagsChosen: (tags) => pendingTags = tags,
       onSave: ({
         required title,
         required author,
@@ -221,6 +224,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           template: template,
           customCoverPath: customCoverPath,
           coverAccentArgb: accentArgb,
+          tags: pendingTags,
         );
       },
     );
@@ -1073,7 +1077,6 @@ filled: false,
     required List<LibraryBook> visibleBooks,
     required BookCollection? openedCollection,
   }) {
-    final c = widget.controller;
     final allVisibleIds = visibleBooks.map((b) => b.id).toSet();
     final allSelected =
         allVisibleIds.isNotEmpty && _selectedBookIds.containsAll(allVisibleIds);
@@ -1103,7 +1106,9 @@ filled: false,
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${_selectedBookIds.length}',
+                  _selectedBookIds.isEmpty
+                      ? 'Chọn sách'
+                      : 'Đã chọn ${_selectedBookIds.length} quyển',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -1123,22 +1128,15 @@ filled: false,
                 moveFromOpened: openedCollection != null,
               ),
             ),
-            const SizedBox(width: 6),
-            TwoTapDeletePillButton(
-              label: openedCollection != null ? 'Gỡ' : 'Xóa',
-              onConfirmedDelete: () async {
-                if (openedCollection != null) {
-                  final next = openedCollection.bookIds
-                      .where((id) => !_selectedBookIds.contains(id))
-                      .toSet();
-                  await c.setCollectionBooks(openedCollection.id, next);
-                } else {
-                  await c.deleteBooks(Set<String>.from(_selectedBookIds));
-                }
-                _exitMultiSelect();
-              },
+            const SizedBox(width: 4),
+            GestureDetector(
+              onTap: () => _showBulkMenu(context, openedCollection),
+              child: const Padding(
+                padding: EdgeInsets.all(5),
+                child: Icon(Icons.more_vert_rounded,
+                    size: 22, color: BooknewColors.neoInkLight),
+              ),
             ),
-            const SizedBox(width: 6),
           ],
           TextButton(
             onPressed: _exitMultiSelect,
@@ -1158,6 +1156,50 @@ filled: false,
         ],
       ),
     );
+  }
+
+  /// Menu 3 chấm của thanh chọn nhiều: làm cho tất cả sách đã chọn.
+  void _showBulkMenu(BuildContext context, BookCollection? openedCollection) {
+    final c = widget.controller;
+    final ids = _selectedBookIds.toSet();
+    final picked = [for (final b in c.books) if (ids.contains(b.id)) b];
+    showNeoMenu(context, [
+      NeoMenuItem('Quét làm sạch ${ids.length} quyển', Icons.auto_fix_high_rounded,
+          () async {
+        for (final b in picked) {
+          await c.startCleanBookInPlace(b);
+        }
+      }, color: BooknewColors.amberGold),
+      NeoMenuItem('Gửi ${ids.length} quyển', Icons.share_rounded,
+          () => c.shareBooks(picked),
+          color: BooknewColors.emeraldGreen),
+      NeoMenuItem(
+          openedCollection != null
+              ? 'Chuyển ${ids.length} quyển sang bộ sưu tập'
+              : 'Thêm ${ids.length} quyển vào bộ sưu tập',
+          Icons.collections_bookmark_rounded,
+          () => _openPickCollectionForBooks(ids.toList(),
+              moveFromOpened: openedCollection != null),
+          color: BooknewColors.cobaltBlue),
+      NeoMenuItem(
+          openedCollection != null
+              ? 'Gỡ ${ids.length} quyển khỏi bộ sưu tập'
+              : 'Xóa ${ids.length} quyển', Icons.delete_outline_rounded, () {
+        showNeoMenu(context, [
+          NeoMenuItem('Xác nhận ${openedCollection != null ? 'gỡ' : 'xóa'} ${ids.length} quyển',
+              Icons.delete_forever_rounded, () async {
+            if (openedCollection != null) {
+              await c.setCollectionBooks(openedCollection.id,
+                  openedCollection.bookIds.where((id) => !ids.contains(id)).toSet());
+            } else {
+              await c.deleteBooks(Set<String>.from(ids));
+            }
+            _exitMultiSelect();
+          }, color: BooknewColors.coralRed, tintText: true),
+          NeoMenuItem('Hủy', Icons.close_rounded, () {}),
+        ]);
+      }, color: BooknewColors.coralRed, tintText: true),
+    ]);
   }
 
   Widget _buildAudiobookPostImportBanner(BuildContext context, LibraryController c) {

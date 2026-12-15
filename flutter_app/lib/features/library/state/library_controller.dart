@@ -255,6 +255,7 @@ class LibraryController extends ChangeNotifier {
     BookCoverTemplate? template,
     String? customCoverPath,
     int? coverAccentArgb,
+    List<String>? tags,
   }) async {
     final idx = _books.indexWhere((b) => b.id == bookId);
     if (idx < 0) return;
@@ -270,6 +271,7 @@ class LibraryController extends ChangeNotifier {
       title: title.trim().isEmpty ? _books[idx].title : title.trim(),
       author: author.trim().isEmpty ? 'Không rõ tác giả' : author.trim(),
       genre: genre.trim(),
+      tags: tags,
       readingStatus: readingStatus,
       coverPath: savedCoverPath,
       clearCoverPath: template != null &&
@@ -417,6 +419,20 @@ class LibraryController extends ChangeNotifier {
     }
     await _persistIndex();
     _setMessage('Đã xóa ${bookIds.length} cuốn sách');
+  }
+
+  /// Gửi nhiều sách cùng lúc (các sách có file).
+  Future<void> shareBooks(List<LibraryBook> books) async {
+    final files = [
+      for (final b in books)
+        if (b.sourceFilePath != null && File(b.sourceFilePath!).existsSync())
+          XFile(b.sourceFilePath!),
+    ];
+    if (files.isEmpty) {
+      _setMessage('Các sách đã chọn chưa có file để gửi.');
+      return;
+    }
+    await Share.shareXFiles(files, text: '${files.length} sách từ Booknew');
   }
 
   /// Lưu file sách (EPUB…) vào thư mục người dùng chọn trên máy.

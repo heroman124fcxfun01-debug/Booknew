@@ -142,6 +142,24 @@ class BookCoverArt extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: color));
 
+  Widget _filmStrip(Color hole) => SizedBox(
+        height: 20,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (var i = 0; i < 11; i++)
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: hole.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+          ],
+        ),
+      );
+
   Widget _author(Color color) => Text(author,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -347,6 +365,139 @@ class BookCoverArt extends StatelessWidget {
           ),
           child: framedImage(const EdgeInsets.all(20),
               border: Colors.white70),
+        ),
+      BookCoverTemplate.ribbon => Stack(
+          fit: StackFit.expand,
+          children: [
+            image!,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 44,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                color: accent.withValues(alpha: 0.95),
+                child: _title(Colors.white, size: 16),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: Center(child: _author(Colors.white)),
+            ),
+          ],
+        ),
+      BookCoverTemplate.sideStripe => ColoredBox(
+          color: back,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 40,
+                child: RotatedBox(
+                  quarterTurns: 3,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontFamily: 'Literata',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: accent)),
+                    ),
+                  ),
+                ),
+              ),
+              Container(width: 3, color: accent),
+              Expanded(child: SizedBox.expand(child: image)),
+            ],
+          ),
+        ),
+      BookCoverTemplate.vignette => Stack(
+          fit: StackFit.expand,
+          children: [
+            image!,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 0.95,
+                  colors: [Colors.transparent, Color(0xCC000000)],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      border: Border.all(
+                          color: accent.withValues(alpha: 0.7), width: 1.2))),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _title(accent, size: 17),
+                  const SizedBox(height: 3),
+                  _author(Colors.white70),
+                ],
+              ),
+            ),
+          ],
+        ),
+      BookCoverTemplate.duotone => Stack(
+          fit: StackFit.expand,
+          children: [
+            image!,
+            ColoredBox(color: accent.withValues(alpha: 0.42)),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: [Color(0x99000000), Colors.transparent],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              top: 18,
+              child: Column(
+                children: [
+                  _title(Colors.white, size: 21),
+                  const SizedBox(height: 4),
+                  _author(Colors.white70),
+                ],
+              ),
+            ),
+          ],
+        ),
+      BookCoverTemplate.film => ColoredBox(
+          color: back,
+          child: Column(
+            children: [
+              _filmStrip(accent),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox.expand(child: image),
+                ),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                child: caption(accent),
+              ),
+              _filmStrip(accent),
+            ],
+          ),
         ),
       BookCoverTemplate.classicPaper => drawn(
           colors: [base, Color.lerp(base, const Color(0xFFB89A6A), 0.35)!],
