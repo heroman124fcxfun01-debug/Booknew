@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -133,13 +136,14 @@ class ExtImage extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: url.startsWith('http')
-            ? Image.network(
-                url,
+            ? Image(
+                image: ResizeImage(
+                  ExtCoverImage(url, referer),
+                  width: ((width ?? 180) *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                ),
                 fit: BoxFit.cover,
-                cacheWidth: ((width ?? 180) *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                headers: referer.isEmpty ? null : {'Referer': '$referer/'},
                 errorBuilder: (_, __, ___) => fallback,
               )
             : url.startsWith('/')
@@ -234,4 +238,42 @@ void extToast(BuildContext context, Object message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text('$message')));
+}
+
+/// Ảnh bìa tải một lần rồi giữ trên máy, mở lại không phải tải lại.
+class ExtCoverImage extends ImageProvider<ExtCoverImage> {
+  const ExtCoverImage(this.url, this.referer);
+
+  final String url;
+  final String referer;
+
+  @override
+  Future<ExtCoverImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<ExtCoverImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+          ExtCoverImage key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(codec: _load(key, decode), scale: 1);
+
+  Future<ui.Codec> _load(
+      ExtCoverImage key, ImageDecoderCallback decode) async {
+    try {
+      final bytes =
+          await ExtStore.instance.coverBytes(key.url, key.referer);
+      return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    } catch (_) {
+      unawaited(ExtStore.instance.dropCover(key.url));
+      // Không giữ lỗi trong bộ đệm ảnh để lần sau tải lại.
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      rethrow;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExtCoverImage && other.url == url && other.referer == referer;
+
+  @override
+  int get hashCode => Object.hash(url, referer);
 }

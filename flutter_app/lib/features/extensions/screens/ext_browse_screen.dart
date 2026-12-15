@@ -34,6 +34,8 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
   bool _loading = true;
   String? _error;
   int _request = 0;
+  /// Đang hiện bản đã lưu và tải bản mới.
+  bool _refreshing = false;
 
   @override
   void initState() {
@@ -54,7 +56,8 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
     });
     try {
       final home = widget.ext.scripts['home'] != null
-          ? await store.tabs(widget.ext, 'home')
+          ? await store.savedTabs(widget.ext, 'home') ??
+              await store.tabs(widget.ext, 'home')
           : <ExtTab>[];
       if (!mounted) return;
       _tabs = home;
@@ -81,37 +84,62 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
 
   Future<void> _fetch({bool reset = false}) async {
     final request = ++_request;
+    bool stale() => !mounted || request != _request;
+    final tab = _tab;
+    final query = _query;
+    final from = reset ? '' : _next;
+    var saved = false;
     setState(() {
       _loading = true;
       _error = null;
+      _refreshing = false;
       if (reset) {
         _items.clear();
         _next = '';
       }
     });
     try {
-      final page = _query.isNotEmpty
-          ? await store.search(widget.ext, _query, _next)
-          : await store.list(widget.ext, _tab!, _next);
-      if (!mounted || request != _request) return;
+      if (reset && query.isEmpty) {
+        final old = await store.savedList(widget.ext, tab!);
+        if (stale()) return;
+        if (old != null && old.items.isNotEmpty) {
+          saved = true;
+          setState(() {
+            _items.addAll(old.items);
+            _next = old.next;
+            _refreshing = true;
+          });
+        }
+      }
+      final page = query.isNotEmpty
+          ? await store.search(widget.ext, query, from, stale: stale)
+          : await store.list(widget.ext, tab!, from, stale: stale);
+      if (stale()) return;
       setState(() {
+        if (saved) _items.clear();
+        _refreshing = false;
         final seen = {for (final i in _items) i.url};
         _items.addAll(page.items.where((i) => seen.add(i.url)));
         _next = page.next;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted || request != _request) return;
+      if (stale()) return;
       setState(() {
-        _error = '$e';
+        if (!saved) _error = '$e';
+        _refreshing = false;
         _loading = false;
       });
+      if (saved) {
+        extToast(context, 'Chưa tải được bản mới, đang xem bản đã lưu.');
+      }
     }
   }
 
   Future<void> _genres() async {
     try {
-      final genres = await store.tabs(widget.ext, 'genre');
+      final genres = await store.savedTabs(widget.ext, 'genre') ??
+          await store.tabs(widget.ext, 'genre');
       if (!mounted) return;
       showNeoFloatingDialog<void>(
         context: context,
@@ -185,6 +213,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                 ),
               ),
             ExtDownloadBanner(library: widget.library),
+            if (_refreshing) const LinearProgressIndicator(minHeight: 2),
             Expanded(
               child: CustomScrollView(
                 slivers: [
@@ -272,6 +301,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   String? _error;
   bool _reversed = false;
   bool _menu = false;
+  /// Mục lục đang hiện đã là bản vừa tải (không phải bản đã lưu).
+  bool _fresh = false;
   final _scroll = ScrollController();
 
   ExtItem get item => widget.item;
@@ -291,11 +322,19 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      await store.detail(widget.ext, item);
+      // Hiện ngay bản của lần xem trước rồi mới tải bản mới.
+      await store.applySavedDetail(widget.ext, item);
+      final old = await store.savedToc(widget.ext, item);
+      if (!mounted) return;
+      setState(() => _chapters ??= old);
+      await store.detail(widget.ext, item, stale: () => !mounted);
       if (!mounted) return;
       setState(() {});
-      final chapters = await store.toc(widget.ext, item);
+      final chapters = await store.toc(widget.ext, item,
+          ahead: true, stop: () => !mounted);
       if (!mounted) return;
+      if (chapters.isEmpty && (_chapters?.isNotEmpty ?? false)) return;
+      _fresh = true;
       item.chapterCount = chapters.length;
       setState(() => _chapters = chapters);
     } catch (e) {
@@ -326,7 +365,9 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
 
   void _download() {
     try {
-      store.startScan(widget.ext, item, widget.library, known: _chapters);
+      // Tải về thì phải dùng mục lục mới nhất, không dùng bản đã lưu.
+      store.startScan(widget.ext, item, widget.library,
+          known: _fresh ? _chapters : null);
       showExtJobDialog(context, widget.library);
     } catch (e) {
       extToast(context, e);

@@ -443,12 +443,105 @@ class ExtStore extends ChangeNotifier {
   Future<Uint8List> _download(String url,
       {String referer = '', int limit = 6 * 1024 * 1024}) async {
     final uri = WdeHtmlScraper.validateSafePublicHttpUrl(url);
-    final res = await http
+    final res = await _client
         .get(uri, headers: referer.isEmpty ? null : {'Referer': '$referer/'})
         .timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw ExtError('Tải lỗi (HTTP ${res.statusCode})');
     if (res.bodyBytes.length > limit) throw const ExtError('Tệp quá lớn.');
     return res.bodyBytes;
+  }
+
+  // ------------------------------------------------------------- bộ nhớ đệm
+
+  /// Giữ kết nối để không phải bắt tay lại với máy chủ ở mỗi ảnh.
+  final http.Client _client = http.Client();
+  Future<Directory>? _cacheDir;
+  int _tmpSeq = 0;
+
+  Future<Directory> _cacheRoot() => _cacheDir ??= () async {
+        final dir = Directory(
+            '${(await getTemporaryDirectory()).path}/booknew_ext');
+        await dir.create(recursive: true);
+        unawaited(_trimCache(dir));
+        return dir;
+      }();
+
+  /// Bỏ tệp đệm cũ hơn 14 ngày cho khỏi phình bộ nhớ.
+  Future<void> _trimCache(Directory dir) async {
+    final limit = DateTime.now().subtract(const Duration(days: 14));
+    try {
+      await for (final f in dir.list()) {
+        if (f is File && (await f.lastModified()).isBefore(limit)) {
+          await f.delete();
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Ghi qua tệp tạm để không bao giờ đọc phải tệp ghi dở.
+  Future<void> _writeCache(File file, List<int> bytes) async {
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.${_tmpSeq++}.tmp');
+    await tmp.writeAsBytes(bytes);
+    await tmp.rename(file.path);
+  }
+
+  Future<File> _coverFile(String url) async =>
+      File('${(await _cacheRoot()).path}/${_hashName(url)}.img');
+
+  /// Ảnh bìa: đã tải rồi thì đọc từ máy, chưa có mới tải.
+  Future<Uint8List> coverBytes(String url, String referer) async {
+    final file = await _coverFile(url);
+    try {
+      if (await file.exists()) return await file.readAsBytes();
+    } catch (_) {}
+    final bytes = await _download(url, referer: referer);
+    try {
+      await _writeCache(file, bytes);
+    } catch (_) {}
+    return bytes;
+  }
+
+  /// Bỏ ảnh đệm bị hỏng để lần sau tải lại.
+  Future<void> dropCover(String url) async {
+    try {
+      await (await _coverFile(url)).delete();
+    } catch (_) {}
+  }
+
+  Future<File> _savedFile(ExtInfo ext, String what) async {
+    final key =
+        '${ext.id}|${ext.version}|${jsonEncode(ext.userConfig)}|$what';
+    return File('${(await _cacheRoot()).path}/${_hashName(key)}.json');
+  }
+
+  Future<Object?> _readSaved(ExtInfo ext, String what,
+      {Duration maxAge = const Duration(days: 14)}) async {
+    try {
+      final file = await _savedFile(ext, what);
+      if (!await file.exists()) return null;
+      final age = DateTime.now().difference(await file.lastModified());
+      if (age > maxAge) return null;
+      return jsonDecode(await file.readAsString()) as Object?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _keep(ExtInfo ext, String what, Object? data) async {
+    try {
+      await _writeCache(
+          await _savedFile(ext, what), utf8.encode(jsonEncode(data)));
+    } catch (_) {}
+  }
+
+  /// Cài lại tiện ích thì script đổi, bỏ kết quả đã lưu.
+  Future<void> _dropSaved() async {
+    try {
+      await for (final f in (await _cacheRoot()).list()) {
+        if (f is File && f.path.endsWith('.json')) await f.delete();
+      }
+    } catch (_) {}
   }
 
   Future<void> loadRepo(String key, {bool force = false}) async {
@@ -609,6 +702,7 @@ class ExtStore extends ChangeNotifier {
       ..add(saved)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     await _clearBroken(saved.id);
+    await _dropSaved();
     return saved;
   }
 
@@ -694,8 +788,12 @@ class ExtStore extends ChangeNotifier {
     return code;
   }
 
-  Future<Map<String, dynamic>> _run(ExtInfo ext, String script, List<String> args) {
+  /// [stale] trả về true khi người dùng đã chuyển sang chỗ khác: yêu cầu đang
+  /// xếp hàng sẽ được bỏ qua thay vì chạy rồi mới tới lượt yêu cầu mới.
+  Future<Map<String, dynamic>> _run(ExtInfo ext, String script, List<String> args,
+      {bool Function()? stale}) {
     final next = _runQueue.then((_) async {
+      if (stale?.call() == true) throw const ExtError('Đã bỏ qua.');
       final dir = '${(await _root()).path}/${ext.id}';
       final code = await _source(dir, script, {});
       final config = <String, String>{
@@ -753,10 +851,22 @@ class ExtStore extends ChangeNotifier {
 
   Future<List<ExtTab>> tabs(ExtInfo ext, String key) async {
     final r = await _run(ext, _script(ext, key), const []);
-    return [
-      for (final t in (r['data'] as List? ?? []).whereType<Map>())
-        ExtTab('${t['title']}', '${t['input']}', '${t['script']}'),
-    ];
+    final tabs = _tabList(r['data']);
+    if (tabs.isNotEmpty) unawaited(_keep(ext, 'tabs|$key', r['data']));
+    return tabs;
+  }
+
+  List<ExtTab> _tabList(Object? data) => [
+        if (data is List)
+          for (final t in data.whereType<Map>())
+            ExtTab('${t['title']}', '${t['input']}', '${t['script']}'),
+      ];
+
+  /// Danh mục đã lấy trong một ngày gần đây.
+  Future<List<ExtTab>?> savedTabs(ExtInfo ext, String key) async {
+    final tabs = _tabList(await _readSaved(ext, 'tabs|$key',
+        maxAge: const Duration(days: 1)));
+    return tabs.isEmpty ? null : tabs;
   }
 
   ({List<ExtItem> items, String next}) _page(ExtInfo ext, Map<String, dynamic> r) {
@@ -777,15 +887,53 @@ class ExtStore extends ChangeNotifier {
     return (items: items, next: '${r['data2'] ?? ''}');
   }
 
-  Future<({List<ExtItem> items, String next})> list(ExtInfo ext, ExtTab tab, String page) async =>
-      _page(ext, await _run(ext, tab.script, [tab.input, page]));
+  Future<({List<ExtItem> items, String next})> list(
+      ExtInfo ext, ExtTab tab, String page,
+      {bool Function()? stale}) async {
+    final r = await _run(ext, tab.script, [tab.input, page], stale: stale);
+    if (page.isEmpty && (r['data'] as List? ?? []).isNotEmpty) {
+      unawaited(_keep(ext, 'list|${tab.script}|${tab.input}', r));
+    }
+    return _page(ext, r);
+  }
 
-  Future<({List<ExtItem> items, String next})> search(ExtInfo ext, String key, String page) async =>
-      _page(ext, await _run(ext, _script(ext, 'search'), [key, page]));
+  /// Trang đầu của danh mục ở lần xem trước, để hiện ngay trong lúc tải lại.
+  Future<({List<ExtItem> items, String next})?> savedList(
+      ExtInfo ext, ExtTab tab) async {
+    final r = await _readSaved(ext, 'list|${tab.script}|${tab.input}');
+    return r is Map<String, dynamic> ? _page(ext, r) : null;
+  }
 
-  Future<void> detail(ExtInfo ext, ExtItem item) async {
-    final r = await _run(ext, _script(ext, 'detail'), [item.url]);
+  Future<({List<ExtItem> items, String next})> search(
+          ExtInfo ext, String key, String page,
+          {bool Function()? stale}) async =>
+      _page(ext,
+          await _run(ext, _script(ext, 'search'), [key, page], stale: stale));
+
+  Future<void> detail(ExtInfo ext, ExtItem item,
+      {bool Function()? stale}) async {
+    final r =
+        await _run(ext, _script(ext, 'detail'), [item.url], stale: stale);
     final d = r['data'] as Map<String, dynamic>? ?? {};
+    _applyDetail(ext, item, d);
+    if (d.isNotEmpty) unawaited(_keep(ext, 'detail|${item.url}', d));
+  }
+
+  /// Điền lại thông tin truyện đã lấy ở lần xem trước.
+  Future<void> applySavedDetail(ExtInfo ext, ExtItem item) async {
+    final d = await _readSaved(ext, 'detail|${item.url}');
+    if (d is Map<String, dynamic>) _applyDetail(ext, item, d);
+  }
+
+  Future<List<ExtChapter>?> savedToc(ExtInfo ext, ExtItem item) async {
+    final data = await _readSaved(ext, 'toc|${item.url}');
+    if (data is! List || data.isEmpty) return null;
+    return [
+      for (final c in data.whereType<List>()) ExtChapter('${c[0]}', '${c[1]}'),
+    ];
+  }
+
+  void _applyDetail(ExtInfo ext, ExtItem item, Map<String, dynamic> d) {
     final host = '${d['host'] ?? ext.source}';
     String pick(String key, String old) {
       final v = '${d[key] ?? ''}'.trim();
@@ -800,7 +948,8 @@ class ExtStore extends ChangeNotifier {
 
   Future<List<ExtChapter>> toc(ExtInfo ext, ExtItem item,
       {void Function(int page, int pages, int found)? onPage,
-      bool Function()? stop}) async {
+      bool Function()? stop,
+      bool ahead = false}) async {
     var pages = [item.url];
     if (ext.scripts['page'] != null) {
       final r = await _run(ext, _script(ext, 'page'), [item.url]);
@@ -808,14 +957,29 @@ class ExtStore extends ChangeNotifier {
     }
     final out = <ExtChapter>[];
     final seen = <String>{};
+    var cut = false;
     for (var i = 0; i < pages.length; i++) {
-      if (stop?.call() == true) break;
+      if (stop?.call() == true) {
+        cut = true;
+        break;
+      }
+      // Mục lục nhiều trang: gửi trước từng đợt như lúc tải chương.
+      if (ahead && ext.threads > 1 && i > 0 && (i - 1) % ext.threads == 0) {
+        await prefetch(
+            ext, pages.sublist(i, math.min(pages.length, i + ext.threads)),
+            stop: stop);
+      }
       final r = await _run(ext, _script(ext, 'toc'), [pages[i]]);
       for (final m in (r['data'] as List? ?? []).whereType<Map>()) {
         final url = joinExtUrl('${m['url'] ?? ''}', '${m['host'] ?? ext.source}');
         if (url.isNotEmpty && seen.add(url)) out.add(ExtChapter('${m['name'] ?? ''}'.trim(), url));
       }
       onPage?.call(i + 1, pages.length, out.length);
+    }
+    if (!cut && out.isNotEmpty) {
+      unawaited(_keep(ext, 'toc|${item.url}', [
+        for (final c in out) [c.title, c.url],
+      ]));
     }
     return out;
   }
@@ -898,7 +1062,7 @@ class ExtStore extends ChangeNotifier {
     BackgroundKeeper.set('ext', true);
     notifyListeners();
     try {
-      final list = await toc(j.ext, j.item, stop: () => job != j,
+      final list = await toc(j.ext, j.item, ahead: true, stop: () => job != j,
           onPage: (page, pages, found) {
         if (job != j) return;
         j
