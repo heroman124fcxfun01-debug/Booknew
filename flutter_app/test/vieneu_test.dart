@@ -81,6 +81,18 @@ void main() {
       final spelled = phonemizer.phonemize('xqz');
       expect(spelled.split(' ').length, 3);
     });
+
+    test('từ chia đuôi mà từ điển thiếu thì lấy gốc nối âm đuôi', () {
+      expect(phonemizer.phonemize('zephyrness'), '${dict['zephyr']}nəs');
+    });
+
+    test('chữ viết tắt tiếng Anh đọc từng chữ cái', () {
+      final ai = phonemizer.phonemize('AI');
+      expect(ai.split(' ').length, 2);
+      expect(ai.endsWith('ˈaɪ'), isTrue);
+      // Viết thường vẫn là từ thường.
+      expect(phonemizer.phonemize('ai'), vietnamese('ai'));
+    });
   });
 
   test('câu quá dài không xé đôi từ ghép, xuống dòng giữa câu không ngắt', () {

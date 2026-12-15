@@ -93,8 +93,133 @@ class Phonemizer {
     }
     final en = _english[lower];
     if (en != null) return en;
-    // Từ lạ (tên riêng, từ ghép): ghép từ những từ quen, không được thì đánh vần.
-    return _compound(lower) ?? _spell(lower);
+    // Từ lạ: bỏ đuôi (-s, -ed, -ing…), ghép từ những từ quen, không được thì đánh vần.
+    return _inflected(lower) ?? _compound(lower) ?? _spell(lower);
+  }
+
+  String? _stem(String stem, [List<String> extra = const ['']]) {
+    for (final e in extra) {
+      final ipa = _english[stem + e];
+      if (ipa != null) return ipa;
+    }
+    return null;
+  }
+
+  /// Từ chia đuôi mà từ điển chưa có: lấy gốc rồi nối âm đuôi.
+  String? _inflected(String w) {
+    if (!_ascii(w)) return null;
+    String? doubled(String stem) => stem.length >= 3 &&
+            stem[stem.length - 1] == stem[stem.length - 2]
+        ? _stem(stem.substring(0, stem.length - 1))
+        : null;
+    String? y(String stem) =>
+        stem.endsWith('i') && stem.length > 2
+            ? _stem('${stem.substring(0, stem.length - 1)}y')
+            : null;
+    String cut(int n) => w.substring(0, w.length - n);
+
+    String? base;
+    if (w.endsWith('ies') && w.length > 4) {
+      base = _stem('${cut(3)}y');
+      if (base != null) return '${base}z';
+    }
+    if (w.endsWith('es') && w.length > 3) {
+      base = _stem(cut(2), ['', 'e']);
+      if (base != null) return _plural(base);
+    }
+    if (w.endsWith('s') && !w.endsWith('ss') && w.length > 2) {
+      base = _stem(cut(1));
+      if (base != null) return _plural(base);
+    }
+    if (w.endsWith('ied') && w.length > 4) {
+      base = _stem('${cut(3)}y');
+      if (base != null) return '${base}d';
+    }
+    if (w.endsWith('ed') && w.length > 3) {
+      base = _stem(cut(2), ['', 'e']) ?? doubled(cut(2));
+      if (base != null) return _past(base);
+    }
+    if (w.endsWith('ing') && w.length > 4) {
+      base = _stem(cut(3), ['', 'e']) ?? doubled(cut(3));
+      if (base != null) return '${base}ɪŋ';
+    }
+    if (w.endsWith('er') && w.length > 4) {
+      base = _stem(cut(2), ['', 'e']) ?? y(cut(2)) ?? doubled(cut(2));
+      if (base != null) return '${base}ɚ';
+    }
+    if (w.endsWith('est') && w.length > 4) {
+      base = _stem(cut(3), ['', 'e']) ?? y(cut(3));
+      if (base != null) return '${base}əst';
+    }
+    if (w.endsWith('ly') && w.length > 4) {
+      base = _stem(cut(2)) ?? y(cut(2));
+      if (base != null) return '${base}li';
+    }
+    if (w.endsWith('ness') && w.length > 5) {
+      base = _stem(cut(4)) ?? y(cut(4));
+      if (base != null) return '${base}nəs';
+    }
+    if (w.endsWith('ment') && w.length > 5) {
+      base = _stem(cut(4));
+      if (base != null) return '${base}mənt';
+    }
+    if (w.endsWith('ful') && w.length > 4) {
+      base = _stem(cut(3));
+      if (base != null) return '${base}fəl';
+    }
+    if (w.endsWith('less') && w.length > 5) {
+      base = _stem(cut(4));
+      if (base != null) return '${base}ləs';
+    }
+    return null;
+  }
+
+  static String _plural(String ipa) {
+    if (ipa.isEmpty) return 's';
+    final last = ipa[ipa.length - 1];
+    if ('szʃʒ'.contains(last) || ipa.endsWith('tʃ') || ipa.endsWith('dʒ')) {
+      return '${ipa}ɪz';
+    }
+    return 'ptkfθ'.contains(last) ? '${ipa}s' : '${ipa}z';
+  }
+
+  static String _past(String ipa) {
+    if (ipa.isEmpty) return 'd';
+    final last = ipa[ipa.length - 1];
+    if (last == 't' || last == 'd') return '${ipa}ɪd';
+    if ('pkfsʃθ'.contains(last) || ipa.endsWith('tʃ')) return '${ipa}t';
+    return '${ipa}d';
+  }
+
+  /// Chữ viết tắt tiếng Anh đọc từng chữ cái (AI, API, CEO, PDF…).
+  static const _acronyms = {
+    'AI', 'IT', 'US', 'UK', 'ID', 'IP', 'PC', 'CD', 'DVD', 'CI', 'USB', 'GPS',
+    'SUV', 'CEO', 'CFO', 'CTO', 'FBI', 'CIA', 'NBA', 'DJ', 'IQ', 'EQ', 'MV',
+    'EP', 'SEO', 'AM', 'PM', 'NY', 'HP', 'MIT', 'UCLA', 'NYU', 'USC', 'RMIT',
+    'NUS', 'NTU', 'ANU', 'LSE', 'UN', 'IMF', 'WB', 'ADB', 'OECD', 'UNDP',
+    'UNHCR', 'ILO', 'IAEA', 'IBM', 'BMW', 'LG', 'MSI', 'AMD', 'TSMC', 'VW',
+    'GM', 'BBC', 'CNN', 'HBO', 'MTV', 'ESPN', 'NFL', 'MLB', 'UFC', 'PSG',
+    'HSBC', 'ANZ', 'UOB', 'DBS', 'KFC', 'API', 'SDK', 'CPU', 'GPU', 'SSD',
+    'HDD', 'OS', 'SSL', 'HTTP', 'HTTPS', 'HTML', 'CSS', 'SQL', 'XML', 'DNS',
+    'LAN', 'HDMI', 'UI', 'UX', 'NFC', 'VR', 'AR', 'GPT', 'LLM', 'OCR', 'SMS',
+    'MMS', 'CMS', 'CRM', 'ERP', 'KPI', 'OKR', 'IPO', 'NDA', 'MOU', 'SME', 'CV',
+    'MBA', 'ROE', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'PDF', 'URL', 'VPN',
+    'TTS', 'ASR', 'CNC', 'PCR', 'LCD', 'RGB', 'IPS', 'VGA', 'FPS', 'FTP', 'MRI',
+    'ECG', 'EEG', 'ICU', 'BMI', 'IVF', 'HPV', 'CPI', 'FDI', 'ODA', 'FTA', 'ETF',
+    'ROA', 'EPS', 'AQI', 'CTR', 'ROAS', 'ML', 'DB', 'RTX', 'LSTM', 'RNN', 'NLP',
+    'TPU', 'SLM', 'WER', 'CER', 'VAE', 'LGBT', 'OEM', 'ODM', 'SOP', 'VIP', 'DNA',
+    'OK', //
+  };
+
+  String _acronym(String upper) {
+    final names = [for (final c in upper.split('')) _letterNames[c.toLowerCase()]]
+        .whereType<String>()
+        .toList();
+    // Chữ cuối nhấn chính, các chữ trước nhấn phụ.
+    return [
+      for (var i = 0; i < names.length; i++)
+        i == names.length - 1 ? names[i] : names[i].replaceAll('ˈ', 'ˌ'),
+    ].join(' ');
   }
 
   /// "fireball" -> "fire" + "ball" khi từ điển không có sẵn cả từ.
@@ -249,9 +374,8 @@ class Phonemizer {
   }
 
   String phonemize(String normalized) {
-    final words = [
-      for (final m in _token.allMatches(normalized)) m[0]!.toLowerCase()
-    ];
+    final raw = [for (final m in _token.allMatches(normalized)) m[0]!];
+    final words = [for (final w in raw) w.toLowerCase()];
     final english = _englishContext(words);
     final pauses = _pauses(words);
     final out = StringBuffer();
@@ -261,7 +385,11 @@ class Phonemizer {
         if (out.isNotEmpty) out.write(t == ';' || t == ':' ? ',' : t);
         continue;
       }
-      final ipa = english.contains(i) ? _english[t]! : _word(t);
+      final ipa = _acronyms.contains(raw[i])
+          ? _acronym(raw[i])
+          : english.contains(i)
+              ? _english[t]!
+              : _word(t);
       if (ipa.isEmpty) continue;
       if (out.isNotEmpty) out.write(' ');
       out.write(ipa);
