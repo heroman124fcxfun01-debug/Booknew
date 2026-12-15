@@ -15,6 +15,7 @@ import 'pdf_text.dart';
 import 'book_parsers.dart';
 import 'book_converter.dart';
 import 'comic_archive.dart';
+import 'book_cover_extract.dart';
 
 /// Ghi từng chương ra tệp (chạy ở luồng phụ).
 void _writeChapters(
@@ -92,6 +93,28 @@ class LibraryRepository {
   Future<File> _indexFile() async {
     final root = await _rootDir();
     return File('${root.path}/library_index.json');
+  }
+
+  /// Lấy bìa cho những sách đã nhập trước khi app biết đọc bìa. Chỉ làm một
+  /// lần, bỏ qua sách người dùng đã tự chọn mẫu bìa. Trả về id -> ảnh bìa.
+  Future<Map<String, String>> findMissingCovers(List<LibraryBook> books) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('cover_backfill_v1') ?? false) return const {};
+    final found = <String, String>{};
+    for (final book in books) {
+      final path = book.sourceFilePath;
+      if (book.coverPath != null || path == null) continue;
+      if (book.coverTemplateKey !=
+          BookCoverTemplate.forTitle(book.title).keyName) {
+        continue;
+      }
+      if (!await File(path).exists()) continue;
+      final cover = await extractBookCover(
+          path.split('.').last, path, (await _bookDir(book.id)).path);
+      if (cover != null) found[book.id] = cover;
+    }
+    await prefs.setBool('cover_backfill_v1', true);
+    return found;
   }
 
   /// Chuyển một tệp đã tải vào thư mục của sách để xóa sách là xóa luôn.
@@ -321,6 +344,11 @@ class LibraryRepository {
       ];
     }
 
+    // Lấy bìa trước khi tệp gốc bị thay bằng EPUB.
+    if (!item.isComic && await archivedFile.exists()) {
+      coverPath = await extractBookCover(ext, archivedFile.path, bookDir.path);
+    }
+
     if (runCleanFilter && readingMode == LibraryBook.readingModeText) {
       chapters = cleanChaptersText(chapters).chapters;
     }
@@ -339,7 +367,8 @@ class LibraryRepository {
     // Chuyển hẳn thành tệp EPUB để đọc, chia sẻ, lưu ra đều là EPUB.
     if (convertToEpub && realText) {
       final epub = await _writeEpub(
-          File('${bookDir.path}/source.epub'), title, author, chapters);
+          File('${bookDir.path}/source.epub'), title, author, chapters,
+          coverPath: coverPath);
       await SourceNames.alias(item.filePath, epub.path);
       if (await archivedFile.exists()) await archivedFile.delete();
       bookFile = epub;
@@ -413,10 +442,11 @@ class LibraryRepository {
   }
 
   Future<File> _writeEpub(File target, String title, String author,
-          List<LibraryChapterContent> chapters) =>
+          List<LibraryChapterContent> chapters, {String? coverPath}) =>
       CleanbookPipeline().buildCleanEpubFile(
         targetFile: target,
-        metadata: CleanbookMetadata(title: title, author: author),
+        metadata: CleanbookMetadata(
+            title: title, author: author, coverPath: coverPath),
         chapters: [
           for (final c in chapters)
             ManualChapterContent(
@@ -440,8 +470,11 @@ class LibraryRepository {
         item.extension.toLowerCase(), File(item.filePath), title,
         onProgress: onProgress, cancelled: cancelled);
     final folder = await Directory.systemTemp.createTemp('booknew_epub');
+    final cover = await extractBookCover(
+        item.extension, item.filePath, folder.path);
     final epub = await _writeEpub(
-        File('${folder.path}/$title.epub'), title, 'Chưa rõ tác giả', chapters);
+        File('${folder.path}/$title.epub'), title, 'Chưa rõ tác giả', chapters,
+        coverPath: cover);
     await SourceNames.alias(item.filePath, epub.path);
     return epub;
   }

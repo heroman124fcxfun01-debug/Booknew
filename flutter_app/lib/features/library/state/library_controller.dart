@@ -117,6 +117,24 @@ class LibraryController extends ChangeNotifier {
     _readerPrefs = await _repo.loadReaderPreferences();
     _initialized = true;
     notifyListeners();
+    unawaited(_fillMissingCovers());
+  }
+
+  Future<void> _fillMissingCovers() async {
+    try {
+      final covers = await _repo.findMissingCovers(List.of(_books));
+      if (covers.isEmpty) return;
+      _books = [
+        for (final b in _books)
+          covers[b.id] != null && b.coverPath == null
+              ? b.copyWith(coverPath: covers[b.id])
+              : b,
+      ];
+      await _persistIndex();
+      notifyListeners();
+    } catch (_) {
+      // Không lấy được thì giữ bìa tự vẽ.
+    }
   }
 
   void clearStatusMessage() {
