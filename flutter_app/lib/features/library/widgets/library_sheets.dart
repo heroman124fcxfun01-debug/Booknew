@@ -9,6 +9,8 @@ void showLibrarySortFilterSheet({
   required ValueChanged<LibraryReadStatusFilter> onStatusChanged,
   required ValueChanged<LibrarySortOption> onSortChanged,
   required ValueChanged<LibraryViewMode> onViewModeChanged,
+  Set<String> selectedTags = const {},
+  ValueChanged<Set<String>>? onTagsChanged,
   VoidCallback? onOpenReaderSettings,
 }) {
   showModalBottomSheet<void>(
@@ -22,10 +24,11 @@ void showLibrarySortFilterSheet({
       var localStatus = statusFilter;
       var localSort = sortOption;
       var localView = viewMode;
+      final localTags = <String>{...selectedTags};
 
       return StatefulBuilder(
         builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -79,6 +82,44 @@ void showLibrarySortFilterSheet({
                     onViewModeChanged(v);
                   },
                 ),
+                if (onTagsChanged != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    localTags.isEmpty
+                        ? 'Tìm theo tag'
+                        : 'Tìm theo tag · ${localTags.length} tag',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 7,
+                    children: [
+                      for (final t in kBookTagChoices)
+                        GestureDetector(
+                          onTap: () {
+                            setModalState(() {
+                              if (!localTags.remove(t)) localTags.add(t);
+                            });
+                            onTagsChanged(Set<String>.of(localTags));
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: neoRaised(
+                              ctx,
+                              radius: 99,
+                              color: localTags.contains(t)
+                                  ? BooknewColors.amberGold
+                                  : null,
+                            ),
+                            child: Text(t, style: const TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 if (onOpenReaderSettings != null) ...[
                   const SizedBox(height: 16),
                   NeoPrimaryButton(

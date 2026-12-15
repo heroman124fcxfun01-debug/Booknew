@@ -52,6 +52,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
   LibraryFilterMode _filterMode = LibraryFilterMode.books;
   LibrarySortOption _sortOption = LibrarySortOption.recent;
   LibraryReadStatusFilter _readStatusFilter = LibraryReadStatusFilter.all;
+  final Set<String> _tagFilter = {};
 
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _collectionSearchController = TextEditingController();
@@ -139,6 +140,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
   List<LibraryBook> _applyStatusAndSort(List<LibraryBook> input) {
     final filtered = input.where((b) {
+      if (_tagFilter.isNotEmpty && !b.tags.any(_tagFilter.contains)) return false;
       final pct = b.progressPercent;
       switch (_readStatusFilter) {
         case LibraryReadStatusFilter.all:
@@ -936,6 +938,12 @@ filled: false,
               onStatusChanged: (v) => setState(() => _readStatusFilter = v),
               onSortChanged: (v) => setState(() => _sortOption = v),
               onViewModeChanged: widget.controller.setViewMode,
+              selectedTags: _tagFilter,
+              onTagsChanged: (t) => setState(() {
+                _tagFilter
+                  ..clear()
+                  ..addAll(t);
+              }),
               onOpenReaderSettings: () => showReaderGeneralSettingsSheet(
                 context: context,
                 controller: widget.controller,
@@ -943,6 +951,7 @@ filled: false,
             ),
             size: 40,
             highlighted: _readStatusFilter != LibraryReadStatusFilter.all ||
+                _tagFilter.isNotEmpty ||
                 _sortOption != LibrarySortOption.recent,
             highlightBg: BooknewColors.amberGold,
             child: Icon(
@@ -1118,26 +1127,16 @@ filled: false,
               ],
             ),
           ),
-          const Spacer(),
-          if (_selectedBookIds.isNotEmpty) ...[
-            NeoSurfacePillButton(
-              text: openedCollection != null ? 'Chuyển đi' : 'Sưu tập',
-              height: 30,
-              onTap: () => _openPickCollectionForBooks(
-                _selectedBookIds.toList(),
-                moveFromOpened: openedCollection != null,
-              ),
-            ),
-            const SizedBox(width: 4),
+          if (_selectedBookIds.isNotEmpty)
             GestureDetector(
               onTap: () => _showBulkMenu(context, openedCollection),
               child: const Padding(
-                padding: EdgeInsets.all(5),
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Icon(Icons.more_vert_rounded,
-                    size: 22, color: BooknewColors.neoInkLight),
+                    size: 24, color: BooknewColors.neoInkLight),
               ),
             ),
-          ],
+          const Spacer(),
           TextButton(
             onPressed: _exitMultiSelect,
             style: TextButton.styleFrom(

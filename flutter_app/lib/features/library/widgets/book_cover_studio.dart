@@ -50,7 +50,7 @@ class _BookCoverStudioState extends State<BookCoverStudio> {
   static final _count = BookCoverTemplate.values.length;
   // Bắt đầu ở giữa dải để vuốt được cả hai chiều (vô hạn).
   late final ScrollController _strip = ScrollController(
-    initialScrollOffset: _itemW * _count * 500,
+    initialScrollOffset: _itemW * _count * 40,
   );
 
   @override
@@ -129,6 +129,7 @@ class _BookCoverStudioState extends State<BookCoverStudio> {
           height: 132,
           child: ListView.builder(
             controller: _strip,
+            itemExtent: _itemW,
             scrollDirection: Axis.horizontal,
             itemBuilder: (ctx, i) {
               final t = all[i % _count];
