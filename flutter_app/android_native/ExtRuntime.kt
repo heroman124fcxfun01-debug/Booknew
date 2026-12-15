@@ -1,5 +1,9 @@
 package com.booknew.booknew
 
+// ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-5] =====
+// Chạy tiện ích VBook trong WebView ẩn (kênh booknew/ext).
+// Khi làm iOS phải viết lại bằng Swift, xem GHI_CHU_IOS.md cùng thư mục.
+
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -94,6 +98,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
     private fun hostOf(url: String): String =
         try { URL(url).host.removePrefix("www.") } catch (e: Exception) { "" }
 
+    //region [KOTLIN-IOS-5] Tải trước trang (lệnh prefetch)
     /** Tải trước một trang. Số luồng và khoảng cách do phía Dart điều khiển. */
     fun prefetch(url: String, source: String, result: MethodChannel.Result) {
         val host = hostOf(source)
@@ -110,7 +115,9 @@ class ExtRuntime private constructor(private val activity: Activity) {
             main.post { result.success(null) }
         }
     }
+    //endregion [KOTLIN-IOS-5]
 
+    //region [KOTLIN-IOS-5] Dùng lại trang đã tải trước
     /** Lấy trang đã tải trước, chỉ cho yêu cầu GET không kèm gì riêng. */
     private fun prefetched(req: JSONObject): JSONObject? {
         val plain = req.optString("method", "GET").equals("GET", true) &&
@@ -125,6 +132,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
             null
         }
     }
+    //endregion [KOTLIN-IOS-5]
 
     private fun blocked() =
         WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))

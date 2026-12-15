@@ -51,6 +51,7 @@ class MediaBridge {
   MediaBridge._();
 
   /// Chỉ còn để đưa app ra sau (riêng Android).
+  // [KOTLIN-IOS-1] Gọi mã Kotlin trong MainActivity.kt.
   static const _channel = MethodChannel('booknew/media');
   static final Map<String, _MediaSource> _sources = {};
   static _MediaHandler? _handler;

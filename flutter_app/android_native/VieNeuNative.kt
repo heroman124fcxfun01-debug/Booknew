@@ -1,5 +1,9 @@
 package com.booknew.booknew
 
+// ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-3, 4] =====
+// Tạo giọng VieNeu bằng ONNX Runtime (3) và phát âm thanh (4).
+// Khi làm iOS phải viết lại bằng Swift, xem GHI_CHU_IOS.md cùng thư mục.
+
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -472,6 +476,7 @@ class VieNeuNative(dir: String) {
         private val playEpoch = AtomicInteger()
         private var track: AudioTrack? = null
 
+        //region [KOTLIN-IOS-4] Phát âm thanh liền mạch (kênh booknew/vieneu_audio)
         /** Một luồng âm thanh liền mạch như app cũ: câu sau ghi nối ngay vào câu trước. */
         private fun registerAudio(messenger: BinaryMessenger) {
             MethodChannel(messenger, "booknew/vieneu_audio").setMethodCallHandler { call, result ->
@@ -511,7 +516,9 @@ class VieNeuNative(dir: String) {
                 }
             }
         }
+        //endregion [KOTLIN-IOS-4]
 
+        //region [KOTLIN-IOS-4] AudioTrack
         private fun newTrack(speed: Float): AudioTrack {
             val rate = 48000
             val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -536,7 +543,9 @@ class VieNeuNative(dir: String) {
             if (speed != 1f) created.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
             return created
         }
+        //endregion [KOTLIN-IOS-4]
 
+        //region [KOTLIN-IOS-4] Dừng và giải phóng AudioTrack
         private fun release() {
             playEpoch.incrementAndGet()
             val old = track ?: return
@@ -549,5 +558,6 @@ class VieNeuNative(dir: String) {
             // Đợi lệnh ghi đang dở thoát ra rồi mới giải phóng.
             writer.execute { old.release() }
         }
+        //endregion [KOTLIN-IOS-4]
     }
 }

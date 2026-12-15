@@ -31,6 +31,7 @@ class VieNeuEngine {
 
   /// Android: vòng tạo giọng chạy trong `VieNeuNative.kt`, nhanh hơn hẳn việc
   /// gửi từng bước qua lại Dart. Máy khác (hoặc khi lỗi) dùng bản Dart.
+  // [KOTLIN-IOS-3] Gọi mã Kotlin trong VieNeuNative.kt.
   static const _channel = MethodChannel('booknew/vieneu');
   bool _native = false;
 

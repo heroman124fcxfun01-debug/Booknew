@@ -1,5 +1,9 @@
 package com.booknew.booknew
 
+// ===== MÃ KOTLIN (CHỈ ANDROID) [KOTLIN-IOS-1, 2] =====
+// Đăng ký mọi kênh Kotlin; đưa app ra sau; đổi giọng mẫu sang WAV.
+// Khi làm iOS phải viết lại bằng Swift, xem GHI_CHU_IOS.md cùng thư mục.
+
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -19,11 +23,14 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         VieNeuNative.register(flutterEngine.dartExecutor.binaryMessenger)
         ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        //region [KOTLIN-IOS-1] Đưa app ra sau (kênh booknew/media)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/media")
             .setMethodCallHandler { call, result ->
                 if (call.method == "toBack") moveTaskToBack(true)
                 result.success(null)
             }
+        //endregion [KOTLIN-IOS-1]
+        //region [KOTLIN-IOS-2] Kênh booknew/audio: đổi âm thanh sang WAV
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/audio")
             .setMethodCallHandler { call, result ->
                 if (call.method != "toWav") {
@@ -41,8 +48,10 @@ class MainActivity : AudioServiceActivity() {
                     }
                 }
             }
+        //endregion [KOTLIN-IOS-2]
     }
 
+    //region [KOTLIN-IOS-2] Giải mã MP3/M4A sang WAV
     /** Giải mã MP3/M4A/OGG/FLAC… bằng bộ giải mã có sẵn của máy, lấy tối đa [seconds] giây đầu. */
     private fun toWav(input: String, output: String, seconds: Int) {
         val extractor = MediaExtractor()
@@ -131,4 +140,5 @@ class MainActivity : AudioServiceActivity() {
             extractor.release()
         }
     }
+    //endregion [KOTLIN-IOS-2]
 }

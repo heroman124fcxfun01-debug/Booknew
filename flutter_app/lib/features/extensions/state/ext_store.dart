@@ -286,6 +286,7 @@ class ExtStore extends ChangeNotifier {
   ExtStore._();
   static final ExtStore instance = ExtStore._();
 
+  // [KOTLIN-IOS-5] Gọi mã Kotlin trong ExtRuntime.kt.
   static const _channel = MethodChannel('booknew/ext');
 
   final List<ExtInfo> installed = [];

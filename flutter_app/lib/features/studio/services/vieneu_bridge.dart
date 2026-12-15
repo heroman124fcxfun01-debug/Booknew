@@ -189,6 +189,7 @@ class VieNeuBridge {
     }
     final temp = await getTemporaryDirectory();
     try {
+      // [KOTLIN-IOS-2] Gọi mã Kotlin trong MainActivity.kt.
       final out = await const MethodChannel('booknew/audio')
           .invokeMethod<String>('toWav',
               {'input': path, 'output': '${temp.path}/vieneu_sample.wav'});
@@ -428,6 +429,7 @@ class VieNeuBridge {
   }
 
   /// Luồng âm thanh liền mạch bên Android (null trên máy khác).
+  // [KOTLIN-IOS-4] Gọi mã Kotlin trong VieNeuNative.kt.
   static const _audio = MethodChannel('booknew/vieneu_audio');
 
   static Future<void> _stopStream() async {
