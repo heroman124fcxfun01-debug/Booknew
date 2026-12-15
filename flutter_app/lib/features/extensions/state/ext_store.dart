@@ -553,8 +553,17 @@ class ExtStore extends ChangeNotifier {
       throw ExtError('Chưa hỗ trợ loại tiện ích "$type".');
     }
     final script = package.manifest['script'];
-    if (script is! Map || script['toc'] == null || script['chap'] == null) {
-      throw const ExtError('plugin.json thiếu script "toc" hoặc "chap".');
+    // Điều kiện này được ghi ở nút chấm than (ext_info_dialog.dart).
+    if (script is! Map ||
+        script['detail'] == null ||
+        script['toc'] == null ||
+        script['chap'] == null) {
+      throw const ExtError('plugin.json thiếu script "detail", "toc" hoặc "chap".');
+    }
+    if (script['home'] == null &&
+        script['genre'] == null &&
+        script['search'] == null) {
+      throw const ExtError('plugin.json cần "home", "genre" hoặc "search".');
     }
     for (final file in script.values) {
       if (!package.scripts.containsKey('$file'.split('/').last)) {

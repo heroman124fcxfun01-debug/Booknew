@@ -11,6 +11,7 @@ import '../../library/state/library_controller.dart';
 import '../../library/widgets/library_dialogs.dart';
 import '../../library/widgets/library_view_modes.dart';
 import 'ext_browse_screen.dart';
+import '../widgets/ext_info_dialog.dart';
 import '../widgets/ext_job_dialog.dart';
 import '../state/ext_store.dart';
 import '../widgets/ext_widgets.dart';
@@ -812,6 +813,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
             children: [
               ExtHeader(
                   title: 'Thư viện mở rộng',
+                  titleAction: NeoCircleIconButton(
+                    size: 28,
+                    onTap: () => showExtInfoDialog(context),
+                    child: const Icon(Icons.priority_high_rounded, size: 16),
+                  ),
                   actions: [
                 NeoCircleIconButton(
                   highlighted: _searching,
