@@ -318,7 +318,13 @@ class ExtStore extends ChangeNotifier {
       final meta = File('${entry.path}/meta.json');
       if (!await meta.exists()) continue;
       try {
-        installed.add(ExtInfo.fromJson(jsonDecode(await meta.readAsString()) as Map<String, dynamic>));
+        final json = jsonDecode(await meta.readAsString()) as Map<String, dynamic>;
+        // Biểu tượng của tiện ích tự nhập nằm ngay trong thư mục của nó.
+        final icon = File('${entry.path}/icon.png');
+        if ('${json['id']}'.startsWith('local_') && await icon.exists()) {
+          json['icon'] = icon.path;
+        }
+        installed.add(ExtInfo.fromJson(json));
       } catch (_) {}
     }
     installed.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -463,44 +469,126 @@ class ExtStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> install(ExtInfo info) async {
-    final zip = ZipDecoder().decodeBytes(await _download(info.zipUrl));
-    final files = <String, List<int>>{};
+  /// Mở gói tiện ích VBook (.zip): plugin.json, src/*.js và icon.png. Nhận cả
+  /// gói nén nguyên thư mục.
+  ({Map<String, dynamic> manifest, Map<String, List<int>> scripts, List<int>? icon})
+      _unpack(Uint8List bytes) {
+    final entries = [
+      for (final f in ZipDecoder().decodeBytes(bytes).files)
+        if (f.isFile &&
+            f.size <= 2 * 1024 * 1024 &&
+            !f.name.startsWith('__MACOSX'))
+          f,
+    ];
+    String? prefix;
+    for (final f in entries) {
+      if (f.name != 'plugin.json' && !f.name.endsWith('/plugin.json')) continue;
+      final folder = f.name.substring(0, f.name.length - 'plugin.json'.length);
+      if (prefix == null || folder.length < prefix.length) prefix = folder;
+    }
+    if (prefix == null) throw const ExtError('Gói tiện ích thiếu plugin.json.');
+
     Map<String, dynamic>? manifest;
-    for (final f in zip.files) {
-      if (!f.isFile || f.size > 2 * 1024 * 1024) continue;
-      if (f.name == 'plugin.json') {
-        manifest = jsonDecode(utf8.decode(f.content as List<int>)) as Map<String, dynamic>;
-      } else if (f.name.startsWith('src/') && f.name.endsWith('.js')) {
-        files[f.name.split('/').last] = f.content as List<int>;
+    final scripts = <String, List<int>>{};
+    List<int>? icon;
+    for (final f in entries) {
+      if (f.name == '${prefix}plugin.json') {
+        manifest = jsonDecode(utf8.decode(f.content as List<int>))
+            as Map<String, dynamic>;
+      } else if (f.name.startsWith('${prefix}src/') && f.name.endsWith('.js')) {
+        scripts[f.name.split('/').last] = f.content as List<int>;
+      } else if (f.name == '${prefix}icon.png') {
+        icon = f.content as List<int>;
       }
     }
-    if (manifest == null) throw const ExtError('Gói tiện ích thiếu plugin.json.');
+    return (manifest: manifest!, scripts: scripts, icon: icon);
+  }
+
+  Map<String, dynamic> _metadata(Map<String, dynamic> manifest) {
     final meta = manifest['metadata'] as Map<String, dynamic>? ?? {};
     // Không giải mã gói được tác giả khóa riêng cho app của họ.
     if (meta['encrypt'] == true) {
       throw const ExtError('Tiện ích này bị mã hóa, chỉ chạy trên app VBook.');
     }
+    return meta;
+  }
+
+  Future<void> install(ExtInfo info) async {
+    final package = _unpack(await _download(info.zipUrl));
+    final meta = _metadata(package.manifest);
     final full = ExtInfo.fromJson({
       ...info.toJson(),
       'version': meta['version'] ?? info.version,
       'nsfw': info.nsfw || meta['nsfw'] == true,
-      'scripts': manifest['script'],
-      'config': manifest['config'],
+      'scripts': package.manifest['script'],
+      'config': package.manifest['config'],
       'userConfig': byId(info.id)?.userConfig ?? <String, String>{},
     });
-    final dir = Directory('${(await _root()).path}/${full.id}');
+    await _save(full, package.scripts);
+  }
+
+  /// Cài tiện ích do người dùng tự làm từ tệp .zip trong máy.
+  Future<ExtInfo> importLocal(Uint8List bytes) async {
+    final package = _unpack(bytes);
+    final meta = _metadata(package.manifest);
+    final name = '${meta['name'] ?? ''}'.trim();
+    final source = '${meta['source'] ?? ''}'.trim();
+    if (name.isEmpty || source.isEmpty) {
+      throw const ExtError('plugin.json thiếu "name" hoặc "source".');
+    }
+    final type = '${meta['type'] ?? 'novel'}';
+    if (!_readableTypes.contains(type)) {
+      throw ExtError('Chưa hỗ trợ loại tiện ích "$type".');
+    }
+    final script = package.manifest['script'];
+    if (script is! Map || script['toc'] == null || script['chap'] == null) {
+      throw const ExtError('plugin.json thiếu script "toc" hoặc "chap".');
+    }
+    for (final file in script.values) {
+      if (!package.scripts.containsKey('$file'.split('/').last)) {
+        throw ExtError('Gói thiếu tệp src/$file');
+      }
+    }
+    // Nhập lại cùng tên và nguồn thì ghi đè bản cũ, giữ cài đặt.
+    final id = 'local_${_hashName('$name|$source')}';
+    final info = ExtInfo.fromJson({
+      ...meta,
+      'id': id,
+      'name': name,
+      'source': source,
+      'type': type,
+      'icon': '',
+      'nsfw': meta['nsfw'] == true || _adultHint.hasMatch('$name $source'),
+      'zipUrl': '',
+      'scripts': script,
+      'config': package.manifest['config'],
+      'userConfig': byId(id)?.userConfig ?? <String, String>{},
+    });
+    return _save(info, package.scripts, icon: package.icon);
+  }
+
+  Future<ExtInfo> _save(ExtInfo info, Map<String, List<int>> scripts,
+      {List<int>? icon}) async {
+    final dir = Directory('${(await _root()).path}/${info.id}');
     if (await dir.exists()) await dir.delete(recursive: true);
     await Directory('${dir.path}/src').create(recursive: true);
-    for (final e in files.entries) {
+    for (final e in scripts.entries) {
       await File('${dir.path}/src/${e.key}').writeAsBytes(e.value);
     }
-    await File('${dir.path}/meta.json').writeAsString(jsonEncode(full.toJson()));
+    var saved = info;
+    if (icon != null) {
+      final file = File('${dir.path}/icon.png');
+      await file.writeAsBytes(icon);
+      saved = ExtInfo.fromJson({...info.toJson(), 'icon': file.path});
+    }
+    await File('${dir.path}/meta.json')
+        .writeAsString(jsonEncode(saved.toJson()));
     installed
-      ..removeWhere((e) => e.id == full.id)
-      ..add(full)
+      ..removeWhere((e) => e.id == saved.id)
+      ..add(saved)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    await _clearBroken(full.id);
+    await _clearBroken(saved.id);
+    return saved;
   }
 
   Future<void> saveConfig(ExtInfo ext) async {

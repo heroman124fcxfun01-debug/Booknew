@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -96,6 +99,74 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
             : 'Đã quét ${store.checkDone} nguồn, ${bad.length} nguồn đang lỗi.');
   }
 
+  void _openSettings() {
+    showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) {
+        Widget item(IconData icon, String label, String hint,
+                VoidCallback onTap) =>
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: Icon(icon),
+              title: Text(label,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w800)),
+              subtitle: Text(hint, style: const TextStyle(fontSize: 11.5)),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                onTap();
+              },
+              ),
+            );
+        return Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Cài đặt',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              item(
+                  Icons.health_and_safety_outlined,
+                  store.checking ? 'Dừng kiểm tra' : 'Kiểm tra nguồn',
+                  'Quét các nguồn đã cài, đánh dấu đỏ nguồn lỗi',
+                  _checkSources),
+              item(Icons.add_link_rounded, 'Thêm nguồn', 'Sẽ bổ sung sau',
+                  () => extToast(context, 'Mục này sẽ bổ sung sau.')),
+              item(Icons.file_upload_outlined, 'Nhập macro',
+                  'Cài tiện ích tự làm từ tệp .zip', _importMacro),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _importMacro() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.any);
+    final file = picked?.files.single;
+    final path = file?.path;
+    if (file == null || path == null || !mounted) return;
+    if (!file.name.toLowerCase().endsWith('.zip') ||
+        file.size > 10 * 1024 * 1024) {
+      extToast(context, 'Hãy chọn tệp .zip của tiện ích (dưới 10 MB).');
+      return;
+    }
+    try {
+      final info = await store.importLocal(await File(path).readAsBytes());
+      if (!mounted) return;
+      _switchTab(0);
+      extToast(context, 'Đã cài ${info.name}');
+    } catch (e) {
+      if (mounted) {
+        extToast(context, e is ExtError ? e : 'Không nhập được tệp này: $e');
+      }
+    }
+  }
+
   Widget _redMark(String reason) => IconButton(
         tooltip: reason,
         visualDensity: VisualDensity.compact,
@@ -171,8 +242,38 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(ext.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-            Text('${ext.source} · bản ${ext.version}', style: const TextStyle(fontSize: 11.5)),
+            Row(
+              children: [
+                ExtImage(ext.icon, width: 46, height: 46, radius: 12),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(ext.name,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // Bảng thông tin nguồn; thêm mục mới thì thêm dòng ở [_details].
+            for (final (label, value) in _details(ext))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 88,
+                      child: Text(label,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                    Expanded(
+                      child: SelectableText(value,
+                          style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
             for (final e in inputs) ...[
               const SizedBox(height: 10),
               TextField(
@@ -206,6 +307,24 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         ),
       ),
     );
+  }
+
+  /// Thông tin hiện trong bảng của một nguồn.
+  List<(String, String)> _details(ExtInfo ext) {
+    var origin = 'Tự nhập từ máy';
+    for (final r in kExtRepos) {
+      if (ext.id.startsWith('${r.key}_')) origin = r.name;
+    }
+    return [
+      ('Trang nguồn', ext.source),
+      ('Loại', ext.isComic ? 'Truyện tranh' : 'Truyện chữ'),
+      if (ext.author.isNotEmpty) ('Tác giả', ext.author),
+      ('Phiên bản', '${ext.version}'),
+      if (ext.locale.isNotEmpty) ('Ngôn ngữ', ext.locale),
+      ('Kho', origin),
+      if (ext.nsfw) ('Độ tuổi', '18+'),
+      ('Tình trạng', store.broken[ext.id] ?? 'Chưa phát hiện lỗi'),
+    ];
   }
 
   bool _ofKind(bool comic) =>
@@ -649,12 +768,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
             children: [
               ExtHeader(
                   title: 'Thư viện mở rộng',
-                  titleAction: NeoCircleIconButton(
-                    size: 28,
-                    highlighted: store.checking,
-                    onTap: _checkSources,
-                    child: const Icon(Icons.priority_high_rounded, size: 16),
-                  ),
                   actions: [
                 NeoCircleIconButton(
                   highlighted: _searching,
@@ -663,6 +776,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     if (!_searching) _search.clear();
                   }),
                   child: const Icon(Icons.search_rounded, size: 18),
+                ),
+                NeoCircleIconButton(
+                  highlighted: store.checking,
+                  onTap: _openSettings,
+                  child: const Icon(Icons.settings_rounded, size: 18),
                 ),
               ]),
               if (_searching)
