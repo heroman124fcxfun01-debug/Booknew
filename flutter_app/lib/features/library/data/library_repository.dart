@@ -16,6 +16,16 @@ import 'book_parsers.dart';
 import 'book_converter.dart';
 import 'comic_archive.dart';
 
+/// Ghi từng chương ra tệp (chạy ở luồng phụ).
+void _writeChapters(
+    ({String dir, List<LibraryChapterContent> chapters}) job) {
+  Directory(job.dir).createSync(recursive: true);
+  for (var i = 0; i < job.chapters.length; i++) {
+    File('${job.dir}/chap_${(i + 1).toString().padLeft(4, '0')}.json')
+        .writeAsStringSync(jsonEncode(job.chapters[i].toJson()));
+  }
+}
+
 List<LibraryChapterContent> _readChapters(String path) {
   final chaptersDir = Directory(path);
   if (!chaptersDir.existsSync()) return const [];
@@ -186,14 +196,9 @@ class LibraryRepository {
     List<LibraryChapterContent> chapters,
   ) async {
     final dir = await _bookDir(bookId);
-    final chaptersDir = Directory('${dir.path}/chapters');
-    if (!await chaptersDir.exists()) {
-      await chaptersDir.create(recursive: true);
-    }
-    for (var i = 0; i < chapters.length; i++) {
-      final chapFile = File('${chaptersDir.path}/chap_${(i + 1).toString().padLeft(4, '0')}.json');
-      await chapFile.writeAsString(jsonEncode(chapters[i].toJson()));
-    }
+    // Sách nhiều chương: ghi ở luồng phụ cho giao diện không đứng.
+    await compute(
+        _writeChapters, (dir: '${dir.path}/chapters', chapters: chapters));
   }
 
   Future<List<LibraryChapterContent>> loadBookChapters(String bookId) async {
@@ -254,7 +259,9 @@ class LibraryRepository {
         ),
       ];
     } else if (ext == 'epub' && await archivedFile.exists()) {
-      final parsed = await _parseEpub(archivedFile, fallbackTitle: title);
+      // Giải nén và đọc EPUB ở luồng phụ.
+      final parsed = await compute(
+          _parseEpub, (path: archivedFile.path, title: title));
       title = parsed.title;
       author = parsed.author;
       chapters = parsed.chapters;
@@ -368,21 +375,30 @@ class LibraryRepository {
     ConvertProgress? onProgress,
     bool Function()? cancelled,
   }) async {
-    final List<PdfChapter> parsed;
-    if (ext == 'txt') {
-      final text = decodeBookText(await file.readAsBytes());
-      if (text.trim().isEmpty) throw const FormatException('Tệp không có chữ.');
-      return _splitPlainTextIntoChapters(text, fallbackTitle: title);
-    } else if (ext == 'pdf') {
-      parsed = pdfPagesToChapters(
-          await readPdfPageTexts(file.path,
-              onProgress: onProgress, cancelled: cancelled),
-          title);
-    } else if (ext == 'fb2') {
-      parsed = parseFb2(await file.readAsBytes(), title);
-    } else {
-      parsed = parseMobi(await file.readAsBytes(), title);
+    if (ext != 'pdf') {
+      return compute(
+          _readPlainBook, (ext: ext, path: file.path, title: title));
     }
+    return _numbered(pdfPagesToChapters(
+        await readPdfPageTexts(file.path,
+            onProgress: onProgress, cancelled: cancelled),
+        title));
+  }
+
+  static List<LibraryChapterContent> _readPlainBook(
+      ({String ext, String path, String title}) job) {
+    final bytes = File(job.path).readAsBytesSync();
+    if (job.ext == 'txt') {
+      final text = decodeBookText(bytes);
+      if (text.trim().isEmpty) throw const FormatException('Tệp không có chữ.');
+      return _splitPlainTextIntoChapters(text, fallbackTitle: job.title);
+    }
+    return _numbered(job.ext == 'fb2'
+        ? parseFb2(bytes, job.title)
+        : parseMobi(bytes, job.title));
+  }
+
+  static List<LibraryChapterContent> _numbered(List<PdfChapter> parsed) {
     if (parsed.isEmpty) {
       throw const FormatException('Không lấy được chữ từ tệp này.');
     }
@@ -532,9 +548,10 @@ class LibraryRepository {
     return (chapters: cleaned, fixCount: fixes);
   }
 
-  Future<_ParsedEpub> _parseEpub(File epubFile, {required String fallbackTitle}) async {
+  static _ParsedEpub _parseEpub(({String path, String title}) job) {
+    final fallbackTitle = job.title;
     try {
-      final bytes = await epubFile.readAsBytes();
+      final bytes = File(job.path).readAsBytesSync();
       final archive = ZipDecoder().decodeBytes(bytes);
 
       String title = fallbackTitle;
@@ -593,7 +610,7 @@ class LibraryRepository {
     }
   }
 
-  List<String> _extractParagraphsFromHtml(String html) {
+  static List<String> _extractParagraphsFromHtml(String html) {
     final cleaned = html
         .replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), '')
         .replaceAll(RegExp(r'<style[\s\S]*?</style>', caseSensitive: false), '')
@@ -612,7 +629,7 @@ class LibraryRepository {
         .toList();
   }
 
-  List<LibraryChapterContent> _splitPlainTextIntoChapters(
+  static List<LibraryChapterContent> _splitPlainTextIntoChapters(
     String rawText, {
     required String fallbackTitle,
   }) {
