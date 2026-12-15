@@ -47,7 +47,7 @@ class BookCoverStudio extends StatefulWidget {
 
 class _BookCoverStudioState extends State<BookCoverStudio> {
   static const _itemW = 74.0;
-  static const _count = BookCoverTemplate.values.length;
+  static final _count = BookCoverTemplate.values.length;
   // Bắt đầu ở giữa dải để vuốt được cả hai chiều (vô hạn).
   late final ScrollController _strip = ScrollController(
     initialScrollOffset: _itemW * _count * 500,
