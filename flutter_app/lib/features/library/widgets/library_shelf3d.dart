@@ -177,46 +177,54 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
       // Chừa thêm phía trên cho đèn.
       final shelfH = coverH + 66;
       final pitch = coverW * 0.62;
+      // Còn dư chỗ (như trong bộ sưu tập) thì đặt kệ giữa phần nhìn thấy,
+      // không dính sát mép trên.
+      final visible =
+          box.hasBoundedHeight ? math.max(0.0, box.maxHeight - 112) : 0.0;
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 112),
-        child: Column(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: visible),
+          child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (_) {
-                _pos.stop();
-                _dragStart = _pos.value;
-              },
-              // Kéo chậm thì sách đi theo ngón tay, tối đa một cuốn.
-              onHorizontalDragUpdate: (d) {
-                _pos.value = (_pos.value - d.delta.dx / (coverW * 0.95))
-                    .clamp(_dragStart - 1, _dragStart + 1)
-                    .clamp(-0.4, _last + 0.4);
-              },
-              onHorizontalDragEnd: (d) =>
-                  _release(-(d.primaryVelocity ?? 0), pitch),
-              child: SizedBox(
-                height: shelfH,
-                width: width,
-                child: CustomPaint(
-                  painter: _ShelfPainter(context.neo.isDark, context.neo.inkBorder),
-                  foregroundPainter: _LampPainter(context.neo.isDark),
-                  child: RepaintBoundary(
-                    child: AnimatedBuilder(
-                      animation: _pos,
-                      builder: (context, _) =>
-                          _books(width, coverW, coverH, shelfH),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (_) {
+                  _pos.stop();
+                  _dragStart = _pos.value;
+                },
+                // Kéo chậm thì sách đi theo ngón tay, tối đa một cuốn.
+                onHorizontalDragUpdate: (d) {
+                  _pos.value = (_pos.value - d.delta.dx / (coverW * 0.95))
+                      .clamp(_dragStart - 1, _dragStart + 1)
+                      .clamp(-0.4, _last + 0.4);
+                },
+                onHorizontalDragEnd: (d) =>
+                    _release(-(d.primaryVelocity ?? 0), pitch),
+                child: SizedBox(
+                  height: shelfH,
+                  width: width,
+                  child: CustomPaint(
+                    painter: _ShelfPainter(context.neo.isDark, context.neo.inkBorder),
+                    foregroundPainter: _LampPainter(context.neo.isDark),
+                    child: RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _pos,
+                        builder: (context, _) =>
+                            _books(width, coverW, coverH, shelfH),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            AnimatedBuilder(
-              animation: _pos,
-              builder: (context, _) => _bookFooter(context, widget.books[_active],
-                  _active, widget.books.length, widget.onMenu),
-            ),
+              AnimatedBuilder(
+                animation: _pos,
+                builder: (context, _) => _bookFooter(context, widget.books[_active],
+                    _active, widget.books.length, widget.onMenu),
+              ),
           ],
+          ),
         ),
       );
     });
