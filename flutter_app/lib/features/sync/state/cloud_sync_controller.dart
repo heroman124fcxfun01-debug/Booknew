@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
@@ -10,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
+import '../../extensions/state/ext_store.dart';
 import '../../library/state/library_controller.dart';
 import '../../studio/state/studio_controller.dart';
 import '../../wde/data/wde_html_scraper.dart';
@@ -35,6 +37,9 @@ class CloudSyncController extends ChangeNotifier {
   static const _keyActiveProvider = 'cloud_sync_active_provider_v1';
   static const _keyAutoSyncPos = 'cloud_sync_auto_pos_v1';
   static const _keyLastSyncMillis = 'cloud_sync_last_millis_v1';
+  static const _keyAutoExtShelf = 'cloud_sync_auto_ext_shelf_v1';
+  static const _keyExtShelfMillis = 'cloud_sync_ext_shelf_millis_v1';
+  static const extShelfFileName = 'booknew_ext_shelf.json';
   static const _keyGoogleLabel = 'cloud_sync_google_label_v1';
   static const _keyDropboxLabel = 'cloud_sync_dropbox_label_v1';
   static const _keyWebDavUrl = 'cloud_sync_webdav_url_v1';
@@ -49,6 +54,14 @@ class CloudSyncController extends ChangeNotifier {
 
   bool _autoSyncPosition = true;
   bool get autoSyncPosition => _autoSyncPosition;
+
+  /// Tự lưu tủ truyện của Thư viện mở rộng mỗi khi có thay đổi.
+  bool _autoExtShelf = false;
+  bool get autoExtShelf => _autoExtShelf;
+  int _extShelfAtMillis = 0;
+  int get extShelfAtMillis => _extShelfAtMillis;
+  Timer? _extShelfTimer;
+  bool _extShelfPushing = false;
 
   int _lastSyncAtMillis = 0;
   int get lastSyncAtMillis => _lastSyncAtMillis;
@@ -113,6 +126,9 @@ class CloudSyncController extends ChangeNotifier {
       if (p.name == provName) _activeProvider = p;
     }
     _autoSyncPosition = prefs.getBool(_keyAutoSyncPos) ?? true;
+    _autoExtShelf = prefs.getBool(_keyAutoExtShelf) ?? false;
+    _extShelfAtMillis = prefs.getInt(_keyExtShelfMillis) ?? 0;
+    ExtStore.instance.shelfRevision.addListener(_onExtShelfChanged);
     _lastSyncAtMillis = prefs.getInt(_keyLastSyncMillis) ?? 0;
     _googleAccountLabel = prefs.getString(_keyGoogleLabel) ?? '';
     _dropboxAccountLabel = prefs.getString(_keyDropboxLabel) ?? '';
@@ -152,6 +168,8 @@ class CloudSyncController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyActiveProvider, _activeProvider.name);
     await prefs.setBool(_keyAutoSyncPos, _autoSyncPosition);
+    await prefs.setBool(_keyAutoExtShelf, _autoExtShelf);
+    await prefs.setInt(_keyExtShelfMillis, _extShelfAtMillis);
     await prefs.setInt(_keyLastSyncMillis, _lastSyncAtMillis);
     await prefs.setString(_keyGoogleLabel, _googleAccountLabel);
     await prefs.setString(_keyDropboxLabel, _dropboxAccountLabel);
@@ -169,6 +187,241 @@ class CloudSyncController extends ChangeNotifier {
     _autoSyncPosition = enabled;
     notifyListeners();
     await _persistMeta();
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // THƯ VIỆN MỞ RỘNG: lưu / khôi phục tủ truyện
+  // ---------------------------------------------------------------------------
+
+  @override
+  void dispose() {
+    _extShelfTimer?.cancel();
+    ExtStore.instance.shelfRevision.removeListener(_onExtShelfChanged);
+    super.dispose();
+  }
+
+  Future<void> setAutoExtShelf(bool enabled) async {
+    _autoExtShelf = enabled;
+    notifyListeners();
+    await _persistMeta();
+    if (!enabled) {
+      _extShelfTimer?.cancel();
+      return;
+    }
+    if (!isActiveProviderConnected) {
+      _toast('Hãy kết nối ${_activeProvider.displayName} để tự lưu thư viện mở rộng');
+      return;
+    }
+    await saveExtShelfToCloud();
+  }
+
+  void _onExtShelfChanged() {
+    if (!_autoExtShelf || !isActiveProviderConnected) return;
+    _extShelfTimer?.cancel();
+    // Gom các thay đổi liên tiếp (đang đọc cũng lưu tiến độ liên tục).
+    _extShelfTimer = Timer(const Duration(seconds: 20),
+        () => unawaited(saveExtShelfToCloud(silent: true)));
+  }
+
+  /// Đẩy tủ truyện lên đám mây. [silent]: chạy ngầm, không hiện báo.
+  Future<void> saveExtShelfToCloud({bool silent = false}) async {
+    if (!isActiveProviderConnected) {
+      if (!silent) {
+        _toast('Vui lòng kết nối ${_activeProvider.displayName} trước');
+      }
+      return;
+    }
+    if (_extShelfPushing) return;
+    final store = ExtStore.instance;
+    await store.load();
+    // Tủ trống (vừa cài lại) mà ghi đè thì mất bản đã lưu: không làm.
+    if (store.savedShelfCount == 0) {
+      if (!silent) {
+        _toast('Tủ truyện đang trống nên không ghi đè bản đã lưu. Bấm Khôi phục để lấy lại.');
+      }
+      return;
+    }
+    _extShelfPushing = true;
+    if (!silent) {
+      _isBusy = true;
+      _busyMessage = 'Đang lưu thư viện mở rộng lên ${_activeProvider.displayName}…';
+      notifyListeners();
+    }
+    try {
+      final bytes = utf8.encode(jsonEncode(store.shelfBackup()));
+      await _cloudPut(extShelfFileName, bytes, 'application/json');
+      _extShelfAtMillis = DateTime.now().millisecondsSinceEpoch;
+      await _persistMeta();
+      if (!silent) {
+        _toast('Đã lưu ${store.savedShelfCount} truyện của thư viện mở rộng lên ${_activeProvider.displayName}');
+      }
+    } catch (e) {
+      if (!silent) _toast('Không lưu được thư viện mở rộng: $e');
+    } finally {
+      _extShelfPushing = false;
+      if (!silent) {
+        _isBusy = false;
+        _busyMessage = '';
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Lấy tủ truyện từ đám mây về, gộp vào tủ hiện tại (giữ tiến độ xa hơn).
+  Future<void> loadExtShelfFromCloud() async {
+    if (!isActiveProviderConnected) {
+      _toast('Vui lòng kết nối ${_activeProvider.displayName} trước');
+      return;
+    }
+    _isBusy = true;
+    _busyMessage = 'Đang lấy thư viện mở rộng từ ${_activeProvider.displayName}…';
+    notifyListeners();
+    try {
+      final bytes = await _cloudGet(extShelfFileName);
+      if (bytes == null) {
+        _toast('Chưa có bản lưu thư viện mở rộng trên ${_activeProvider.displayName}');
+        return;
+      }
+      final store = ExtStore.instance;
+      await store.load();
+      final r = await store.mergeShelfBackup(
+          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+      _toast('Đã khôi phục: thêm ${r.added} truyện, cập nhật tiến độ ${r.updated} truyện'
+          '${r.repos > 0 ? ', thêm ${r.repos} kho' : ''}');
+    } catch (e) {
+      _toast('Không khôi phục được: ${e is ExtError ? e.message : e}');
+    } finally {
+      _isBusy = false;
+      _busyMessage = '';
+      notifyListeners();
+    }
+  }
+
+  Map<String, String> get _googleAuth =>
+      {'Authorization': 'Bearer $_googleAccessToken'};
+
+  String get _webDavAuth =>
+      'Basic ${base64Encode(utf8.encode('$_webDavUsername:$_webDavPassword'))}';
+
+  Future<String?> _driveFindId(String name) async {
+    final q = Uri.encodeQueryComponent("name='$name' and trashed=false");
+    final resp = await http
+        .get(
+            Uri.parse(
+                'https://www.googleapis.com/drive/v3/files?q=$q&fields=files(id)&orderBy=modifiedTime%20desc'),
+            headers: _googleAuth)
+        .timeout(const Duration(seconds: 15));
+    if (resp.statusCode != 200) {
+      throw Exception('Google Drive tra cứu lỗi (HTTP ${resp.statusCode})');
+    }
+    final files = jsonDecode(resp.body)['files'] as List<dynamic>? ?? const [];
+    return files.isEmpty ? null : (files.first as Map<String, dynamic>)['id'] as String;
+  }
+
+  /// Ghi một tệp có tên cố định lên nhà cung cấp đang chọn (ghi đè nếu đã có).
+  Future<void> _cloudPut(String name, List<int> bytes, String mime) async {
+    const timeout = Duration(seconds: 30);
+    if (_activeProvider == CloudProviderType.webDav) {
+      final resp = await http
+          .put(Uri.parse('$_webDavUrl/$name'),
+              headers: {'Authorization': _webDavAuth, 'Content-Type': mime},
+              body: bytes)
+          .timeout(timeout);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        throw Exception('WebDAV lỗi HTTP ${resp.statusCode}');
+      }
+    } else if (_activeProvider == CloudProviderType.dropbox) {
+      final resp = await http
+          .post(Uri.parse('https://content.dropboxapi.com/2/files/upload'),
+              headers: {
+                'Authorization': 'Bearer $_dropboxAccessToken',
+                'Dropbox-API-Arg': jsonEncode(
+                    {'path': '/$rootFolderName/$name', 'mode': 'overwrite'}),
+                'Content-Type': 'application/octet-stream',
+              },
+              body: bytes)
+          .timeout(timeout);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        throw Exception('Dropbox lỗi HTTP ${resp.statusCode}');
+      }
+    } else {
+      final id = await _driveFindId(name);
+      final http.Response resp;
+      if (id != null) {
+        resp = await http
+            .patch(
+                Uri.parse(
+                    'https://www.googleapis.com/upload/drive/v3/files/$id?uploadType=media'),
+                headers: {..._googleAuth, 'Content-Type': mime},
+                body: bytes)
+            .timeout(timeout);
+      } else {
+        final boundary = 'booknew${DateTime.now().microsecondsSinceEpoch}';
+        final body = BytesBuilder()
+          ..add(utf8.encode('--$boundary\r\n'
+              'Content-Type: application/json; charset=UTF-8\r\n\r\n'
+              '${jsonEncode({'name': name})}\r\n'
+              '--$boundary\r\nContent-Type: $mime\r\n\r\n'))
+          ..add(bytes)
+          ..add(utf8.encode('\r\n--$boundary--'));
+        resp = await http
+            .post(
+                Uri.parse(
+                    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart'),
+                headers: {
+                  ..._googleAuth,
+                  'Content-Type': 'multipart/related; boundary=$boundary',
+                },
+                body: body.takeBytes())
+            .timeout(timeout);
+      }
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        throw Exception('Google Drive lỗi HTTP ${resp.statusCode}');
+      }
+    }
+  }
+
+  /// Đọc tệp theo tên; null nếu chưa có.
+  Future<Uint8List?> _cloudGet(String name) async {
+    const timeout = Duration(seconds: 30);
+    if (_activeProvider == CloudProviderType.webDav) {
+      final resp = await http
+          .get(Uri.parse('$_webDavUrl/$name'),
+              headers: {'Authorization': _webDavAuth})
+          .timeout(timeout);
+      if (resp.statusCode == 404) return null;
+      if (resp.statusCode != 200) {
+        throw Exception('WebDAV lỗi HTTP ${resp.statusCode}');
+      }
+      return resp.bodyBytes;
+    }
+    if (_activeProvider == CloudProviderType.dropbox) {
+      final resp = await http
+          .post(Uri.parse('https://content.dropboxapi.com/2/files/download'),
+              headers: {
+                'Authorization': 'Bearer $_dropboxAccessToken',
+                'Dropbox-API-Arg':
+                    jsonEncode({'path': '/$rootFolderName/$name'}),
+              })
+          .timeout(timeout);
+      if (resp.statusCode == 409) return null;
+      if (resp.statusCode != 200) {
+        throw Exception('Dropbox lỗi HTTP ${resp.statusCode}');
+      }
+      return resp.bodyBytes;
+    }
+    final id = await _driveFindId(name);
+    if (id == null) return null;
+    final resp = await http
+        .get(
+            Uri.parse('https://www.googleapis.com/drive/v3/files/$id?alt=media'),
+            headers: _googleAuth)
+        .timeout(timeout);
+    if (resp.statusCode != 200) {
+      throw Exception('Google Drive lỗi HTTP ${resp.statusCode}');
+    }
+    return resp.bodyBytes;
   }
 
   // ---------------------------------------------------------------------------

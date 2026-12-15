@@ -115,6 +115,15 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
     );
   }
 
+  String _formatExtShelf(int millis) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(millis);
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final dd = dt.day.toString().padLeft(2, '0');
+    final mo = dt.month.toString().padLeft(2, '0');
+    return 'Lưu gần nhất: $hh:$mm • $dd/$mo/${dt.year}';
+  }
+
   String _formatLastSync(int millis) {
     if (millis <= 0) return 'Chưa đồng bộ lần nào';
     final dt = DateTime.fromMillisecondsSinceEpoch(millis);
@@ -589,6 +598,42 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
             onChanged: c.setAutoSyncPosition,
           )),
           const SizedBox(height: 6),
+          NeoTile(child: SwitchListTile.adaptive(
+            dense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 12),
+            title: const Text('Lưu thư viện mở rộng (tự động)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            subtitle: Text(
+                c.extShelfAtMillis > 0
+                    ? _formatExtShelf(c.extShelfAtMillis)
+                    : 'Tủ truyện và tiến độ đọc online, kèm danh sách kho',
+                style: const TextStyle(fontSize: 11)),
+            value: c.autoExtShelf,
+            onChanged: c.setAutoExtShelf,
+          )),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: NeoSurfacePillButton(
+                  text: 'Lưu thư viện mở rộng',
+                  enabled: !c.isBusy && connected,
+                  height: 40,
+                  onTap: () => c.saveExtShelfToCloud(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NeoSurfacePillButton(
+                  text: 'Khôi phục',
+                  enabled: !c.isBusy && connected,
+                  height: 40,
+                  onTap: c.loadExtShelfFromCloud,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           NeoPrimaryButton(
             text: 'Đồng bộ file sách & dữ liệu',
             enabled: !c.isBusy && connected,

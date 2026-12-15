@@ -744,15 +744,17 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
 
   // ------------------------------------------------------------- tủ truyện
 
-  String _sourceName(ExtItem i) => store.byId(i.extId)?.name ?? 'Nguồn đã gỡ';
+  /// Tên nhóm để lọc: mọi truyện mất link gom vào "Nguồn hết hạn".
+  String _sourceName(ExtItem i) =>
+      store.isExpired(i) ? kExpiredSource : store.extOf(i)!.name;
 
   /// Đổi truyện online thành "sách" để dùng chung 5 kiểu xem của Thư viện.
   LibraryBook _asBook(ExtItem i) => LibraryBook(
         id: i.key,
         title: i.title,
         author: i.author.isEmpty ? 'Chưa rõ tác giả' : i.author,
-        sourceType: store.byId(i.extId)?.isComic == true ? 'TRANH' : 'CHỮ',
-        genre: _sourceName(i),
+        sourceType: store.extOf(i)?.isComic == true ? 'TRANH' : 'CHỮ',
+        genre: store.isExpired(i) ? kExpiredSource : _sourceName(i),
         coverPath: store.coverFile(i),
         chapterCount: i.chapterCount,
         addedAtMillis: i.addedAt,
@@ -775,7 +777,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     for (final i in _saved) {
       if (_shelfKind == 'online' && !i.online) continue;
       if (_shelfKind == 'favorite' && !i.favorite) continue;
-      if (!_ofKind(store.byId(i.extId)?.isComic == true)) continue;
+      if (!_ofKind(store.extOf(i)?.isComic == true)) continue;
       if (_shelfSource.isNotEmpty && _sourceName(i) != _shelfSource) continue;
       if (_shelfAuthor.isNotEmpty && i.author != _shelfAuthor) continue;
       if (!_matches('${i.title} ${i.author} ${_sourceName(i)}')) continue;
@@ -806,17 +808,65 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   }
 
   void _openStory(ExtItem i) {
-    final ext = store.byId(i.extId);
-    if (ext == null) {
-      extToast(context, 'Cài lại nguồn của truyện này để đọc.');
+    final ext = store.extOf(i);
+    if (ext == null || store.isExpired(i)) {
+      _lostLinkDialog(i, ext);
       return;
     }
+    _openDetail(ext, i);
+  }
+
+  void _openDetail(ExtInfo ext, ExtItem i) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ExtDetailScreen(ext: ext, item: i, library: widget.library)));
   }
 
+  /// Truyện mất link: báo lỗi nhưng vẫn cho biết đã đọc tới đâu.
+  Future<void> _lostLinkDialog(ExtItem i, ExtInfo? ext) {
+    final read = i.openedAt == 0 && i.chapterIndex == 0
+        ? 'Bạn chưa đọc truyện này.'
+        : 'Bạn đã đọc tới chương ${i.chapterIndex + 1}'
+            '${i.chapterCount > 0 ? '/${i.chapterCount}' : ''}.';
+    final why = ext == null
+        ? 'Nguồn của truyện này đã bị gỡ hoặc chưa cài lại.'
+        : store.broken[ext.id] ?? 'Trang truyện đang lỗi hoặc đã chặn link.';
+    return showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Mất link truyện',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(i.title,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(read, style: const TextStyle(fontSize: 13.5)),
+            const SizedBox(height: 6),
+            Text(why, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 14),
+            if (ext != null) ...[
+              NeoBlockButton(
+                text: 'Vẫn thử mở',
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _openDetail(ext, i);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+            NeoBlockButton(text: 'Đóng', onTap: () => Navigator.of(ctx).pop()),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<NeoMenuItem> _storyMenu(ExtItem i) {
-    final ext = store.byId(i.extId);
+    final ext = store.extOf(i);
     return [
       NeoMenuItem('Mở truyện', Icons.menu_book_rounded, () => _openStory(i)),
       NeoMenuItem(i.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
@@ -864,7 +914,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     final books = _shelfBooks();
     List<String> options(Iterable<String> values) =>
         ['', ...(values.where((v) => v.isNotEmpty).toSet().toList()..sort())];
-    final sources = options(_saved.map(_sourceName));
+    // "Nguồn hết hạn" luôn đứng cuối danh sách nguồn.
+    final sources = [
+      ...options(_saved.map(_sourceName).where((v) => v != kExpiredSource)),
+      if (_saved.any(store.isExpired)) kExpiredSource,
+    ];
     final authors = options(_saved.map((i) => i.author));
     // Giá trị đang lọc có thể vừa biến mất khỏi tủ.
     if (!sources.contains(_shelfSource)) _shelfSource = '';

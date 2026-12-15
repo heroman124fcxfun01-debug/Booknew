@@ -36,4 +36,24 @@ void main() {
     expect(extRepoJsonUrl(''), isNull);
     expect(extRepoJsonUrl('ftp://github.com/a/b'), isNull);
   });
+
+  test('truyện trong tủ giữ tiến độ và cờ mất link khi lưu rồi đọc lại', () {
+    final item = ExtItem(
+      extId: 'khotruyen_cuutruyen',
+      url: 'https://cuutruyen.net/manga/1',
+      title: 'Truyện thử',
+      chapterIndex: 7,
+      chapterCount: 40,
+      favorite: true,
+      linkLost: true,
+    );
+    final back = ExtItem.fromJson(item.toJson());
+    expect(back.key, item.key);
+    expect(back.chapterIndex, 7);
+    expect(back.chapterCount, 40);
+    expect(back.favorite, isTrue);
+    expect(back.linkLost, isTrue);
+    expect(ExtItem.fromJson({...item.toJson()}..remove('linkLost')).linkLost,
+        isFalse);
+  });
 }

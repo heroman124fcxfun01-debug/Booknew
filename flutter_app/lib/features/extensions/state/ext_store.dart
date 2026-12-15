@@ -138,6 +138,7 @@ class ExtItem {
     this.chapterCount = 0,
     this.addedAt = 0,
     this.openedAt = 0,
+    this.linkLost = false,
   });
 
   final String extId;
@@ -152,6 +153,8 @@ class ExtItem {
   int chapterCount;
   int addedAt;
   int openedAt;
+  /// Lần mở gần nhất không đọc được trang truyện (link mất, bị chặn...).
+  bool linkLost;
 
   String get key => '$extId|$url';
 
@@ -167,6 +170,7 @@ class ExtItem {
         'chapterCount': chapterCount,
         'addedAt': addedAt,
         'openedAt': openedAt,
+        'linkLost': linkLost,
       };
 
   factory ExtItem.fromJson(Map<String, dynamic> j) => ExtItem(
@@ -181,8 +185,12 @@ class ExtItem {
         chapterCount: int.tryParse('${j['chapterCount']}') ?? 0,
         addedAt: int.tryParse('${j['addedAt']}') ?? 0,
         openedAt: int.tryParse('${j['openedAt']}') ?? 0,
+        linkLost: j['linkLost'] == true,
       );
 }
+
+/// Tên nhóm gom các truyện mất link hoặc có nguồn hết dùng được.
+const kExpiredSource = 'Nguồn hết hạn';
 
 class ExtTab {
   const ExtTab(this.title, this.input, this.script);
@@ -302,6 +310,8 @@ class ExtStore extends ChangeNotifier {
   static const _channel = MethodChannel('booknew/ext');
 
   final List<ExtInfo> installed = [];
+  /// Tăng mỗi lần tủ truyện được lưu; đồng bộ tự động nghe theo số này.
+  final ValueNotifier<int> shelfRevision = ValueNotifier<int>(0);
   /// Các kho người dùng đang có (mặc định là [kExtRepos], thêm/xóa được).
   final List<ExtRepo> repos = [];
   final Map<String, List<ExtInfo>> repoItems = {};
@@ -461,7 +471,125 @@ class ExtStore extends ChangeNotifier {
           if (i.favorite || i.online) i.toJson(),
       ],
     }));
+    shelfRevision.value++;
     notifyListeners();
+  }
+
+  // ------------------------------------------------ nguồn hết hạn, bản lưu
+
+  /// Nguồn của truyện. Nếu mã nguồn cũ không còn (đổi kho, cài lại), tìm nguồn
+  /// cùng tên thư mục ở kho khác; chỉ nhận khi chỉ có đúng một nguồn như vậy.
+  ExtInfo? extOf(ExtItem i) {
+    final direct = byId(i.extId);
+    if (direct != null) return direct;
+    final cut = i.extId.indexOf('_');
+    if (cut <= 0 || i.extId.startsWith('local_')) return null;
+    final tail = i.extId.substring(cut);
+    ExtInfo? found;
+    for (final e in installed) {
+      final c = e.id.indexOf('_');
+      if (c <= 0 || e.id.startsWith('local_') || e.id.substring(c) != tail) {
+        continue;
+      }
+      if (found != null) return null;
+      found = e;
+    }
+    return found;
+  }
+
+  /// Nguồn đã gỡ, đang bị đánh dấu lỗi, hoặc lần mở gần nhất bị mất link.
+  bool isExpired(ExtItem i) {
+    final ext = extOf(i);
+    return ext == null || broken.containsKey(ext.id) || i.linkLost;
+  }
+
+  /// Ghi nhận mở truyện được hay mất link. Mất mạng thì không tính là mất link.
+  Future<void> markLink(ExtItem item, {required bool lost}) async {
+    if (!shelf.containsKey(item.key) || item.linkLost == lost) return;
+    if (lost && !await ExtHealth(this).online()) return;
+    item.linkLost = lost;
+    await saveShelf();
+  }
+
+  int get savedShelfCount =>
+      shelf.values.where((i) => i.favorite || i.online).length;
+
+  /// Toàn bộ tủ truyện (kèm tiến độ) và danh sách kho, để lưu lên đám mây.
+  Map<String, dynamic> shelfBackup() => {
+        'app': 'booknew-ext-shelf',
+        'version': 1,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'items': [
+          for (final i in shelf.values)
+            if (i.favorite || i.online) i.toJson(),
+        ],
+        'repos': [
+          for (final r in repos) {'key': r.key, 'name': r.name, 'url': r.url}
+        ],
+      };
+
+  /// Gộp bản lưu vào tủ hiện tại, không xóa gì: giữ tiến độ đọc xa hơn.
+  Future<({int added, int updated, int repos})> mergeShelfBackup(
+      Map<String, dynamic> data) async {
+    if (data['app'] != 'booknew-ext-shelf') {
+      throw const ExtError('Tệp này không phải bản lưu thư viện mở rộng.');
+    }
+    var added = 0, updated = 0, addedRepos = 0;
+    for (final raw in data['items'] as List? ?? const []) {
+      if (raw is! Map<String, dynamic>) continue;
+      var remote = ExtItem.fromJson(raw);
+      // Nguồn đã cài lại ở kho khác: đổi sang mã nguồn đang có.
+      final ext = extOf(remote);
+      if (ext != null && ext.id != remote.extId) {
+        remote = ExtItem.fromJson({...remote.toJson(), 'extId': ext.id});
+      }
+      final local = shelf[remote.key];
+      if (local == null) {
+        shelf[remote.key] = remote;
+        added++;
+        continue;
+      }
+      var changed = false;
+      void keep(bool cond, void Function() set) {
+        if (cond) {
+          set();
+          changed = true;
+        }
+      }
+
+      keep(remote.chapterIndex > local.chapterIndex,
+          () => local.chapterIndex = remote.chapterIndex);
+      keep(remote.chapterCount > local.chapterCount,
+          () => local.chapterCount = remote.chapterCount);
+      keep(remote.openedAt > local.openedAt,
+          () => local.openedAt = remote.openedAt);
+      keep(remote.favorite && !local.favorite, () => local.favorite = true);
+      keep(remote.online && !local.online, () => local.online = true);
+      keep(local.cover.isEmpty && remote.cover.isNotEmpty,
+          () => local.cover = remote.cover);
+      keep(local.author.isEmpty && remote.author.isNotEmpty,
+          () => local.author = remote.author);
+      keep(local.addedAt == 0 && remote.addedAt > 0,
+          () => local.addedAt = remote.addedAt);
+      if (changed) updated++;
+    }
+    for (final raw in data['repos'] as List? ?? const []) {
+      if (raw is! Map<String, dynamic>) continue;
+      final url = '${raw['url']}';
+      if (extRepoJsonUrl(url) == null ||
+          repos.any((r) => r.url.toLowerCase() == url.toLowerCase())) {
+        continue;
+      }
+      var key = '${raw['key']}';
+      if (key.isEmpty || key.contains('_') || repos.any((r) => r.key == key)) {
+        key = 'u${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+      }
+      repos.add((key: key, name: '${raw['name']}', url: url));
+      addedRepos++;
+    }
+    if (addedRepos > 0) await _saveRepos();
+    await saveShelf();
+    return (added: added, updated: updated, repos: addedRepos);
   }
 
   /// Nguồn đã cài, mục ghim đứng trước.

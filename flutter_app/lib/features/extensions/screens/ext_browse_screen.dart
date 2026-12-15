@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -333,11 +334,17 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       final chapters = await store.toc(widget.ext, item,
           ahead: true, stop: () => !mounted);
       if (!mounted) return;
-      if (chapters.isEmpty && (_chapters?.isNotEmpty ?? false)) return;
+      if (chapters.isEmpty && (_chapters?.isNotEmpty ?? false)) {
+        unawaited(store.markLink(item, lost: true));
+        return;
+      }
       _fresh = true;
       item.chapterCount = chapters.length;
       setState(() => _chapters = chapters);
+      unawaited(store.markLink(item, lost: false));
     } catch (e) {
+      // Truyện trong tủ mà không mở được: đánh dấu mất link (mất mạng thì không).
+      unawaited(store.markLink(item, lost: true));
       if (mounted) setState(() => _error = '$e');
     }
   }
