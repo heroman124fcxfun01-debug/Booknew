@@ -1,26 +1,5 @@
 import '../../reader/models/reader_models.dart';
 
-enum StudioVoicePreset {
-  ngocHuyen('Ngọc Huyền (Nữ Miền Bắc)', 1.04, 0.50, 'vi-VN'),
-  minhQuan('Minh Quân (Nam Trầm Ấm)', 0.86, 0.48, 'vi-VN'),
-  thaoVy('Thảo Vy (Nữ Miền Nam)', 1.08, 0.52, 'vi-VN'),
-  hoangNam('Hoàng Nam (Kể Chuyện Đêm)', 0.90, 0.45, 'vi-VN'),
-  linhChi('Linh Chi (Nữ Miền Trung)', 1.02, 0.50, 'vi-VN'),
-  emmaUs('Emma US (English Bilingual)', 1.00, 0.50, 'en-US');
-
-  const StudioVoicePreset(
-    this.displayName,
-    this.defaultPitch,
-    this.defaultRate,
-    this.locale,
-  );
-
-  final String displayName;
-  final double defaultPitch;
-  final double defaultRate;
-  final String locale;
-}
-
 enum VieNeuModelPhase {
   notDownloaded,
   downloading,
@@ -169,7 +148,6 @@ class CustomAmbientTrack {
 class StudioSettings {
   const StudioSettings({
     this.ttsEngine = ReaderTtsEngine.systemTts,
-    this.narratorPreset = StudioVoicePreset.ngocHuyen,
     this.selectedDeviceVoiceName,
     this.advancedCustomEnabled = false,
     this.pitch = 1.0,
@@ -186,7 +164,6 @@ class StudioSettings {
   });
 
   final ReaderTtsEngine ttsEngine;
-  final StudioVoicePreset narratorPreset;
   final String? selectedDeviceVoiceName;
   final bool advancedCustomEnabled;
   final double pitch;
@@ -203,7 +180,6 @@ class StudioSettings {
 
   StudioSettings copyWith({
     ReaderTtsEngine? ttsEngine,
-    StudioVoicePreset? narratorPreset,
     String? selectedDeviceVoiceName,
     bool clearDeviceVoice = false,
     bool? advancedCustomEnabled,
@@ -222,7 +198,6 @@ class StudioSettings {
   }) =>
       StudioSettings(
         ttsEngine: ttsEngine ?? this.ttsEngine,
-        narratorPreset: narratorPreset ?? this.narratorPreset,
         selectedDeviceVoiceName: clearDeviceVoice
             ? null
             : (selectedDeviceVoiceName ?? this.selectedDeviceVoiceName),
@@ -246,7 +221,6 @@ class StudioSettings {
 
   Map<String, dynamic> toJson() => {
         'ttsEngine': ttsEngine.name,
-        'narratorPreset': narratorPreset.name,
         'selectedDeviceVoiceName': selectedDeviceVoiceName,
         'advancedCustomEnabled': advancedCustomEnabled,
         'pitch': pitch,
@@ -275,11 +249,6 @@ class StudioSettings {
           ReaderTtsEngine.values,
           j['ttsEngine'] as String?,
           ReaderTtsEngine.systemTts,
-        ),
-        narratorPreset: _enumByName(
-          StudioVoicePreset.values,
-          j['narratorPreset'] as String?,
-          StudioVoicePreset.ngocHuyen,
         ),
         selectedDeviceVoiceName: j['selectedDeviceVoiceName'] as String?,
         advancedCustomEnabled: (j['advancedCustomEnabled'] as bool?) ?? false,

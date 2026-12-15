@@ -168,6 +168,7 @@ class NeoStepper extends StatelessWidget {
     required this.format,
     required this.onChanged,
     this.enabled = true,
+    this.values,
   });
 
   final String label;
@@ -175,15 +176,26 @@ class NeoStepper extends StatelessWidget {
   final double min;
   final double max;
   final double step;
+
+  /// Các mức cho sẵn (tăng dần): có thì +/- nhảy theo mức, không theo [step].
+  final List<double>? values;
   final String Function(double value) format;
   final ValueChanged<double> onChanged;
   final bool enabled;
+
+  double _next(double delta) {
+    final list = values;
+    if (list == null) return (value + delta).clamp(min, max).toDouble();
+    return delta > 0
+        ? list.firstWhere((v) => v > value + 0.001, orElse: () => list.last)
+        : list.lastWhere((v) => v < value - 0.001, orElse: () => list.first);
+  }
 
   @override
   Widget build(BuildContext context) {
     Widget round(IconData icon, double delta) => GestureDetector(
           onTap: enabled
-              ? () => onChanged((value + delta).clamp(min, max).toDouble())
+              ? () => onChanged(_next(delta))
               : null,
           child: Container(
             width: 36,
@@ -291,7 +303,7 @@ class NeoDropdown<T> extends StatelessWidget {
           children: [
             Expanded(
               child: Text(labelOf(v),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: styleOf?.call(v) ?? const TextStyle(fontSize: 14)),
             ),
@@ -306,7 +318,7 @@ class NeoDropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Text(
       labelOf(selected),
-      maxLines: 1,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: (styleOf?.call(selected) ?? const TextStyle()).copyWith(
           fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
@@ -314,8 +326,8 @@ class NeoDropdown<T> extends StatelessWidget {
     return GestureDetector(
       onTap: () => _open(context),
       child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
         decoration: neoRaised(context, radius: 14),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,

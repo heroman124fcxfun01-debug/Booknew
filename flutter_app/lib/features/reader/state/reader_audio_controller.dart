@@ -13,6 +13,7 @@ import '../data/reader_cast.dart';
 import '../models/reader_cast_settings.dart';
 import '../models/reader_models.dart';
 import '../../../core/services/media_bridge.dart';
+import '../../studio/data/system_voices.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
 /// Voice Casting, Sleep Timer, and Ambient Sound Controller for Advanced Reader.
@@ -414,9 +415,7 @@ class ReaderAudioController extends ChangeNotifier {
                 'ja': 'ja-JP'
               }[_settings.targetLanguage] ??
               'vi-VN'
-          : _settings.ttsVoiceProfile.contains('English')
-              ? 'en-US'
-              : 'vi-VN';
+          : 'vi-VN';
       await _tts.setLanguage(lang);
     } catch (_) {}
   }
@@ -509,19 +508,8 @@ class ReaderAudioController extends ChangeNotifier {
     return out;
   }
 
-  /// Giọng offline đã chọn trong Studio, lưu dạng "tên (locale)".
-  Future<void> _applyDeviceVoice() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('booknew_studio_settings_v1');
-      if (raw == null) return;
-      final name = (jsonDecode(raw) as Map)['selectedDeviceVoiceName'];
-      if (name is! String) return;
-      final m = RegExp(r'^(.*) \((.*)\)$').firstMatch(name);
-      if (m == null) return;
-      await _tts.setVoice({'name': m.group(1)!, 'locale': m.group(2)!});
-    } catch (_) {}
-  }
+  /// Danh sách giọng của máy, lấy qua chính bộ đọc đang dùng.
+  Future<List<SystemVoice>> systemVoices() => SystemVoices.load(_tts);
 
   /// Vị trí chữ bắt đầu đọc trong đoạn hiện tại (0 = đầu đoạn).
   int _startChar = 0;
@@ -561,7 +549,9 @@ class ReaderAudioController extends ChangeNotifier {
 
     try {
       await _tts.stop();
-      if (translate == null) await _applyDeviceVoice();
+      if (translate == null) {
+        await SystemVoices.apply(_tts, _settings.ttsVoiceProfile);
+      }
       final spoken = await _spoken(_paragraphs[clamped]);
       if (_disposed || token != _speakToken) return;
       // Bật giọng nhân vật thì đọc lần lượt từng phần để đổi cao độ.

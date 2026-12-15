@@ -28,7 +28,7 @@ Future<void> showReaderAudioSettingsSheet({
             onChanged(next);
           }
 
-          final basePitch = voiceProfilePitch(local.ttsVoiceProfile);
+          const basePitch = 1.0;
           final advanced = local.ttsSpeechRate != 0.5 ||
               (local.ttsPitch - basePitch).abs() > 0.001 ||
               showAdvanced;
@@ -72,13 +72,10 @@ Future<void> showReaderAudioSettingsSheet({
                       await audioController.applyVoiceChange();
                     })
                   else
-                    NeoDropdown<String>(
-                      expand: true,
-                      title: 'Giọng hệ thống',
-                      values: kReaderVoiceProfiles,
+                    _SystemVoicePicker(
+                      controller: audioController,
                       selected: local.ttsVoiceProfile,
-                      labelOf: (v) => v,
-                      onChanged: (v) => emit(withVoiceProfile(local, v)),
+                      onChanged: (key) => emit(withSystemVoice(local, key)),
                     ),
                   const SizedBox(height: 14),
                   if (!vieNeu) Container(
@@ -113,8 +110,9 @@ Future<void> showReaderAudioSettingsSheet({
                           label: 'Tốc độ',
                           value: local.ttsSpeechRate,
                           min: 0.25,
-                          max: 0.95,
+                          max: 1.0,
                           step: 0.05,
+                          values: voiceRates(),
                           format: (v) => '${(v * 2).toStringAsFixed(2)}x',
                           onChanged: (v) =>
                               emit(local.copyWith(ttsSpeechRate: v)),
@@ -371,19 +369,53 @@ class _LabeledSlider extends StatelessWidget {
   }
 }
 
-/// Cao độ gốc của từng giọng hệ thống (cùng bảng với Studio).
-double voiceProfilePitch(String name) {
-  for (final p in StudioVoicePreset.values) {
-    if (p.displayName == name) return p.defaultPitch;
-  }
-  return 1.0;
+/// Đổi giọng máy thì trả cao độ về gốc của giọng đó.
+AdvancedReaderSettings withSystemVoice(
+        AdvancedReaderSettings settings, String key) =>
+    settings.copyWith(ttsVoiceProfile: key, ttsPitch: 1.0);
+
+/// Toàn bộ giọng TTS của máy, đúng tên máy báo.
+class _SystemVoicePicker extends StatefulWidget {
+  const _SystemVoicePicker({
+    required this.controller,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final ReaderAudioController controller;
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SystemVoicePicker> createState() => _SystemVoicePickerState();
 }
 
-/// Chọn giọng hệ thống là đổi cả cao độ, nếu không nghe sẽ y hệt nhau.
-AdvancedReaderSettings withVoiceProfile(
-        AdvancedReaderSettings settings, String name) =>
-    settings.copyWith(
-        ttsVoiceProfile: name, ttsPitch: voiceProfilePitch(name));
+class _SystemVoicePickerState extends State<_SystemVoicePicker> {
+  late final Future<List<SystemVoice>> _voices =
+      widget.controller.systemVoices();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<SystemVoice>>(
+      future: _voices,
+      builder: (context, snapshot) {
+        final labels = {
+          '': SystemVoices.automatic,
+          for (final v in snapshot.data ?? const <SystemVoice>[])
+            v.key: v.label,
+        };
+        return NeoDropdown<String>(
+          expand: true,
+          title: 'Giọng hệ thống (${labels.length - 1})',
+          values: labels.keys.toList(),
+          selected: widget.selected,
+          labelOf: (key) => labels[key] ?? SystemVoices.shortName(key),
+          onChanged: widget.onChanged,
+        );
+      },
+    );
+  }
+}
 
 /// Chọn giọng VieNeu ngay trong trình đọc (đổi là đọc bằng giọng mới ngay).
 class _VieNeuVoicePicker extends StatefulWidget {

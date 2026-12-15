@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../reader/state/reader_audio_session.dart';
 import '../../reader/models/reader_models.dart';
+import '../data/system_voices.dart';
 import '../models/studio_models.dart';
 import '../services/vieneu_bridge.dart';
 
@@ -57,8 +58,8 @@ class StudioController extends ChangeNotifier {
   List<CustomAmbientTrack> get customAmbientTracks =>
       List.unmodifiable(_customAmbientTracks);
 
-  List<String> _deviceVoices = [];
-  List<String> get deviceVoices => List.unmodifiable(_deviceVoices);
+  List<SystemVoice> _deviceVoices = const [];
+  List<SystemVoice> get deviceVoices => _deviceVoices;
 
   String? _activePreviewTag;
   String? get activePreviewTag => _activePreviewTag;
@@ -220,7 +221,7 @@ class StudioController extends ChangeNotifier {
     final reader = await AdvancedReaderSettings.load();
     final synced = reader.copyWith(
           ttsEngine: _settings.ttsEngine,
-          ttsVoiceProfile: _settings.narratorPreset.displayName,
+          ttsVoiceProfile: _settings.selectedDeviceVoiceName ?? '',
           ttsSpeechRate: _settings.speechRate,
           ttsPitch: _settings.pitch,
           ttsParagraphPauseMs: _settings.sentencePauseMs,
@@ -239,13 +240,11 @@ class StudioController extends ChangeNotifier {
 
   /// Trình đọc vừa đổi giọng: Studio nhớ theo để lần lưu sau không ghi đè ngược.
   Future<void> adoptReader(AdvancedReaderSettings reader) async {
-    StudioVoicePreset? preset;
-    for (final p in StudioVoicePreset.values) {
-      if (p.displayName == reader.ttsVoiceProfile) preset = p;
-    }
+    final voice = reader.ttsVoiceProfile;
     _settings = _settings.copyWith(
       ttsEngine: reader.ttsEngine,
-      narratorPreset: preset,
+      selectedDeviceVoiceName: voice.isEmpty ? null : voice,
+      clearDeviceVoice: voice.isEmpty,
       speechRate: reader.ttsSpeechRate,
       pitch: reader.ttsPitch,
       sentencePauseMs: reader.ttsParagraphPauseMs,
@@ -265,25 +264,14 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<void> refreshDeviceVoices() async {
-    try {
-      final raw = await _tts.getVoices;
-      if (raw is List) {
-        final names = <String>[];
-        for (final item in raw) {
-          if (item is Map) {
-            final locale = (item['locale'] ?? '').toString().toLowerCase();
-            final name = (item['name'] ?? '').toString();
-            if (name.isNotEmpty &&
-                (locale.startsWith('vi') || locale.startsWith('en'))) {
-              names.add('$name ($locale)');
-            }
-          }
-        }
-        _deviceVoices = names.take(24).toList();
-        notifyListeners();
-      }
-    } catch (_) {}
+    _deviceVoices = await SystemVoices.load(_tts, refresh: true);
+    notifyListeners();
   }
+
+  /// Chọn giọng của máy (null là tự động); giọng nào cũng bắt đầu ở cao độ gốc.
+  Future<void> selectDeviceVoice(String? key) => updateSettings(key == null
+      ? _settings.copyWith(clearDeviceVoice: true, pitch: 1.0)
+      : _settings.copyWith(selectedDeviceVoiceName: key, pitch: 1.0));
 
   Future<void> updateSettings(StudioSettings next) async {
     final old = _settings;
@@ -301,7 +289,7 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
     if (_activePreviewTag != null &&
         (old.ttsEngine != value.ttsEngine ||
-            old.narratorPreset != value.narratorPreset ||
+            old.selectedDeviceVoiceName != value.selectedDeviceVoiceName ||
             old.selectedVieNeuVoiceId != value.selectedVieNeuVoiceId)) {
       await stopPreview();
     }
@@ -314,8 +302,8 @@ class StudioController extends ChangeNotifier {
 
   Future<void> resetAdvancedDefaults() async {
     await updateSettings(_settings.copyWith(
-      pitch: _settings.narratorPreset.defaultPitch,
-      speechRate: _settings.narratorPreset.defaultRate,
+      pitch: 1.0,
+      speechRate: 0.5,
       sentencePauseMs: 380,
     ));
     _toast('Đã đặt lại thông số giọng về mặc định');
@@ -326,7 +314,6 @@ class StudioController extends ChangeNotifier {
     required String sampleText,
     double? overridePitch,
     double? overrideRate,
-    String? locale,
     String? deviceVoice,
   }) async {
     if (_activePreviewTag == tag) {
@@ -338,18 +325,11 @@ class StudioController extends ChangeNotifier {
     _activePreviewTag = tag;
     notifyListeners();
     try {
-      await _tts.setLanguage(locale ?? _settings.narratorPreset.locale);
-      // Tên lưu dạng "tên (locale)".
-      final voice = deviceVoice ?? _settings.selectedDeviceVoiceName;
-      final m = voice == null
-          ? null
-          : RegExp(r'^(.*) \((.*)\)$').firstMatch(voice);
-      if (m != null) {
-        await _tts.setVoice({'name': m.group(1)!, 'locale': m.group(2)!});
-      }
+      await SystemVoices.apply(
+          _tts, deviceVoice ?? _settings.selectedDeviceVoiceName);
       await _tts.setPitch((overridePitch ?? _settings.pitch).clamp(0.65, 1.55));
       await _tts.setSpeechRate(
-          (overrideRate ?? _settings.speechRate).clamp(0.25, 0.95));
+          (overrideRate ?? _settings.speechRate).clamp(0.25, 1.0));
       await _tts.speak(sampleText);
     } catch (_) {
       _activePreviewTag = null;

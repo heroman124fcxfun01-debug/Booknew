@@ -28,6 +28,7 @@ import '../widgets/reader_page_turn_engine.dart';
 import '../services/translation_service.dart';
 import 'comic_reader_view.dart';
 import '../../settings/widgets/reading_surface.dart';
+import '../../studio/data/system_voices.dart';
 
 part 'book_reader_widgets.dart';
 
@@ -1028,14 +1029,17 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   /// Bấm tên giọng trên viên thuốc: chọn giọng luôn, không qua cài đặt âm thanh.
   Future<void> _pickVoice() async {
     if (_settings.ttsEngine != ReaderTtsEngine.vieNeuTurbo) {
+      final voices = await _audioController.systemVoices();
+      if (!mounted) return;
+      NeoMenuItem item(String key, String label) => NeoMenuItem(
+          label,
+          key == _settings.ttsVoiceProfile
+              ? Icons.check_circle_rounded
+              : Icons.record_voice_over_rounded,
+          () => _updateSettings(withSystemVoice(_settings, key)));
       await showNeoMenu(context, [
-        for (final name in kReaderVoiceProfiles)
-          NeoMenuItem(
-              name,
-              name == _settings.ttsVoiceProfile
-                  ? Icons.check_circle_rounded
-                  : Icons.record_voice_over_rounded,
-              () => _updateSettings(withVoiceProfile(_settings, name))),
+        item('', SystemVoices.automatic),
+        for (final voice in voices) item(voice.key, voice.label),
       ]);
       return;
     }
@@ -1061,7 +1065,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
         ? _voiceName
-        : _settings.ttsVoiceProfile;
+        : SystemVoices.shortName(_settings.ttsVoiceProfile);
     final sleep = audio.remainingSleepSeconds;
 
     Widget round(IconData icon, VoidCallback onTap) => NeoBlockButton(
@@ -1092,16 +1096,14 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
               text: '${(_settings.ttsSpeechRate * 2).toStringAsFixed(2)}x',
               height: 38,
               onTap: () => showNeoMenu(context, [
-                for (final rate in const [
-                  0.375,
-                  0.5,
-                  0.625,
-                  0.75,
-                  0.875,
-                  1.0
-                ])
-                  NeoMenuItem('${(rate * 2).toStringAsFixed(2)}x',
-                      Icons.speed_rounded, () async {
+                for (final rate in voiceRates(
+                    vieNeu:
+                        _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo))
+                  NeoMenuItem(
+                      '${(rate * 2).toStringAsFixed(2)}x',
+                      (rate - _settings.ttsSpeechRate).abs() < 0.001
+                          ? Icons.check_circle_rounded
+                          : Icons.speed_rounded, () async {
                     await _updateSettings(
                         _settings.copyWith(ttsSpeechRate: rate));
                     if (audio.isPlaying) await audio.replay();

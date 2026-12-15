@@ -9,6 +9,7 @@ import '../models/studio_models.dart';
 import '../services/vieneu_bridge.dart';
 import '../state/studio_controller.dart';
 import '../widgets/vieneu_voice_library.dart';
+import '../data/system_voices.dart';
 
 /// Complete Tab 3: Studio Giọng Đọc & Âm Thanh ported from `StudioScreen.kt`.
 class StudioScreen extends StatefulWidget {
@@ -240,6 +241,14 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  String _voiceLabel(StudioController c, String key) {
+    if (key.isEmpty) return SystemVoices.automatic;
+    for (final v in c.deviceVoices) {
+      if (v.key == key) return v.label;
+    }
+    return SystemVoices.shortName(key);
+  }
+
   Widget _voiceRow({
     required String title,
     required String subtitle,
@@ -259,7 +268,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
@@ -329,17 +338,17 @@ class _StudioScreenState extends State<StudioScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: NeoDropdown<StudioVoicePreset>(
+                      child: NeoDropdown<String>(
                         expand: true,
-                        title: 'Giọng hệ thống',
-                        values: StudioVoicePreset.values,
-                        selected: s.narratorPreset,
-                        labelOf: (p) => p.displayName,
-                        onChanged: (v) => c.updateSettings(s.copyWith(
-                          narratorPreset: v,
-                          pitch: advanced ? s.pitch : v.defaultPitch,
-                          speechRate: advanced ? s.speechRate : v.defaultRate,
-                        )),
+                        title: 'Giọng hệ thống (${c.deviceVoices.length})',
+                        values: [
+                          '',
+                          for (final v in c.deviceVoices) v.key,
+                        ],
+                        selected: s.selectedDeviceVoiceName ?? '',
+                        labelOf: (key) => _voiceLabel(c, key),
+                        onChanged: (key) =>
+                            c.selectDeviceVoice(key.isEmpty ? null : key),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -399,10 +408,10 @@ class _StudioScreenState extends State<StudioScreen> {
                         '${(s.speechRate * 2).toStringAsFixed(2)}x',
                         () => c.updateSettings(s.copyWith(
                             speechRate:
-                                (s.speechRate - 0.05).clamp(0.25, 0.95))),
+                                stepVoiceRate(s.speechRate, up: false))),
                         () => c.updateSettings(s.copyWith(
                             speechRate:
-                                (s.speechRate + 0.05).clamp(0.25, 0.95))),
+                                stepVoiceRate(s.speechRate, up: true))),
                       ),
                       _stepper(
                         'Ngắt câu',
@@ -472,23 +481,23 @@ class _StudioScreenState extends State<StudioScreen> {
                 title: 'Tự động (Ưu tiên chất lượng cao)',
                 subtitle: 'Dùng giọng mặc định của máy',
                 selected: s.selectedDeviceVoiceName == null,
-                onSelect: () =>
-                    c.updateSettings(s.copyWith(clearDeviceVoice: true)),
+                onSelect: () => c.selectDeviceVoice(null),
               ),
               for (var i = 0; i < c.deviceVoices.length; i++) ...[
                 const Divider(height: 1),
                 _voiceRow(
-                  title: 'Giọng #${i + 1}',
-                  subtitle: c.deviceVoices[i],
-                  selected: s.selectedDeviceVoiceName == c.deviceVoices[i],
-                  onSelect: () => c.updateSettings(s.copyWith(
-                      selectedDeviceVoiceName: c.deviceVoices[i])),
+                  title: c.deviceVoices[i].name,
+                  subtitle: c.deviceVoices[i].description,
+                  selected:
+                      s.selectedDeviceVoiceName == c.deviceVoices[i].key,
+                  onSelect: () =>
+                      c.selectDeviceVoice(c.deviceVoices[i].key),
                   trailing: NeoCircleIconButton(
                     size: 30,
                     onTap: () => c.toggleVoicePreview(
                       tag: 'device_$i',
                       sampleText: _samplePreviewText,
-                      deviceVoice: c.deviceVoices[i],
+                      deviceVoice: c.deviceVoices[i].key,
                     ),
                     child: Icon(
                         c.activePreviewTag == 'device_$i'
@@ -571,8 +580,9 @@ class _StudioScreenState extends State<StudioScreen> {
                         label: 'Tốc độ AI',
                         format: (v) => '${(v * 2).toStringAsFixed(2)}x',
                         value: s.speechRate,
-                        min: 0.25,
-                        max: 0.90,
+                        min: 0.3,
+                        max: 0.8,
+                        values: voiceRates(vieNeu: true),
                         onChanged: (v) =>
                             c.updateSettings(s.copyWith(speechRate: v)),
                       ),
@@ -932,8 +942,10 @@ class _StudioSlider extends StatelessWidget {
     required this.max,
     required this.onChanged,
     this.format,
+    this.values,
   });
 
+  final List<double>? values;
   final String label;
   final double value;
   final double min;
@@ -950,6 +962,7 @@ class _StudioSlider extends StatelessWidget {
       min: min,
       max: max,
       step: 0.05,
+      values: values,
       format: format ?? (v) => '${(v * 100).round()}%',
       onChanged: onChanged,
     );

@@ -232,7 +232,7 @@ class AdvancedReaderSettings {
     this.translationMode = ReaderTranslationMode.off,
     this.targetLanguage = 'vi',
     this.ttsEngine = ReaderTtsEngine.systemTts,
-    this.ttsVoiceProfile = 'Ngọc Huyền (Nữ Miền Bắc)',
+    this.ttsVoiceProfile = '',
     this.ttsSpeechRate = 0.50,
     this.ttsPitch = 1.0,
     this.ttsParagraphPauseMs = 380,
@@ -263,6 +263,7 @@ class AdvancedReaderSettings {
   final ReaderTranslationMode translationMode;
   final String targetLanguage;
   final ReaderTtsEngine ttsEngine;
+  /// Giọng TTS của máy dạng "tên (locale)", rỗng là tự động.
   final String ttsVoiceProfile;
   final double ttsSpeechRate;
   final double ttsPitch;
@@ -405,6 +406,12 @@ class AdvancedReaderSettings {
     return fallback;
   }
 
+  /// Bản cũ lưu tên giọng tự đặt: coi như "tự động".
+  static String _deviceVoiceKey(String? saved) => saved != null &&
+          RegExp(r' \([a-z]{2,3}([-_][A-Za-z0-9]+)*\)$').hasMatch(saved)
+      ? saved
+      : '';
+
   factory AdvancedReaderSettings.fromJson(Map<String, dynamic> j) =>
       AdvancedReaderSettings(
         theme: _enumByName(
@@ -452,8 +459,7 @@ class AdvancedReaderSettings {
           j['ttsEngine'] as String?,
           ReaderTtsEngine.systemTts,
         ),
-        ttsVoiceProfile:
-            (j['ttsVoiceProfile'] as String?) ?? 'Ngọc Huyền (Nữ Miền Bắc)',
+        ttsVoiceProfile: _deviceVoiceKey(j['ttsVoiceProfile'] as String?),
         ttsSpeechRate: ((j['ttsSpeechRate'] as num?) ?? 0.50).toDouble(),
         ttsPitch: ((j['ttsPitch'] as num?) ?? 1.0).toDouble(),
         ttsParagraphPauseMs: (j['ttsParagraphPauseMs'] as int?) ?? 380,
@@ -636,15 +642,25 @@ class ReaderSearchMatch {
   final int matchLength;
 }
 
-/// Curated offline voice presets for System & VieNeu Turbo profiles.
-const List<String> kReaderVoiceProfiles = [
-  'Ngọc Huyền (Nữ Miền Bắc)',
-  'Minh Quân (Nam Trầm Ấm)',
-  'Thảo Vy (Nữ Miền Nam)',
-  'Hoàng Nam (Kể Chuyện Đêm)',
-  'Linh Chi (Nữ Miền Trung)',
-  'Emma US (English Bilingual)',
+/// Các mức tốc độ giọng như hiện trên màn hình; giá trị lưu bằng một nửa.
+const List<double> kVoiceSpeeds = [
+  0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0, 1.05, 1.1, //
+  1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0,
 ];
+
+/// Các giá trị tốc độ để lưu. VieNeu chỉ phát được trong khoảng 0.6x - 1.6x.
+List<double> voiceRates({bool vieNeu = false}) => [
+      for (final speed in kVoiceSpeeds)
+        if (!vieNeu || (speed >= 0.6 && speed <= 1.6)) speed / 2,
+    ];
+
+/// Mức kế tiếp (lên hoặc xuống) so với [rate].
+double stepVoiceRate(double rate, {required bool up, bool vieNeu = false}) {
+  final rates = voiceRates(vieNeu: vieNeu);
+  return up
+      ? rates.firstWhere((r) => r > rate + 0.001, orElse: () => rates.last)
+      : rates.lastWhere((r) => r < rate - 0.001, orElse: () => rates.first);
+}
 
 /// Vietnamese diacritic-insensitive normalizer for In-Book Search.
 String stripVietnameseDiacritics(String input) {

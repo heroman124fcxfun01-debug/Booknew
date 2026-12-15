@@ -16,6 +16,7 @@ import '../data/book_images.dart';
 import '../models/reader_models.dart';
 import '../state/reader_audio_controller.dart';
 import 'translation_packs_dialog.dart';
+import '../../studio/data/system_voices.dart';
 
 part 'reader_search_sheet.dart';
 part 'reader_toc_sheet.dart';
