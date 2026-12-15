@@ -19,7 +19,9 @@ class ExtHealth {
   Future<bool> online() async {
     try {
       await http
-          .head(Uri.parse(kExtRepos.first.url))
+          .head(Uri.parse(ExtStore.instance.repos.isEmpty
+              ? kExtRepos.first.url
+              : ExtStore.instance.repos.first.url))
           .timeout(const Duration(seconds: 10));
       return true;
     } catch (_) {

@@ -255,6 +255,45 @@ List<String> extParagraphs(String html) {
 /// Mã riêng của một truyện online, dùng đặt tên tệp lưu bản dịch.
 String extBookId(ExtItem item) => 'ext_${_hashName(item.key)}';
 
+/// Một kho tiện ích: [key] không chứa "_" vì mã nguồn ghép dạng key_thưmục.
+typedef ExtRepo = ({String key, String name, String url});
+
+/// Đổi thứ người dùng dán (link GitHub, link plugin.json, "chủ/kho") thành
+/// địa chỉ plugin.json dạng raw. Trả về null nếu không nhận ra.
+String? extRepoJsonUrl(String input) {
+  var t = input.trim();
+  if (t.isEmpty || t.contains(RegExp(r'\s'))) return null;
+  if (RegExp(r'^[\w.\-]+/[\w.\-]+$').hasMatch(t)) t = 'https://github.com/$t';
+  final uri = Uri.tryParse(t);
+  if (uri == null || !uri.hasScheme || !uri.host.contains('.')) return null;
+  if (uri.scheme != 'https' && uri.scheme != 'http') return null;
+  final host = uri.host.toLowerCase();
+  final seg = [for (final x in uri.pathSegments) if (x.isNotEmpty) x];
+  if (host == 'raw.githubusercontent.com') {
+    // chủ/kho/nhánh[/thư mục...][/plugin.json]
+    if (seg.length < 3) return null;
+    if (seg.last.toLowerCase().endsWith('.json')) return 'https://$host/${seg.join('/')}';
+    return 'https://$host/${seg.join('/')}/plugin.json';
+  }
+  if (host == 'github.com' || host == 'www.github.com') {
+    if (seg.length < 2) return null;
+    final owner = seg[0];
+    final repo = seg[1].replaceAll(RegExp(r'\.git$'), '');
+    var branch = 'HEAD';
+    var rest = <String>[];
+    if (seg.length >= 4 && (seg[2] == 'tree' || seg[2] == 'blob')) {
+      branch = seg[3];
+      rest = seg.sublist(4);
+    }
+    if (rest.isNotEmpty && rest.last.toLowerCase().endsWith('.json')) {
+      return 'https://raw.githubusercontent.com/$owner/$repo/$branch/${rest.join('/')}';
+    }
+    return 'https://raw.githubusercontent.com/$owner/$repo/$branch/${[...rest, 'plugin.json'].join('/')}';
+  }
+  // Địa chỉ khác: phải trỏ thẳng tới một tệp .json.
+  return seg.isNotEmpty && seg.last.toLowerCase().endsWith('.json') ? t : null;
+}
+
 class ExtStore extends ChangeNotifier {
   ExtStore._();
   static final ExtStore instance = ExtStore._();
@@ -263,6 +302,8 @@ class ExtStore extends ChangeNotifier {
   static const _channel = MethodChannel('booknew/ext');
 
   final List<ExtInfo> installed = [];
+  /// Các kho người dùng đang có (mặc định là [kExtRepos], thêm/xóa được).
+  final List<ExtRepo> repos = [];
   final Map<String, List<ExtInfo>> repoItems = {};
   final Map<String, ExtItem> shelf = {};
   double fontSize = 20;
@@ -330,7 +371,79 @@ class ExtStore extends ChangeNotifier {
         }
       } catch (_) {}
     }
+    await _loadRepos(root);
     await _restorePending(root);
+    notifyListeners();
+  }
+
+  Future<void> _loadRepos(Directory root) async {
+    final file = File('${root.path}/repos.json');
+    if (await file.exists()) {
+      try {
+        for (final raw in jsonDecode(await file.readAsString()) as List) {
+          final m = raw as Map<String, dynamic>;
+          repos.add((key: '${m['key']}', name: '${m['name']}', url: '${m['url']}'));
+        }
+        return;
+      } catch (_) {
+        repos.clear();
+      }
+    }
+    // Lần đầu: chỉ có kho mặc định.
+    repos.addAll(kExtRepos);
+    await _saveRepos();
+  }
+
+  Future<void> _saveRepos() async {
+    final root = await _root();
+    await File('${root.path}/repos.json').writeAsString(jsonEncode([
+      for (final r in repos) {'key': r.key, 'name': r.name, 'url': r.url}
+    ]));
+  }
+
+  /// Thêm kho từ link người dùng dán. Tải thử để chắc đó là danh sách tiện ích.
+  Future<ExtRepo> addRepo(String input, {String name = ''}) async {
+    final url = extRepoJsonUrl(input);
+    if (url == null) {
+      throw const ExtError(
+          'Link chưa đúng. Dán link GitHub của kho hoặc link tệp plugin.json.');
+    }
+    if (repos.any((r) => r.url.toLowerCase() == url.toLowerCase())) {
+      throw const ExtError('Kho này đã có rồi.');
+    }
+    final Map<String, dynamic> j;
+    try {
+      j = jsonDecode(utf8.decode(await _download(url))) as Map<String, dynamic>;
+      if (j['data'] is! List) throw const FormatException();
+    } on ExtError {
+      rethrow;
+    } catch (_) {
+      throw const ExtError('Link này không phải danh sách tiện ích (plugin.json).');
+    }
+    final uri = Uri.parse(url);
+    final seg = uri.pathSegments;
+    var label = name.trim();
+    if (label.isEmpty) {
+      label = uri.host == 'raw.githubusercontent.com' && seg.length >= 2
+          ? '${seg[0]}/${seg[1]}'
+          : uri.host;
+    }
+    final repo = (
+      key: 'u${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
+      name: label,
+      url: url,
+    );
+    repos.add(repo);
+    await _saveRepos();
+    notifyListeners();
+    return repo;
+  }
+
+  /// Xóa kho: danh sách của kho biến mất khỏi màn hình. Tiện ích đã cài vẫn giữ.
+  Future<void> removeRepo(String key) async {
+    repos.removeWhere((r) => r.key == key);
+    repoItems.remove(key);
+    await _saveRepos();
     notifyListeners();
   }
 
@@ -519,7 +632,7 @@ class ExtStore extends ChangeNotifier {
 
   Future<void> loadRepo(String key, {bool force = false}) async {
     if (!force && repoItems.containsKey(key)) return;
-    final repo = kExtRepos.firstWhere((r) => r.key == key);
+    final repo = repos.firstWhere((r) => r.key == key);
     final j = jsonDecode(utf8.decode(await _download(repo.url))) as Map<String, dynamic>;
     final list = <ExtInfo>[];
     for (final raw in j['data'] as List) {

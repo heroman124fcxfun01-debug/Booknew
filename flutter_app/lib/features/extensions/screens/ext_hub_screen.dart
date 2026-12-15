@@ -29,7 +29,7 @@ class ExtHubScreen extends StatefulWidget {
 class _ExtHubScreenState extends State<ExtHubScreen> {
   final store = ExtStore.instance;
   int _tab = 0;
-  String _repo = kExtRepos.first.key;
+  String _repo = '';
   /// Ô tìm kiếm trên đầu, lọc theo tab đang mở.
   final _search = TextEditingController();
   bool _searching = false;
@@ -63,7 +63,19 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       _searching = false;
       _search.clear();
     });
-    if (tab == 1) _loadRepo(_repo);
+    if (tab == 1) _openRepo();
+  }
+
+  /// Mở kho đang chọn; nếu kho đó đã bị xóa thì chuyển sang kho đầu tiên.
+  void _openRepo() {
+    if (!store.repos.any((r) => r.key == _repo)) {
+      _repo = store.repos.isEmpty ? '' : store.repos.first.key;
+    }
+    if (_repo.isEmpty) {
+      setState(() => _repoError = null);
+      return;
+    }
+    _loadRepo(_repo);
   }
 
   @override
@@ -135,14 +147,164 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   store.checking ? 'Dừng kiểm tra' : 'Kiểm tra nguồn',
                   'Quét các nguồn đã cài, đánh dấu đỏ nguồn lỗi',
                   _checkSources),
-              item(Icons.add_link_rounded, 'Thêm nguồn', 'Sẽ bổ sung sau',
-                  () => extToast(context, 'Mục này sẽ bổ sung sau.')),
               item(Icons.file_upload_outlined, 'Nhập macro',
                   'Cài tiện ích tự làm từ tệp .zip', _importMacro),
+              item(Icons.add_link_rounded, 'Thêm nguồn từ link',
+                  'Dán link kho, nguồn hiện ra rồi bấm tải mục nào cũng được',
+                  _addRepoDialog),
+              item(Icons.folder_special_outlined, 'Quản lý nguồn của tôi',
+                  'Xem các kho đã thêm, bấm xóa để gỡ cả kho khỏi danh sách',
+                  _manageRepos),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Hộp dán link kho: xong thì mở luôn danh sách nguồn của kho đó.
+  Future<void> _addRepoDialog() async {
+    final nameCtl = TextEditingController();
+    final urlCtl = TextEditingController();
+    var busy = false;
+    String? error;
+    final added = await showNeoFloatingDialog<ExtRepo>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) {
+        Future<void> submit() async {
+          if (busy) return;
+          refresh(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            final repo = await store.addRepo(urlCtl.text, name: nameCtl.text);
+            if (ctx.mounted) Navigator.of(ctx).pop(repo);
+          } catch (e) {
+            refresh(() {
+              busy = false;
+              error = e is ExtError ? e.message : 'Không thêm được: $e';
+            });
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              18, 18, 18, 18 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Thêm nguồn từ link',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: urlCtl,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                    labelText: 'Link kho (GitHub hoặc plugin.json)'),
+                onSubmitted: (_) => submit(),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameCtl,
+                decoration: const InputDecoration(
+                    labelText: 'Tên gọi (không bắt buộc), ví dụ datbi'),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error!,
+                    style: const TextStyle(
+                        color: Color(0xFFD32F2F), fontSize: 12.5)),
+              ],
+              const SizedBox(height: 14),
+              busy
+                  ? const Center(
+                      child: SizedBox(
+                          width: 26,
+                          height: 26,
+                          child: CircularProgressIndicator(strokeWidth: 2.5)))
+                  : NeoBlockButton(text: 'Thêm', onTap: submit),
+            ],
+          ),
+        );
+      }),
+    );
+    nameCtl.dispose();
+    urlCtl.dispose();
+    if (added == null || !mounted) return;
+    setState(() => _repo = added.key);
+    _switchTab(1);
+    extToast(context, 'Đã thêm ${added.name}. Bấm Tải ở nguồn bạn muốn.');
+  }
+
+  /// Danh sách kho đã thêm; xóa kho thì cả danh sách của kho đó biến mất.
+  Future<void> _manageRepos() async {
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) {
+        return Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Nguồn của tôi',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Text(
+                  'Xóa kho chỉ gỡ danh sách của kho đó. Nguồn đã cài vẫn giữ nguyên.',
+                  style: TextStyle(fontSize: 11.5)),
+              const SizedBox(height: 8),
+              if (store.repos.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: Text('Chưa có kho nào.')),
+                )
+              else
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.45),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final r in List.of(store.repos))
+                        Material(
+                          color: Colors.transparent,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.only(left: 4),
+                            title: Text(r.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 14, fontWeight: FontWeight.w800)),
+                            subtitle: Text(r.url,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11)),
+                            trailing: IconButton(
+                              tooltip: 'Xóa kho',
+                              icon: const Icon(Icons.delete_outline_rounded,
+                                  color: Color(0xFFD32F2F)),
+                              onPressed: () async {
+                                await store.removeRepo(r.key);
+                                if (_repo == r.key && mounted) {
+                                  setState(() => _repo = '');
+                                  if (_tab == 1) _openRepo();
+                                }
+                                refresh(() {});
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      }),
     );
   }
 
@@ -357,7 +519,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   /// Thông tin hiện trong bảng của một nguồn.
   List<(String, String)> _details(ExtInfo ext) {
     var origin = 'Tự nhập từ máy';
-    for (final r in kExtRepos) {
+    for (final r in store.repos) {
       if (ext.id.startsWith('${r.key}_')) origin = r.name;
     }
     return [
@@ -510,13 +672,25 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   }
 
   List<Widget> _storeList() {
+    if (store.repos.isEmpty) {
+      return [
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+            child: Text(
+                'Chưa có kho nào. Vào Cài đặt → Thêm nguồn từ link để dán link kho.',
+                textAlign: TextAlign.center),
+          ),
+        ),
+      ];
+    }
     final items = store.repoItems[_repo];
     return [
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final r in kExtRepos)
+          for (final r in store.repos)
             ExtPill(label: r.name, selected: r.key == _repo, onTap: () => _loadRepo(r.key)),
         ],
       ),

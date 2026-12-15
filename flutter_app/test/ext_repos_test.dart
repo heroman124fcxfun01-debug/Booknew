@@ -13,4 +13,27 @@ void main() {
       expect(r.key.contains('_'), isFalse, reason: r.key);
     }
   });
+
+  test('đổi link người dùng dán thành địa chỉ plugin.json', () {
+    const raw = 'https://raw.githubusercontent.com';
+    expect(extRepoJsonUrl('https://github.com/dat-bi/ext-vbook'),
+        '$raw/dat-bi/ext-vbook/HEAD/plugin.json');
+    expect(extRepoJsonUrl('  dat-bi/ext-vbook '),
+        '$raw/dat-bi/ext-vbook/HEAD/plugin.json');
+    expect(extRepoJsonUrl('https://github.com/a/b.git'),
+        '$raw/a/b/HEAD/plugin.json');
+    expect(extRepoJsonUrl('https://github.com/a/b/tree/dev'),
+        '$raw/a/b/dev/plugin.json');
+    expect(extRepoJsonUrl('https://github.com/a/b/blob/main/x/plugin.json'),
+        '$raw/a/b/main/x/plugin.json');
+    expect(extRepoJsonUrl('$raw/a/b/main/plugin.json'),
+        '$raw/a/b/main/plugin.json');
+    expect(extRepoJsonUrl('$raw/a/b/main'), '$raw/a/b/main/plugin.json');
+    expect(extRepoJsonUrl('https://example.com/kho/plugin.json'),
+        'https://example.com/kho/plugin.json');
+    expect(extRepoJsonUrl('https://example.com/trang'), isNull);
+    expect(extRepoJsonUrl('datbi'), isNull);
+    expect(extRepoJsonUrl(''), isNull);
+    expect(extRepoJsonUrl('ftp://github.com/a/b'), isNull);
+  });
 }
