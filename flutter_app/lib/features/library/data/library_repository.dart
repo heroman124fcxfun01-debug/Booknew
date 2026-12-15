@@ -13,6 +13,7 @@ import '../models/library_models.dart';
 import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
 import 'book_parsers.dart';
+import 'book_converter.dart';
 import 'comic_archive.dart';
 
 List<LibraryChapterContent> _readChapters(String path) {
@@ -215,6 +216,9 @@ class LibraryRepository {
     required PendingImportItem item,
     required bool runCleanFilter,
     required bool convertToEpub,
+    ConvertProgress? onProgress,
+    bool Function()? cancelled,
+    List<String>? notes,
   }) async {
     final bookId = _uuid.v4();
     final bookDir = await _bookDir(bookId);
@@ -254,70 +258,37 @@ class LibraryRepository {
       title = parsed.title;
       author = parsed.author;
       chapters = parsed.chapters;
-    } else if (ext == 'txt' && await archivedFile.exists()) {
-      final rawText = await archivedFile.readAsString();
-      chapters = _splitPlainTextIntoChapters(rawText, fallbackTitle: title);
-      realText = rawText.trim().isNotEmpty;
-    } else if (const ['mobi', 'azw3', 'fb2'].contains(ext) &&
+    } else if (const ['txt', 'mobi', 'azw3', 'fb2'].contains(ext) &&
         await archivedFile.exists()) {
-      final bytes = await archivedFile.readAsBytes();
-      List<PdfChapter> parsed;
-      String? problem;
       try {
-        parsed = ext == 'fb2'
-            ? parseFb2(bytes, title)
-            : parseMobi(bytes, title);
+        chapters = await readTextChapters(ext, archivedFile, title);
+        realText = true;
       } catch (e) {
-        parsed = const [];
-        problem = e is FormatException ? e.message : '$e';
-      }
-      chapters = [
-        for (var i = 0; i < parsed.length; i++)
-          LibraryChapterContent(
-            index: i,
-            title: parsed[i].title,
-            paragraphs: parsed[i].paragraphs,
-          ),
-      ];
-      realText = chapters.isNotEmpty;
-      if (chapters.isEmpty) {
+        final problem = _reason(e);
+        notes?.add('"$title": $problem');
         chapters = [
-          LibraryChapterContent(
-            index: 0,
-            title: title,
-            paragraphs: [problem ?? 'Không lấy được chữ từ tệp này.'],
-          ),
+          LibraryChapterContent(index: 0, title: title, paragraphs: [problem]),
         ];
       }
-    } else if (ext == 'pdf' &&
-        convertToEpub &&
-        !item.scanned &&
-        await archivedFile.exists()) {
-      List<PdfChapter> parsed;
+    } else if (ext == 'pdf' && convertToEpub && await archivedFile.exists()) {
       try {
-        parsed = await readPdfChapters(archivedFile.path, title);
-      } catch (_) {
-        parsed = const []; // PDF khóa mật khẩu hoặc hỏng: giữ nguyên bản.
-      }
-      chapters = [
-        for (var i = 0; i < parsed.length; i++)
-          LibraryChapterContent(
-            index: i,
-            title: parsed[i].title,
-            paragraphs: parsed[i].paragraphs,
-          ),
-      ];
-      realText = chapters.isNotEmpty;
-      if (chapters.isEmpty) {
-        // Ảnh quét không có lớp chữ: giữ nguyên bản để vẫn xem được.
+        chapters = await readTextChapters(ext, archivedFile, title,
+            onProgress: onProgress, cancelled: cancelled);
+        realText = true;
+      } on ConvertCancelled {
+        await bookDir.delete(recursive: true);
+        rethrow;
+      } catch (e) {
+        // PDF khóa mật khẩu, hỏng hoặc không nhận ra chữ: vẫn giữ để xem.
+        notes?.add('"$title": ${_reason(e)} Đã giữ nguyên bản PDF.');
         readingMode = LibraryBook.readingModeNativePdf;
         sourceType = 'PDF';
-        author = 'PDF ảnh quét (không có lớp chữ)';
+        author = 'Tài liệu PDF gốc';
         chapters = [
           LibraryChapterContent(
             index: 0,
             title: title,
-            paragraphs: const ['PDF này là ảnh quét, không lấy được chữ.'],
+            paragraphs: const ['Tài liệu PDF gốc đã được lưu nguyên bản.'],
           ),
         ];
       }
@@ -360,19 +331,8 @@ class LibraryRepository {
     var bookFile = archivedFile;
     // Chuyển hẳn thành tệp EPUB để đọc, chia sẻ, lưu ra đều là EPUB.
     if (convertToEpub && realText) {
-      final epub = await CleanbookPipeline().buildCleanEpubFile(
-        targetFile: File('${bookDir.path}/source.epub'),
-        metadata: CleanbookMetadata(title: title, author: author),
-        chapters: [
-          for (final c in chapters)
-            ManualChapterContent(
-              index: c.index,
-              title: c.title,
-              originalParagraphs: c.paragraphs,
-              currentParagraphs: c.paragraphs,
-            ),
-        ],
-      );
+      final epub = await _writeEpub(
+          File('${bookDir.path}/source.epub'), title, author, chapters);
       await SourceNames.alias(item.filePath, epub.path);
       if (await archivedFile.exists()) await archivedFile.delete();
       bookFile = epub;
@@ -395,6 +355,79 @@ class LibraryRepository {
       coverPath: coverPath,
       coverTemplateKey: BookCoverTemplate.forTitle(title).keyName,
     );
+  }
+
+  static String _reason(Object e) => e is FormatException ? e.message : '$e';
+
+  /// Bộ lấy chữ dùng chung: TXT, MOBI, AZW3, FB2, PDF (kể cả PDF ảnh, bằng
+  /// OCR). Không lấy được chữ thì ném lỗi.
+  Future<List<LibraryChapterContent>> readTextChapters(
+    String ext,
+    File file,
+    String title, {
+    ConvertProgress? onProgress,
+    bool Function()? cancelled,
+  }) async {
+    final List<PdfChapter> parsed;
+    if (ext == 'txt') {
+      final text = decodeBookText(await file.readAsBytes());
+      if (text.trim().isEmpty) throw const FormatException('Tệp không có chữ.');
+      return _splitPlainTextIntoChapters(text, fallbackTitle: title);
+    } else if (ext == 'pdf') {
+      parsed = pdfPagesToChapters(
+          await readPdfPageTexts(file.path,
+              onProgress: onProgress, cancelled: cancelled),
+          title);
+    } else if (ext == 'fb2') {
+      parsed = parseFb2(await file.readAsBytes(), title);
+    } else {
+      parsed = parseMobi(await file.readAsBytes(), title);
+    }
+    if (parsed.isEmpty) {
+      throw const FormatException('Không lấy được chữ từ tệp này.');
+    }
+    return [
+      for (var i = 0; i < parsed.length; i++)
+        LibraryChapterContent(
+          index: i,
+          title: parsed[i].title,
+          paragraphs: parsed[i].paragraphs,
+        ),
+    ];
+  }
+
+  Future<File> _writeEpub(File target, String title, String author,
+          List<LibraryChapterContent> chapters) =>
+      CleanbookPipeline().buildCleanEpubFile(
+        targetFile: target,
+        metadata: CleanbookMetadata(title: title, author: author),
+        chapters: [
+          for (final c in chapters)
+            ManualChapterContent(
+              index: c.index,
+              title: c.title,
+              originalParagraphs: c.paragraphs,
+              currentParagraphs: c.paragraphs,
+            ),
+        ],
+      );
+
+  /// Chuyển thành EPUB tạm, để CleanBook quét mà chưa đưa vào Thư viện.
+  Future<File> convertToEpubFile(
+    PendingImportItem item, {
+    ConvertProgress? onProgress,
+    bool Function()? cancelled,
+  }) async {
+    final title =
+        item.baseName.trim().isEmpty ? 'Sách mới' : item.baseName.trim();
+    final chapters = await readTextChapters(
+        item.extension.toLowerCase(), File(item.filePath), title,
+        onProgress: onProgress, cancelled: cancelled);
+    final folder = await Directory.systemTemp.createTemp('booknew_epub');
+    final epub = await _writeEpub(
+        File('${folder.path}/$title.epub'), title, 'Chưa rõ tác giả', chapters);
+    await SourceNames.alias(item.filePath, epub.path);
+    return epub;
   }
 
   /// Trang đầu của truyện tranh làm bìa.

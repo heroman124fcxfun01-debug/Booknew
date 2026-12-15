@@ -9,6 +9,8 @@ import '../widgets/cleanbook_dialogs.dart';
 import 'cleanbook_processing_screen.dart';
 import 'manual_editor_screen.dart';
 import '../../settings/widgets/reading_surface.dart';
+import '../../library/data/book_converter.dart';
+import '../../library/widgets/import_flow_widgets.dart';
 
 part 'cleanbook_home_widgets.dart';
 
@@ -110,39 +112,9 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
     }
   }
 
-  Future<bool?> _askEpub(String what) async {
+  Future<ImportChoice?> _askEpub(String what, bool scanned) async {
     if (!mounted) return null;
-    return showNeoFloatingDialog<bool>(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Định dạng không phải EPUB',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            Text('$what chưa phải EPUB. Bạn muốn làm gì?',
-                style: const TextStyle(fontSize: 12.5, height: 1.4)),
-            const SizedBox(height: 14),
-            NeoPrimaryButton(
-              text: 'Đọc bằng EPUB & nhập',
-              onTap: () => Navigator.of(ctx).pop(true),
-            ),
-            const SizedBox(height: 8),
-            NeoSurfacePillButton(
-              text: 'Quét làm sạch',
-              onTap: () => Navigator.of(ctx).pop(false),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Hủy'),
-            ),
-          ],
-        ),
-      ),
-    );
+    return showImportChoice(context, what, hasScanned: scanned);
   }
 
   void _showAboutDialog() {
@@ -440,7 +412,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 NeoPrimaryButton(
                                   text: c.isLoadingMetadata
                                       ? 'Đang đọc thông tin sách…'
-                                      : 'Chọn file EPUB / PDF',
+                                      : 'Chọn file sách',
                                   enabled: !c.isLoadingMetadata,
                                   height: 44,
                                   leadingIcon: const Icon(Icons.add_rounded,
@@ -762,6 +734,16 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                 onSaveToLibrary: () => c.commitBatchSave(importToLibrary: true),
                 onSaveEpubOnly: () => c.commitBatchSave(importToLibrary: false),
                 onDismiss: c.dismissBatchState,
+              ),
+
+            // 8. Đang chuyển đổi / nhập tệp
+            if (c.convertStatus != null)
+              ImportModal(
+                child: ImportProgressBody(
+                  status: c.convertStatus!,
+                  progress: c.convertProgress,
+                  onCancel: c.cancelConvert,
+                ),
               ),
           ],
         );

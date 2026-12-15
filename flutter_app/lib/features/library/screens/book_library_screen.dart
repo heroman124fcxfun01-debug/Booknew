@@ -17,6 +17,8 @@ import '../widgets/library_dialogs.dart';
 import '../widgets/library_view_modes.dart';
 import '../../settings/widgets/library_info_dialog.dart';
 import '../../settings/widgets/reading_surface.dart';
+import '../data/book_converter.dart';
+import '../widgets/import_flow_widgets.dart';
 
 part 'book_library_widgets.dart';
 
@@ -1861,8 +1863,26 @@ filled: false,
         );
 
       case ImportFlowStep.textBookScanChoice:
-        final nonEpub =
-            st.pendingItems.any((e) => !e.isEpub && !e.isComic && !e.scanned);
+        final nonEpub = st.pendingItems.any((e) => !e.isEpub && !e.isComic);
+        if (nonEpub) {
+          return ImportChoiceBody(
+            what: st.pendingItems.length == 1
+                ? 'Tệp "${st.pendingItems.first.fileName}"'
+                : 'Trong ${st.pendingItems.length} tệp có tệp',
+            hasScanned: st.pendingItems.any((e) => e.scanned),
+            onChoose: (choice) {
+              switch (choice) {
+                case ImportChoice.epub:
+                  c.chooseConvertToEpubImport();
+                case ImportChoice.epubClean:
+                  c.chooseScanCleanImport();
+                case ImportChoice.keep:
+                  c.chooseKeepOriginalImport();
+              }
+            },
+            onCancel: c.dismissImportFlow,
+          );
+        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1870,39 +1890,20 @@ filled: false,
             Text('Nhập ${st.pendingItems.length} cuốn sách',
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            Text(
-              nonEpub
-                  ? 'Có tệp PDF / TXT / sách chữ chưa phải EPUB. Bạn muốn nhập thế nào?'
-                  : 'Bạn có muốn chạy bộ lọc CleanBook (dọn link quảng cáo, chuẩn hóa khoảng trắng & dấu câu) ngay khi nhập không?',
-              style: const TextStyle(fontSize: 12.5, height: 1.4),
+            const Text(
+              'Bạn có muốn chạy bộ lọc CleanBook (dọn link quảng cáo, chuẩn hóa khoảng trắng & dấu câu) ngay khi nhập không?',
+              style: TextStyle(fontSize: 12.5, height: 1.4),
             ),
             const SizedBox(height: 14),
-            if (nonEpub) ...[
-              NeoPrimaryButton(
-                text: 'Đọc bằng EPUB & nhập',
-                onTap: c.chooseConvertToEpubImport,
-              ),
-              const SizedBox(height: 8),
-              NeoSurfacePillButton(
-                text: 'EPUB + quét làm sạch',
-                onTap: c.chooseScanCleanImport,
-              ),
-              const SizedBox(height: 8),
-              NeoSurfacePillButton(
-                text: 'Giữ nguyên định dạng gốc',
-                onTap: c.chooseKeepOriginalImport,
-              ),
-            ] else ...[
-              NeoPrimaryButton(
-                text: 'Quét làm sạch ngay (Khuyên dùng)',
-                onTap: c.chooseScanCleanImport,
-              ),
-              const SizedBox(height: 8),
-              NeoSurfacePillButton(
-                text: 'Bỏ qua quét · Nhập nhanh',
-                onTap: c.chooseSkipScanImport,
-              ),
-            ],
+            NeoPrimaryButton(
+              text: 'Quét làm sạch ngay (Khuyên dùng)',
+              onTap: c.chooseScanCleanImport,
+            ),
+            const SizedBox(height: 8),
+            NeoSurfacePillButton(
+              text: 'Bỏ qua quét · Nhập nhanh',
+              onTap: c.chooseSkipScanImport,
+            ),
             const SizedBox(height: 6),
             TextButton(
               onPressed: c.dismissImportFlow,
@@ -1912,17 +1913,10 @@ filled: false,
         );
 
       case ImportFlowStep.importingProgress:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Đang nhập sách vào thư viện…',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(value: st.progress),
-            const SizedBox(height: 10),
-            Text(st.statusDetail, style: const TextStyle(fontSize: 12)),
-          ],
+        return ImportProgressBody(
+          status: st.statusDetail,
+          progress: st.progress,
+          onCancel: c.cancelImport,
         );
 
       case ImportFlowStep.completedSummary:

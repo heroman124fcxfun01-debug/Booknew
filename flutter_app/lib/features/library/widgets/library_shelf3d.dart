@@ -62,6 +62,31 @@ void _springTo(AnimationController pos, double target, double velocity,
       .then((_) => pos.value = target);
 }
 
+/// Tốc độ ngón tay (điểm/giây) từ mức này mới là "giật" để bay nhiều cuốn.
+const _flickSpeed = 2600.0;
+
+/// Cuốn sẽ dừng lại sau khi buông tay. Vuốt thường chỉ qua đúng một cuốn;
+/// giật mạnh thì càng nhanh bay càng xa.
+///
+/// [moved]: số cuốn đã kéo (có dấu); [velocity]: điểm/giây, dương là sang cuốn sau.
+int shelfTarget({
+  required int start,
+  required double moved,
+  required double velocity,
+  required int last,
+}) {
+  final speed = velocity.abs();
+  var step = 0;
+  if (speed >= _flickSpeed) {
+    step = velocity.sign.toInt() * (2 + (speed - _flickSpeed) ~/ 500);
+  } else if (speed > 250) {
+    step = velocity.sign.toInt();
+  } else if (moved.abs() > 0.35) {
+    step = moved.sign.toInt();
+  }
+  return (start + step).clamp(0, math.max(0, last));
+}
+
 class _LibraryShelf3DState extends State<LibraryShelf3D>
     with SingleTickerProviderStateMixin {
   /// Vị trí lướt tính theo số cuốn (không giới hạn trong 0..1).
@@ -70,6 +95,8 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
   /// Bìa và gáy chỉ dựng một lần, mỗi khung hình chỉ đổi phép xoay cho mượt.
   final _faces = <String, Widget>{};
   final _spines = <String, Widget>{};
+
+  double _dragStart = 0;
 
   int get _last => widget.books.length - 1;
   int get _active => _pos.value.round().clamp(0, math.max(0, _last));
@@ -102,6 +129,41 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
     );
   }
 
+  /// [velocity]: điểm/giây, dương là sang cuốn sau.
+  void _release(double velocity, double pitch) {
+    final start = _dragStart.round();
+    final target = shelfTarget(
+      start: start,
+      moved: _pos.value - _dragStart,
+      velocity: velocity,
+      last: _last,
+    );
+    final distance = (target - _pos.value).abs();
+    if ((target - start).abs() > 1) {
+      // Bay qua nhiều cuốn: chạy liên tục rồi chậm dần.
+      _pos.animateTo(
+        target.toDouble(),
+        duration: Duration(
+            milliseconds: (450 + distance * 130).clamp(450, 2000).round()),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    // Một cuốn: lò xo mềm, không vọt quá cuốn đích.
+    const omega = 6.5;
+    final limit = omega * distance;
+    _pos
+        .animateWith(SpringSimulation(
+          SpringDescription.withDampingRatio(
+              mass: 1, stiffness: omega * omega),
+          _pos.value,
+          target.toDouble(),
+          (velocity / pitch).clamp(-limit, limit).toDouble(),
+          tolerance: const Tolerance(distance: 0.002, velocity: 0.02),
+        ))
+        .then((_) => _pos.value = target.toDouble());
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.books.isEmpty) return const SizedBox.shrink();
@@ -121,16 +183,18 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (_) => _pos.stop(),
+              onHorizontalDragStart: (_) {
+                _pos.stop();
+                _dragStart = _pos.value;
+              },
+              // Kéo chậm thì sách đi theo ngón tay, tối đa một cuốn.
               onHorizontalDragUpdate: (d) {
-                _pos.value = (_pos.value - d.delta.dx / pitch).clamp(-0.4, _last + 0.4);
+                _pos.value = (_pos.value - d.delta.dx / (coverW * 0.95))
+                    .clamp(_dragStart - 1, _dragStart + 1)
+                    .clamp(-0.4, _last + 0.4);
               },
-              onHorizontalDragEnd: (d) {
-                final velocity = -(d.primaryVelocity ?? 0) / pitch;
-                final target =
-                    (_pos.value + velocity * 0.21).round().clamp(0, _last);
-                _springTo(_pos, target.toDouble(), velocity, slow: 7, fast: 9.5);
-              },
+              onHorizontalDragEnd: (d) =>
+                  _release(-(d.primaryVelocity ?? 0), pitch),
               child: SizedBox(
                 height: shelfH,
                 width: width,

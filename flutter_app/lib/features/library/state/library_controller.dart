@@ -9,6 +9,8 @@ import '../../../core/services/source_names.dart';
 import '../data/comic_archive.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';
+import '../data/book_converter.dart';
+import '../../../core/services/background_keeper.dart';
 
 /// Complete State Controller for the Booknew Library Module.
 /// Mirrors `BookLibraryViewModel.kt` covering books, multi-version cleanup,
@@ -491,6 +493,7 @@ class LibraryController extends ChangeNotifier {
       step: ImportFlowStep.importingProgress,
       statusDetail: 'Đang kiểm tra tệp…',
     );
+    _cancelImport = false;
     notifyListeners();
 
     final items = <PendingImportItem>[];
@@ -506,7 +509,7 @@ class LibraryController extends ChangeNotifier {
       }
     }
     if (rejected.isNotEmpty) _setMessage(rejected.join('\n'));
-    if (items.isEmpty) {
+    if (items.isEmpty || _cancelImport) {
       dismissImportFlow();
       return;
     }
@@ -529,10 +532,10 @@ class LibraryController extends ChangeNotifier {
     _askOrImport(_importFlowState.pendingItems, collection: clean);
   }
 
-  /// Truyện tranh và PDF ảnh nhập thẳng, còn lại hỏi trước.
+  /// Chỉ truyện tranh đóng gói nhập thẳng, còn lại hỏi trước.
   Future<void> _askOrImport(List<PendingImportItem> items,
       {String? collection}) async {
-    if (items.every((e) => e.isComic || e.scanned)) {
+    if (items.every((e) => e.isComic)) {
       await _executeImport(items,
           runCleanFilter: false,
           convertToEpub: false,
@@ -562,24 +565,52 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Nhập thẳng vào Thư viện (dùng từ CleanBook), trả về số tệp nhập được.
-  Future<int> importDirect(List<PendingImportItem> items,
-      {required bool convertToEpub}) async {
+  Future<int> importDirect(
+    List<PendingImportItem> items, {
+    required bool convertToEpub,
+    ConvertProgress? onProgress,
+    bool Function()? cancelled,
+    List<String>? notes,
+  }) async {
     var count = 0;
-    for (final item in items) {
+    for (var i = 0; i < items.length; i++) {
+      if (cancelled?.call() ?? false) break;
+      final item = items[i];
+      onProgress?.call('Đang nhập ${item.fileName}', i / items.length);
       try {
         final book = await _repo.importBookFile(
           item: item,
           runCleanFilter: false,
           convertToEpub: convertToEpub,
+          onProgress: (status, fraction) => onProgress?.call(
+              '${item.fileName}\n$status', (i + fraction) / items.length),
+          cancelled: cancelled,
+          notes: notes,
         );
         _books = [book, ..._books];
         count++;
-      } catch (_) {}
+      } on ConvertCancelled {
+        break;
+      } catch (e) {
+        notes?.add('${item.fileName}: $e');
+      }
     }
     await _persistIndex();
     notifyListeners();
     return count;
   }
+
+  Future<File> convertToEpubFile(
+    PendingImportItem item, {
+    ConvertProgress? onProgress,
+    bool Function()? cancelled,
+  }) =>
+      _repo.convertToEpubFile(item,
+          onProgress: onProgress, cancelled: cancelled);
+
+  bool _cancelImport = false;
+
+  void cancelImport() => _cancelImport = true;
 
   Future<void> chooseScanCleanImport() async {
     await _executeImport(
@@ -622,9 +653,13 @@ class LibraryController extends ChangeNotifier {
     String? targetCollectionName,
   }) async {
     _isImporting = true;
+    _cancelImport = false;
     final imported = <LibraryBook>[];
+    final notes = <String>[];
+    BackgroundKeeper.set('convert', true);
     try {
       for (var i = 0; i < items.length; i++) {
+        if (_cancelImport) break;
         final item = items[i];
         _importFlowState = LibraryImportFlowState(
           step: ImportFlowStep.importingProgress,
@@ -636,11 +671,28 @@ class LibraryController extends ChangeNotifier {
         );
         notifyListeners();
 
-        final book = await _repo.importBookFile(
-          item: item,
-          runCleanFilter: runCleanFilter,
-          convertToEpub: convertToEpub,
-        );
+        final LibraryBook book;
+        try {
+          book = await _repo.importBookFile(
+            item: item,
+            runCleanFilter: runCleanFilter,
+            convertToEpub: convertToEpub,
+            cancelled: () => _cancelImport,
+            notes: notes,
+            onProgress: (status, fraction) {
+              _importFlowState = LibraryImportFlowState(
+                step: ImportFlowStep.importingProgress,
+                pendingItems: items,
+                targetCollectionName: targetCollectionName,
+                progress: (i + fraction) / items.length,
+                statusDetail: '${item.fileName}\n$status',
+              );
+              notifyListeners();
+            },
+          );
+        } on ConvertCancelled {
+          break;
+        }
         imported.add(book);
         _books = [book, ..._books];
       }
@@ -671,19 +723,23 @@ class LibraryController extends ChangeNotifier {
       }
 
       await _persistIndex();
-      _importFlowState = LibraryImportFlowState(
-        step: ImportFlowStep.completedSummary,
-        importedBooks: imported,
-        summaryMessage: targetCollectionName != null
-            ? 'Đã nhập ${imported.length} cuốn vào bộ sưu tập "$targetCollectionName".'
-            : 'Đã nhập thành công ${imported.length} cuốn sách vào thư viện.',
-      );
+      final summary = targetCollectionName != null
+          ? 'Đã nhập ${imported.length} cuốn vào bộ sưu tập "$targetCollectionName".'
+          : 'Đã nhập thành công ${imported.length} cuốn sách vào thư viện.';
+      _importFlowState = imported.isEmpty && notes.isEmpty
+          ? LibraryImportFlowState.idle
+          : LibraryImportFlowState(
+              step: ImportFlowStep.completedSummary,
+              importedBooks: imported,
+              summaryMessage: [summary, ...notes].join('\n'),
+            );
     } catch (e) {
       _importFlowState = LibraryImportFlowState(
         step: ImportFlowStep.error,
         errorMessage: 'Không thể nhập sách: $e',
       );
     } finally {
+      BackgroundKeeper.set('convert', false);
       _isImporting = false;
       notifyListeners();
     }

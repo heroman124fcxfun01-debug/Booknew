@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/services/source_names.dart';
+import '../../library/data/book_converter.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import '../../../core/services/background_keeper.dart';
@@ -338,10 +339,30 @@ class CleanbookController extends ChangeNotifier {
   // SINGLE FILE PICK -> METADATA -> 5-STEP PROCESSING -> REVIEW
   // ---------------------------------------------------------------------------
 
-  /// [ask] hỏi người dùng khi tệp chữ không phải EPUB:
-  /// true = chuyển EPUB và nhập luôn, false = làm sạch, null = hủy.
+  /// Đang chuyển đổi / nhập: câu trạng thái, null là rảnh.
+  String? _convertStatus;
+  String? get convertStatus => _convertStatus;
+  double _convertProgress = 0;
+  double get convertProgress => _convertProgress;
+  bool _cancelConvert = false;
+
+  void cancelConvert() => _cancelConvert = true;
+
+  void _showConvert(String status, double fraction) {
+    _convertStatus = status;
+    _convertProgress = fraction;
+    notifyListeners();
+  }
+
+  void _endConvert() {
+    _convertStatus = null;
+    BackgroundKeeper.set('convert', false);
+    notifyListeners();
+  }
+
+  /// [ask] hỏi cách nhập khi tệp không phải EPUB (null = hủy).
   Future<void> pickSingleFileForClean(
-      Future<bool?> Function(String what) ask) async {
+      Future<ImportChoice?> Function(String what, bool scanned) ask) async {
     _errorBanner = null;
     final res = await FilePicker.platform.pickFiles(type: FileType.any);
     if (res == null || res.files.single.path == null) return;
@@ -358,28 +379,69 @@ class CleanbookController extends ChangeNotifier {
       return;
     }
     // Truyện tranh không có chữ để làm sạch: đưa thẳng vào Thư viện.
-    if (item.isComic || item.scanned) {
+    if (item.isComic) {
       await _importToLibrary([item], convertToEpub: false);
       return;
     }
-    if (!item.isEpub) {
-      final convert = await ask('Tệp "$name"');
-      if (convert == null) return;
-      if (convert) {
-        await _importToLibrary([item], convertToEpub: true);
-        return;
-      }
+    if (item.isEpub) {
+      await inspectFileForClean(path, name);
+      return;
     }
-    await inspectFileForClean(path, name);
+    final choice = await ask('Tệp "$name"', item.scanned);
+    if (choice == null) return;
+    if (choice != ImportChoice.epubClean) {
+      await _importToLibrary([item],
+          convertToEpub: choice == ImportChoice.epub);
+      return;
+    }
+    _cancelConvert = false;
+    final epub = await _convertForClean(item);
+    if (epub != null) {
+      await inspectFileForClean(epub.path, epub.uri.pathSegments.last);
+    }
+  }
+
+  /// Cùng bộ chuyển với Thư viện; null nếu lỗi hoặc bị hủy.
+  Future<File?> _convertForClean(PendingImportItem item) async {
+    _showConvert('Đang chuyển ${item.fileName}', 0);
+    BackgroundKeeper.set('convert', true);
+    try {
+      return await libraryController.convertToEpubFile(
+        item,
+        onProgress: (status, fraction) =>
+            _showConvert('${item.fileName}\n$status', fraction),
+        cancelled: () => _cancelConvert,
+      );
+    } on ConvertCancelled {
+      return null;
+    } catch (e) {
+      _errorBanner =
+          'Không chuyển được "${item.fileName}": ${e is FormatException ? e.message : e}';
+      return null;
+    } finally {
+      _endConvert();
+    }
   }
 
   Future<void> _importToLibrary(List<PendingImportItem> items,
       {required bool convertToEpub}) async {
-    _isLoadingMetadata = true;
-    notifyListeners();
-    final count = await libraryController.importDirect(items,
-        convertToEpub: convertToEpub);
-    _isLoadingMetadata = false;
+    _cancelConvert = false;
+    final notes = <String>[];
+    _showConvert('Đang nhập…', 0);
+    BackgroundKeeper.set('convert', true);
+    var count = 0;
+    try {
+      count = await libraryController.importDirect(
+        items,
+        convertToEpub: convertToEpub,
+        onProgress: _showConvert,
+        cancelled: () => _cancelConvert,
+        notes: notes,
+      );
+    } finally {
+      _endConvert();
+    }
+    if (notes.isNotEmpty) _errorBanner = notes.join('\n');
     _toast(count == items.length
         ? 'Đã đưa $count tệp vào Thư viện.'
         : 'Đã đưa $count/${items.length} tệp vào Thư viện.');
@@ -956,7 +1018,7 @@ class CleanbookController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> startBatchAutoClean(
-      Future<bool?> Function(String what) ask) async {
+      Future<ImportChoice?> Function(String what, bool scanned) ask) async {
     if (_batchState.phase == BatchCleanPhase.running) return;
     final res = await FilePicker.platform.pickFiles(
       allowMultiple: true,
@@ -972,7 +1034,7 @@ class CleanbookController extends ChangeNotifier {
       if (f.path == null) continue;
       try {
         final item = await libraryController.inspectImport(f.path!, f.name);
-        if (item.isComic || item.scanned) {
+        if (item.isComic) {
           comics.add(item);
         } else if (item.isEpub) {
           files.add(f);
@@ -985,19 +1047,35 @@ class CleanbookController extends ChangeNotifier {
     }
     if (unsupported > 0) _toast('Bỏ qua $unsupported tệp không hỗ trợ.');
 
-    var convert = false;
+    var choice = ImportChoice.epubClean;
     if (texts.isNotEmpty) {
-      final choice = await ask('${texts.length} tệp');
-      if (choice == null) return;
-      convert = choice;
+      final answer = await ask(
+          '${texts.length} tệp', texts.values.any((e) => e.scanned));
+      if (answer == null) return;
+      choice = answer;
     }
     if (comics.isNotEmpty) {
       await _importToLibrary(comics, convertToEpub: false);
+      if (_cancelConvert) return;
     }
-    if (convert) {
-      await _importToLibrary(texts.values.toList(), convertToEpub: true);
-    } else {
-      files.addAll(texts.keys);
+    if (choice == ImportChoice.epubClean) {
+      // Chuyển EPUB trước rồi quét làm sạch như mọi EPUB khác.
+      _cancelConvert = false;
+      for (final item in texts.values) {
+        final epub = await _convertForClean(item);
+        if (_cancelConvert) return;
+        if (epub != null) {
+          files.add(PlatformFile(
+            name: epub.uri.pathSegments.last,
+            path: epub.path,
+            size: await epub.length(),
+          ));
+        }
+      }
+    } else if (texts.isNotEmpty) {
+      await _importToLibrary(texts.values.toList(),
+          convertToEpub: choice == ImportChoice.epub);
+      if (_cancelConvert) return;
     }
     if (files.isEmpty) return;
 
