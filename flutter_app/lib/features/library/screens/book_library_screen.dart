@@ -348,7 +348,8 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           onPreTranslateBook: c.requestPreTranslateBook,
           onCleanBook: c.startCleanBookInPlace,
           onAddToCollection: (book) => _openPickCollectionForBooks([book.id]),
-          onExportBook: (b) => showShareOptions(context, b, c.exportOrShareBook),
+          onExportBook: (b) => showShareOptions(context, b, c.exportOrShareBook,
+              saveToDevice: (x) => c.saveBookToDevice(x)),
           onDeleteBook: (bookId) {
             if (isInsideCollection) {
               final next = openedCol.bookIds.where((id) => id != bookId).toSet();

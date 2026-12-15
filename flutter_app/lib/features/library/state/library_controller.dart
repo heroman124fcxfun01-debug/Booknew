@@ -419,6 +419,27 @@ class LibraryController extends ChangeNotifier {
     _setMessage('Đã xóa ${bookIds.length} cuốn sách');
   }
 
+  /// Lưu file sách (EPUB…) vào thư mục người dùng chọn trên máy.
+  Future<void> saveBookToDevice(LibraryBook book) async {
+    final path = book.sourceFilePath;
+    if (path == null || !File(path).existsSync()) {
+      _setMessage('Sách này chưa có file để lưu (có thể là sách đọc online).');
+      return;
+    }
+    try {
+      final ext = path.contains('.') ? path.substring(path.lastIndexOf('.')) : '.epub';
+      final safe = book.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+      final out = await FilePicker.platform.saveFile(
+        dialogTitle: 'Lưu sách về máy',
+        fileName: '${safe.isEmpty ? 'sach' : safe}$ext',
+        bytes: await File(path).readAsBytes(),
+      );
+      _setMessage(out == null ? 'Đã hủy lưu.' : 'Đã lưu sách về máy.');
+    } catch (e) {
+      _setMessage('Không lưu được: $e');
+    }
+  }
+
   Future<void> exportOrShareBook(LibraryBook book) async {
     if (book.sourceFilePath != null && File(book.sourceFilePath!).existsSync()) {
       await Share.shareXFiles(

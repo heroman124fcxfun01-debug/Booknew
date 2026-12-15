@@ -6,7 +6,9 @@ import '../models/library_models.dart';
 
 /// Bảng "Chia sẻ sách" 2 mục như bản cũ (`ShareOptionsDialog.kt`).
 Future<void> showShareOptions(BuildContext context, LibraryBook book,
-    Future<void> Function(LibraryBook) sendToFriend) async {
+    Future<void> Function(LibraryBook) sendToFriend,
+    {Future<void> Function(LibraryBook)? saveToDevice}) async {
+  var save = false;
   final send = await showNeoFloatingDialog<bool>(
     context: context,
     builder: (ctx) {
@@ -52,6 +54,12 @@ Future<void> showShareOptions(BuildContext context, LibraryBook book,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: muted)),
+            if (saveToDevice != null)
+              option('Lưu EPUB về máy', 'Chọn thư mục trên điện thoại để lưu file',
+                  Icons.download_rounded, () {
+                save = true;
+                Navigator.pop(ctx, false);
+              }),
             option('Gửi cho bạn bè', 'Zalo, Bluetooth, tin nhắn, email…',
                 Icons.send_rounded, () => Navigator.pop(ctx, true)),
             option('Gửi lên thư viện cộng đồng', '(đang phát triển)',
@@ -65,5 +73,6 @@ Future<void> showShareOptions(BuildContext context, LibraryBook book,
       );
     },
   );
+  if (save && saveToDevice != null) await saveToDevice(book);
   if (send == true) await sendToFriend(book);
 }
