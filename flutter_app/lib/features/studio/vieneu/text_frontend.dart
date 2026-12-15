@@ -93,35 +93,118 @@ class Phonemizer {
     }
     final en = _english[lower];
     if (en != null) return en;
-    // Từ lạ: đánh vần từng chữ.
-    return lower
-        .split('')
-        .map((c) => _english[c] ?? phonemizeVietnameseSyllable(c) ?? '')
-        .where((w) => w.isNotEmpty)
-        .join(' ');
+    // Từ lạ (tên riêng, từ ghép): ghép từ những từ quen, không được thì đánh vần.
+    return _compound(lower) ?? _spell(lower);
   }
 
-  bool _isEnglishOnly(String w) =>
-      _english.containsKey(w) && phonemizeVietnameseSyllable(w) == null;
+  /// "fireball" -> "fire" + "ball" khi từ điển không có sẵn cả từ.
+  String? _compound(String w) {
+    if (w.length < 6 || !_ascii(w)) return null;
+    String? best;
+    var bestScore = 0;
+    for (var i = 3; i <= w.length - 3; i++) {
+      final left = _english[w.substring(0, i)];
+      final right = _english[w.substring(i)];
+      if (left == null || right == null) continue;
+      final score = i < w.length - i ? i : w.length - i;
+      if (score > bestScore) {
+        bestScore = score;
+        best = '$left $right';
+      }
+    }
+    return best;
+  }
+
+  /// Tên chữ cái tiếng Anh, dùng khi đánh vần.
+  static const _letterNames = {
+    'a': 'ˈeɪ', 'b': 'bˈiː', 'c': 'sˈiː', 'd': 'dˈiː', 'e': 'ˈiː',
+    'f': 'ˈɛf', 'g': 'dʒˈiː', 'h': 'ˈeɪtʃ', 'i': 'ˈaɪ', 'j': 'dʒˈeɪ',
+    'k': 'kˈeɪ', 'l': 'ˈɛl', 'm': 'ˈɛm', 'n': 'ˈɛn', 'o': 'ˈoʊ', 'p': 'pˈiː',
+    'q': 'kjˈuː', 'r': 'ˈɑːɹ', 's': 'ˈɛs', 't': 'tˈiː', 'u': 'jˈuː',
+    'v': 'vˈiː', 'w': 'dˈʌbəljˌuː', 'x': 'ˈɛks', 'y': 'wˈaɪ', 'z': 'zˈiː', //
+  };
+
+  String _spell(String w) => w
+      .split('')
+      .map((c) => _letterNames[c] ?? phonemizeVietnameseSyllable(c) ?? '')
+      .where((x) => x.isNotEmpty)
+      .join(' ');
 
   static bool _ascii(String w) => RegExp(r"^[a-z'-]+$").hasMatch(w);
 
+  /// Từ ngắn của tiếng Anh, cũng viết được như âm tiết tiếng Việt không dấu.
+  static const _function = {
+    'a', 'an', 'the', 'i', 'it', 'in', 'on', 'at', 'to', 'he', 'me', 'be',
+    'my', 'by', 'go', 'no', 'so', 'do', 'am', 'up', 'can', 'not', 'but', //
+  };
+
+  /// Chữ không dấu mà từ điển Anh có, hoặc không thể là âm tiết tiếng Việt.
+  bool _mayBeEnglish(String w) =>
+      _ascii(w) &&
+      (_english.containsKey(w) || phonemizeVietnameseSyllable(w) == null);
+
   /// Từ nào nên đọc kiểu Anh dù cũng là âm tiết tiếng Việt ("a", "the", "to").
+  /// Xét từng cụm chữ không dấu liền nhau (ngắt ở dấu câu và chữ có dấu): chữ
+  /// Việt thật hầu như luôn có dấu nên cụm có từ Anh là đọc cả cụm kiểu Anh.
   Set<int> _englishContext(List<String> words) {
     final out = <int>{};
-    final plain = words.where((w) => !',.!?;:'.contains(w)).toList();
-    final allAscii = plain.every(_ascii);
-    final sentenceIsEnglish = allAscii &&
-        plain.length >= 3 &&
-        plain.where(_isEnglishOnly).length * 2 >= plain.length;
-    for (var i = 0; i < words.length; i++) {
-      final w = words[i];
-      if (!_ascii(w) || !_english.containsKey(w)) continue;
-      final left = i > 0 && _isEnglishOnly(words[i - 1]);
-      final right = i + 1 < words.length && _isEnglishOnly(words[i + 1]);
-      if (sentenceIsEnglish || (left && right)) out.add(i);
+    var i = 0;
+    while (i < words.length) {
+      var j = i;
+      while (j < words.length && _mayBeEnglish(words[j])) {
+        j++;
+      }
+      if (j == i) {
+        i++;
+        continue;
+      }
+      _markRun(words, i, j, out);
+      i = j;
     }
     return out;
+  }
+
+  void _markRun(List<String> words, int from, int to, Set<int> out) {
+    final n = to - from;
+    if (n < 2) return;
+    bool strong(int k) => phonemizeVietnameseSyllable(words[k]) == null;
+    var strongCount = 0;
+    var functionCount = 0;
+    for (var k = from; k < to; k++) {
+      if (strong(k)) {
+        strongCount++;
+      } else if (_function.contains(words[k])) {
+        functionCount++;
+      }
+    }
+    final english = <int>{
+      for (var k = from; k < to; k++)
+        if (strong(k)) k,
+    };
+    final mostly = n >= 3 &&
+        (strongCount > 0
+            ? strongCount * 2 >= n
+            : functionCount * 2 >= n);
+    if (mostly) {
+      english.addAll([for (var k = from; k < to; k++) k]);
+    } else if (strongCount > 0) {
+      // Từ ngắn kề chữ Anh thì theo chữ Anh; từ lọt giữa hai chữ Anh cũng vậy.
+      var changed = true;
+      while (changed) {
+        changed = false;
+        for (var k = from; k < to; k++) {
+          if (english.contains(k)) continue;
+          final left = k > from && english.contains(k - 1);
+          final right = k + 1 < to && english.contains(k + 1);
+          if ((left && right) ||
+              ((left || right) && _function.contains(words[k]))) {
+            english.add(k);
+            changed = true;
+          }
+        }
+      }
+    }
+    out.addAll(english.where((k) => _english.containsKey(words[k])));
   }
 
   static const _places = {

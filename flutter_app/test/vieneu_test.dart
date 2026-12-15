@@ -50,6 +50,39 @@ void main() {
     }
   });
 
+  group('từ tiếng Anh trong câu', () {
+    final dict = Phonemizer.parseEnglish(
+        File('assets/vieneu_turbo/eng_us.txt').readAsStringSync());
+    final phonemizer = Phonemizer(dict);
+    String english(String words) =>
+        words.split(' ').map((w) => dict[w]!).join(' ');
+    String vietnamese(String words) => words
+        .split(' ')
+        .map((w) => phonemizeVietnameseSyllable(w)!)
+        .join(' ');
+
+    test('từ ngắn trùng âm tiết Việt vẫn đọc kiểu Anh khi đứng cạnh chữ Anh', () {
+      expect(phonemizer.phonemize('I love you'), english('i love you'));
+      expect(phonemizer.phonemize('to be or not to be'),
+          english('to be or not to be'));
+      expect(phonemizer.phonemize('the cat sat on the mat'),
+          english('the cat sat on the mat'));
+    });
+
+    test('chữ Việt không dấu cạnh từ Anh vẫn đọc tiếng Việt', () {
+      expect(phonemizer.phonemize('xem video con mèo'),
+          '${vietnamese('xem')} ${dict['video']} ${vietnamese('con mèo')}');
+      expect(phonemizer.phonemize('tôi to lớn'), vietnamese('tôi to lớn'));
+    });
+
+    test('từ lạ được ghép từ từ quen hoặc đánh vần, không bị bỏ chữ', () {
+      expect(phonemizer.phonemize('ironfist'),
+          '${dict['iron']} ${dict['fist']}');
+      final spelled = phonemizer.phonemize('xqz');
+      expect(spelled.split(' ').length, 3);
+    });
+  });
+
   test('câu quá dài không xé đôi từ ghép, xuống dòng giữa câu không ngắt', () {
     final text = [...List.filled(31, 'a'), 'nhân', 'vật', ...List.filled(10, 'b')].join(' ');
     final chunks = splitIntoChunks(text, compounds: const {'nhân vật'});
