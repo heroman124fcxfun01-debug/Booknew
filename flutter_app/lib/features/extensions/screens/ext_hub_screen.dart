@@ -274,6 +274,50 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   ],
                 ),
               ),
+            const SizedBox(height: 4),
+            StatefulBuilder(builder: (_, refresh) {
+              Widget option(String label, String key, int current,
+                  List<int> values, String Function(int) show) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(label,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w800)),
+                      ),
+                      NeoDropdown<int>(
+                        values: ({...values, current}.toList()..sort()),
+                        selected: current,
+                        labelOf: show,
+                        title: label,
+                        onChanged: (v) async {
+                          ext.userConfig[key] = '$v';
+                          refresh(() {});
+                          await store.saveConfig(ext);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  option('Kết nối song song', '_threads', ext.threads,
+                      const [1, 2, 3, 4, 5, 6, 8, 10], (v) => '$v luồng'),
+                  option('Giãn cách kết nối', '_delay', ext.delayMs,
+                      const [0, 10, 50, 100, 300, 500, 1000, 2000], (v) => '${v}ms'),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Tải nhiều luồng hoặc giãn cách quá ngắn có thể bị trang chặn.',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ],
+              );
+            }),
             for (final e in inputs) ...[
               const SizedBox(height: 10),
               TextField(

@@ -111,6 +111,15 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
           : await store.chapterText(widget.ext, chapter);
       if (!mounted || request != _request) return;
       setState(() => _content = content);
+      // Gửi trước yêu cầu cho các chương sau để sang chương là có ngay.
+      unawaited(store.prefetch(
+          widget.ext,
+          [
+            for (final c
+                in widget.chapters.skip(_index + 1).take(widget.ext.threads))
+              c.url,
+          ],
+          stop: () => !mounted || request != _request));
       if (!_comic && _translate) _runTranslate();
     } catch (e) {
       if (mounted && request == _request) setState(() => _error = '$e');

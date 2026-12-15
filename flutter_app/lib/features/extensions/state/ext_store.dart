@@ -106,6 +106,17 @@ class ExtInfo {
 
   bool get isComic => type == 'comic';
 
+  /// Số trang gửi yêu cầu cùng lúc (người dùng chỉnh trong bảng thông tin).
+  int get threads =>
+      (int.tryParse(userConfig['_threads'] ?? '') ?? 5).clamp(1, 10).toInt();
+
+  /// Giãn cách giữa hai yêu cầu, tính bằng mili giây.
+  int get delayMs => (int.tryParse(userConfig['_delay'] ?? '') ??
+          int.tryParse('${config['delay'] ?? ''}') ??
+          300)
+      .clamp(0, 5000)
+      .toInt();
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -696,6 +707,34 @@ class ExtStore extends ChangeNotifier {
     return next;
   }
 
+  /// Gửi trước yêu cầu cho các trang sắp đọc hoặc sắp tải: tối đa
+  /// [ExtInfo.threads] trang cùng lúc, cách nhau [ExtInfo.delayMs]. Khi tiện
+  /// ích chạy tới trang đó thì dùng luôn phản hồi đã có.
+  Future<void> prefetch(ExtInfo ext, List<String> urls,
+      {bool Function()? stop}) async {
+    if (ext.threads < 2) return;
+    final domain = ext.userConfig['DOMAIN'] ?? '';
+    final running = <Future<void>>{};
+    for (final url in urls) {
+      while (running.length >= ext.threads) {
+        await Future.any(running);
+      }
+      if (stop?.call() == true) break;
+      late final Future<void> task;
+      task = _channel
+          .invokeMethod<void>('prefetch', {
+            'url': url,
+            'source': domain.isNotEmpty ? domain : ext.source,
+          })
+          // Tải trước hỏng thì thôi, lúc chạy tiện ích sẽ tải lại.
+          .catchError((Object _) {})
+          .whenComplete(() => running.remove(task));
+      running.add(task);
+      await Future<void>.delayed(Duration(milliseconds: ext.delayMs));
+    }
+    await Future.wait(running.toList());
+  }
+
   String _script(ExtInfo ext, String key) {
     final name = ext.scripts[key];
     if (name == null) throw ExtError('Tiện ích không có chức năng "$key".');
@@ -888,7 +927,8 @@ class ExtStore extends ChangeNotifier {
     j.chapters.clear();
     BackgroundKeeper.set('ext', true);
     notifyListeners();
-    final delay = int.tryParse('${j.ext.config['delay'] ?? ''}') ?? 300;
+    final delay = j.ext.delayMs;
+    final threads = j.ext.threads;
     String? problem;
     var streak = 0;
     if (j.ext.isComic) {
@@ -904,6 +944,16 @@ class ExtStore extends ChangeNotifier {
       if (j.cancelled || job != j) break;
       j.message = 'Đang tải ${j.done + 1}/${j.total}';
       notifyListeners();
+      // Mỗi đợt gửi trước yêu cầu cho vài chương kế tiếp.
+      if (number % threads == 0) {
+        await prefetch(
+            j.ext,
+            [
+              for (final c in list.skip(number).take(threads)) c.url,
+            ],
+            stop: () => j.cancelled || job != j);
+        if (j.cancelled || job != j) break;
+      }
       try {
         j.chapters.add(j.ext.isComic
             // Truyện tranh: "đoạn văn" của chương là tên các tệp ảnh.
@@ -958,14 +1008,15 @@ class ExtStore extends ChangeNotifier {
     final urls = await chapterImages(j.ext, chapter);
     final names = <String>[];
     var missing = 0;
-    // Tải ba trang một lượt cho đỡ lâu.
-    for (var start = 0; start < urls.length; start += 3) {
+    // Số ảnh tải cùng lúc theo cài đặt của nguồn.
+    final threads = j.ext.threads;
+    for (var start = 0; start < urls.length; start += threads) {
       if (j.cancelled || job != j) throw const ExtError('Đã dừng.');
       j.message =
           'Đang tải ${j.done + 1}/${j.total} · trang ${start + 1}/${urls.length}';
       notifyListeners();
       final batch = await Future.wait([
-        for (var p = start; p < math.min(start + 3, urls.length); p++)
+        for (var p = start; p < math.min(start + threads, urls.length); p++)
           _comicPage(
               j,
               urls[p],
@@ -978,6 +1029,7 @@ class ExtStore extends ChangeNotifier {
           names.add(name);
         }
       }
+      await Future<void>.delayed(Duration(milliseconds: j.ext.delayMs));
     }
     if (names.isEmpty) throw const ExtError('Không tải được trang ảnh nào.');
     j.missing += missing;

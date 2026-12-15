@@ -23,9 +23,14 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import kotlin.concurrent.thread
 
 /**
  * Chạy script tiện ích kiểu VBook. Script gọi `fetch` đồng bộ nên phải dùng cầu
@@ -37,17 +42,21 @@ class ExtRuntime private constructor(private val activity: Activity) {
         fun register(activity: Activity, messenger: BinaryMessenger) {
             val runtime = ExtRuntime(activity)
             MethodChannel(messenger, "booknew/ext").setMethodCallHandler { call, result ->
-                if (call.method != "run") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                when (call.method) {
+                    "run" -> runtime.run(
+                        call.argument<String>("extId") ?: "ext",
+                        call.argument<String>("source") ?: "",
+                        call.argument<String>("runtime") ?: "",
+                        call.argument<String>("script") ?: "",
+                        result,
+                    )
+                    "prefetch" -> runtime.prefetch(
+                        call.argument<String>("url") ?: "",
+                        call.argument<String>("source") ?: "",
+                        result,
+                    )
+                    else -> result.notImplemented()
                 }
-                runtime.run(
-                    call.argument<String>("extId") ?: "ext",
-                    call.argument<String>("source") ?: "",
-                    call.argument<String>("runtime") ?: "",
-                    call.argument<String>("script") ?: "",
-                    result,
-                )
             }
         }
 
@@ -78,6 +87,45 @@ class ExtRuntime private constructor(private val activity: Activity) {
     @Volatile private var pageLatch: CountDownLatch? = null
     private val requested = java.util.Collections.synchronizedList(mutableListOf<String>())
 
+    // Trang đã gửi yêu cầu trước (địa chỉ -> phản hồi), mỗi trang dùng một lần.
+    private val ahead = ConcurrentHashMap<String, FutureTask<JSONObject>>()
+    private val aheadOrder = ConcurrentLinkedQueue<String>()
+
+    private fun hostOf(url: String): String =
+        try { URL(url).host.removePrefix("www.") } catch (e: Exception) { "" }
+
+    /** Tải trước một trang. Số luồng và khoảng cách do phía Dart điều khiển. */
+    fun prefetch(url: String, source: String, result: MethodChannel.Result) {
+        val host = hostOf(source)
+        val task = FutureTask(Callable { request(JSONObject().put("url", url), host) })
+        if (ahead.putIfAbsent(url, task) != null) {
+            result.success(null)
+            return
+        }
+        aheadOrder.add(url)
+        // Chỉ giữ 30 trang gần nhất cho đỡ tốn RAM.
+        while (aheadOrder.size > 30) ahead.remove(aheadOrder.poll() ?: break)
+        thread {
+            task.run()
+            main.post { result.success(null) }
+        }
+    }
+
+    /** Lấy trang đã tải trước, chỉ cho yêu cầu GET không kèm gì riêng. */
+    private fun prefetched(req: JSONObject): JSONObject? {
+        val plain = req.optString("method", "GET").equals("GET", true) &&
+            !req.has("body") && (req.optJSONObject("headers")?.length() ?: 0) == 0
+        if (!plain) return null
+        val url = req.getString("url")
+        val task = ahead.remove(url) ?: return null
+        aheadOrder.remove(url)
+        return try {
+            task.get(40, TimeUnit.SECONDS).takeIf { it.optInt("status") == 200 }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun blocked() =
         WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
 
@@ -107,7 +155,7 @@ class ExtRuntime private constructor(private val activity: Activity) {
 
     fun run(id: String, source: String, runtimeJs: String, script: String, result: MethodChannel.Result) {
         extId = id
-        sourceHost = try { URL(source).host.removePrefix("www.") } catch (e: Exception) { "" }
+        sourceHost = hostOf(source)
         var done = false
         val timeout = Runnable {
             if (!done) {
@@ -133,86 +181,87 @@ class ExtRuntime private constructor(private val activity: Activity) {
         if (runner == null) createRunner(runtimeJs, exec) else exec()
     }
 
-    private fun sameSite(host: String): Boolean {
+    private fun sameSite(host: String, source: String = sourceHost): Boolean {
         val h = host.removePrefix("www.")
-        return sourceHost.isNotEmpty() && (h == sourceHost || h.endsWith(".$sourceHost"))
+        return source.isNotEmpty() && (h == source || h.endsWith(".$source"))
+    }
+
+    private fun request(req: JSONObject, source: String): JSONObject {
+        var url = req.getString("url")
+        var method = req.optString("method", "GET").uppercase()
+        var body: ByteArray? = if (req.has("body")) req.getString("body").toByteArray() else null
+        val headers = req.optJSONObject("headers") ?: JSONObject()
+        for (hop in 0..6) {
+            if (!isPublic(url)) throw IllegalArgumentException("Địa chỉ không được phép: $url")
+            val u = URL(url)
+            val c = u.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15_000
+            c.readTimeout = 20_000
+            c.requestMethod = method
+            c.setRequestProperty("User-Agent", AGENT)
+            c.setRequestProperty("Accept-Language", "vi-VN,vi;q=0.9,en;q=0.8")
+            for (key in headers.keys()) {
+                if (!key.equals("accept-encoding", true)) {
+                    c.setRequestProperty(key, headers.getString(key))
+                }
+            }
+            // Cookie chỉ gửi cho đúng trang của tiện ích.
+            val cookies = if (sameSite(u.host, source)) CookieManager.getInstance().getCookie(url) else null
+            if (cookies != null && c.getRequestProperty("Cookie") == null) {
+                c.setRequestProperty("Cookie", cookies)
+            }
+            if (body != null && method != "GET" && method != "HEAD") {
+                c.doOutput = true
+                c.outputStream.use { it.write(body) }
+            }
+            val status = c.responseCode
+            if (sameSite(u.host, source)) {
+                c.headerFields.entries
+                    .filter { it.key?.equals("set-cookie", true) == true }
+                    .forEach { e -> e.value.forEach { CookieManager.getInstance().setCookie(url, it) } }
+            }
+            val location = c.getHeaderField("Location")
+            if (status in 300..399 && location != null) {
+                url = URL(u, location).toString()
+                if (status != 307 && status != 308) {
+                    method = "GET"
+                    body = null
+                }
+                c.disconnect()
+                continue
+            }
+            var stream = if (status >= 400) c.errorStream else c.inputStream
+            if (stream != null && "gzip".equals(c.contentEncoding, true)) stream = GZIPInputStream(stream)
+            val out = ByteArrayOutputStream()
+            stream?.use {
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = it.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    if (out.size() > MAX_BYTES) throw IllegalStateException("Trang vượt quá 8 MB")
+                }
+            }
+            val resHeaders = JSONObject()
+            c.headerFields.forEach { (k, v) -> if (k != null) resHeaders.put(k.lowercase(), v.joinToString(", ")) }
+            return JSONObject()
+                .put("status", status)
+                .put("url", url)
+                .put("headers", resHeaders)
+                .put("cookie", cookies ?: "")
+                .put("body", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+        }
+        throw IllegalStateException("Chuyển hướng quá nhiều lần")
     }
 
     inner class Bridge {
         @JavascriptInterface
         fun http(json: String): String = try {
-            request(JSONObject(json)).toString()
+            val req = JSONObject(json)
+            (prefetched(req) ?: request(req, sourceHost)).toString()
         } catch (e: Exception) {
             JSONObject().put("status", 0).put("error", e.message ?: "Lỗi mạng").toString()
-        }
-
-        private fun request(req: JSONObject): JSONObject {
-            var url = req.getString("url")
-            var method = req.optString("method", "GET").uppercase()
-            var body: ByteArray? = if (req.has("body")) req.getString("body").toByteArray() else null
-            val headers = req.optJSONObject("headers") ?: JSONObject()
-            for (hop in 0..6) {
-                if (!isPublic(url)) throw IllegalArgumentException("Địa chỉ không được phép: $url")
-                val u = URL(url)
-                val c = u.openConnection() as HttpURLConnection
-                c.instanceFollowRedirects = false
-                c.connectTimeout = 15_000
-                c.readTimeout = 20_000
-                c.requestMethod = method
-                c.setRequestProperty("User-Agent", AGENT)
-                c.setRequestProperty("Accept-Language", "vi-VN,vi;q=0.9,en;q=0.8")
-                for (key in headers.keys()) {
-                    if (!key.equals("accept-encoding", true)) {
-                        c.setRequestProperty(key, headers.getString(key))
-                    }
-                }
-                // Cookie chỉ gửi cho đúng trang của tiện ích.
-                val cookies = if (sameSite(u.host)) CookieManager.getInstance().getCookie(url) else null
-                if (cookies != null && c.getRequestProperty("Cookie") == null) {
-                    c.setRequestProperty("Cookie", cookies)
-                }
-                if (body != null && method != "GET" && method != "HEAD") {
-                    c.doOutput = true
-                    c.outputStream.use { it.write(body) }
-                }
-                val status = c.responseCode
-                if (sameSite(u.host)) {
-                    c.headerFields.entries
-                        .filter { it.key?.equals("set-cookie", true) == true }
-                        .forEach { e -> e.value.forEach { CookieManager.getInstance().setCookie(url, it) } }
-                }
-                val location = c.getHeaderField("Location")
-                if (status in 300..399 && location != null) {
-                    url = URL(u, location).toString()
-                    if (status != 307 && status != 308) {
-                        method = "GET"
-                        body = null
-                    }
-                    c.disconnect()
-                    continue
-                }
-                var stream = if (status >= 400) c.errorStream else c.inputStream
-                if (stream != null && "gzip".equals(c.contentEncoding, true)) stream = GZIPInputStream(stream)
-                val out = ByteArrayOutputStream()
-                stream?.use {
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val n = it.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        if (out.size() > MAX_BYTES) throw IllegalStateException("Trang vượt quá 8 MB")
-                    }
-                }
-                val resHeaders = JSONObject()
-                c.headerFields.forEach { (k, v) -> if (k != null) resHeaders.put(k.lowercase(), v.joinToString(", ")) }
-                return JSONObject()
-                    .put("status", status)
-                    .put("url", url)
-                    .put("headers", resHeaders)
-                    .put("cookie", cookies ?: "")
-                    .put("body", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
-            }
-            throw IllegalStateException("Chuyển hướng quá nhiều lần")
         }
 
         @JavascriptInterface
