@@ -577,6 +577,24 @@ class AudiobookCollection {
   }
 }
 
+/// Nội dung chương đứng sau chương có các đoạn [current]; null = hết sách.
+List<String>? paragraphsAfter(
+    List<LibraryChapterContent> chapters, List<String> current) {
+  final i = chapterIndexOf(chapters, current);
+  return i >= 0 && i + 1 < chapters.length ? chapters[i + 1].paragraphs : null;
+}
+
+/// Chương có đúng các đoạn này (danh sách nạp lại từ máy thì so nội dung).
+int chapterIndexOf(
+    List<LibraryChapterContent> chapters, List<String> paragraphs) {
+  final i = chapters.indexWhere((c) => identical(c.paragraphs, paragraphs));
+  if (i >= 0) return i;
+  return chapters.indexWhere((c) =>
+      c.paragraphs.length == paragraphs.length &&
+      Iterable<int>.generate(paragraphs.length)
+          .every((p) => c.paragraphs[p] == paragraphs[p]));
+}
+
 class LibraryChapterContent {
   const LibraryChapterContent({
     required this.index,

@@ -32,6 +32,12 @@ class ReaderAudioController extends ChangeNotifier {
 
   final String bookId;
   VoidCallback? onRequestNextChapter;
+
+  /// Nội dung chương đứng sau chương được đưa vào, để tải trước; null = hết.
+  List<String>? Function(List<String> current)? chapterAfter;
+
+  /// Giọng đọc đã tự sang chương này: nơi hiển thị chỉ việc chuyển theo.
+  ValueChanged<List<String>>? onChapterContinued;
   ValueChanged<int>? onParagraphChanged;
   ValueChanged<String>? onError;
 
@@ -125,6 +131,15 @@ class ReaderAudioController extends ChangeNotifier {
   void _onVieNeuEvent(Map<Object?, Object?> e) {
     if (_disposed || !_isPlaying || e['token'] != _speakToken) return;
     switch (e['type']) {
+      case 'chapter':
+        final paragraphs = e['paragraphs'] as List<String>;
+        _paragraphs = paragraphs;
+        _startChar = 0;
+        _activeParagraphIndex = 0;
+        _wordStart = -1;
+        _wordEnd = -1;
+        onChapterContinued?.call(paragraphs);
+        notifyListeners();
       case 'word':
         _activeParagraphIndex = e['index'] as int;
         _wordStart = e['start'] as int;
@@ -159,11 +174,10 @@ class ReaderAudioController extends ChangeNotifier {
       final paragraphs = List<String>.from(_paragraphs);
       final from = _startChar;
       // Dịch từng đoạn ngay trước khi đọc, không bắt chờ dịch hết chương.
-      Future<List<VieNeuUnit>> unitsFor(int p) async {
-        final text = await _spoken(paragraphs[p]);
+      Future<List<VieNeuUnit>> unitsOf(String paragraph, int start) async {
+        final text = await _spoken(paragraph);
         return [
-          for (final (span, a, b)
-              in _pieces(text, from: p == index ? from : 0))
+          for (final (span, a, b) in _pieces(text, from: start))
             VieNeuUnit(
               offset: a,
               show: text.substring(a, b),
@@ -174,10 +188,22 @@ class ReaderAudioController extends ChangeNotifier {
         ];
       }
 
+      // Chương mà phần tạo tiếng đang làm tới (chạy trước phần đang nghe).
+      var produced = _paragraphs;
+      VieNeuChapter? nextChapter() {
+        final next = chapterAfter?.call(produced);
+        if (next == null || next.isEmpty) return null;
+        produced = next;
+        return VieNeuChapter(
+            paragraphs: next, unitsFor: (p) => unitsOf(next[p], 0));
+      }
+
       _spokenVoice = prefs.getString(VieNeuBridge.prefVoiceKey) ??
           VieNeuBridge.defaultVoice;
       await VieNeuBridge.call<void>('speak', {
-        'unitsFor': unitsFor,
+        'unitsFor': (int p) =>
+            unitsOf(paragraphs[p], p == index ? from : 0),
+        'next': nextChapter,
         'count': paragraphs.length,
         'start': index,
         'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
@@ -572,6 +598,7 @@ class ReaderAudioController extends ChangeNotifier {
         return;
       }
       _systemSpan = 0;
+      unawaited(_translateAhead(clamped));
       await _speakSystemSpan();
     } catch (_) {
       if (!_disposed && token == _speakToken) {
@@ -579,6 +606,17 @@ class ReaderAudioController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Đang bật dịch thì dịch sẵn đoạn kế (kể cả đầu chương sau).
+  Future<void> _translateAhead(int index) async {
+    if (translate == null) return;
+    if (index + 1 < _paragraphs.length) {
+      await _spoken(_paragraphs[index + 1]);
+      return;
+    }
+    final next = chapterAfter?.call(_paragraphs);
+    if (next != null && next.isNotEmpty) await _spoken(next.first);
   }
 
   String _systemText = '';

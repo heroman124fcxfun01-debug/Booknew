@@ -45,9 +45,19 @@ class VieNeuUnit {
   final String? voice;
 }
 
-class _Clip {
-  _Clip(this.paragraph, this.unit, this.file, this.seconds);
+/// Một chương nối tiếp, được tạo sẵn để sang chương không phải chờ.
+class VieNeuChapter {
+  const VieNeuChapter({required this.paragraphs, required this.unitsFor});
 
+  final List<String> paragraphs;
+  final Future<List<VieNeuUnit>> Function(int) unitsFor;
+}
+
+class _Clip {
+  _Clip(this.chapter, this.paragraph, this.unit, this.file, this.seconds);
+
+  /// null = chương đang đọc lúc bấm nghe.
+  final VieNeuChapter? chapter;
   final int paragraph;
   final VieNeuUnit unit;
   final File file;
@@ -529,8 +539,12 @@ class VieNeuBridge {
     return Timer.periodic(const Duration(milliseconds: 50), (_) => tick());
   }
 
-  /// Một luồng tạo trước tối đa [_ahead] cụm, một luồng phát lần lượt.
-  static const int _ahead = 4;
+  /// Một luồng tạo trước chừng này giây âm thanh (kể cả sang chương sau),
+  /// một luồng phát lần lượt.
+  static const double _aheadSeconds = 30;
+
+  static bool _enough(Queue<_Clip> ready) =>
+      ready.fold<double>(0, (sum, c) => sum + c.seconds) >= _aheadSeconds;
 
   static Future<void> _speak(Map<String, Object?> a, int generation) async {
     final token = a['token'];
@@ -544,31 +558,42 @@ class VieNeuBridge {
       final narrator = a['voice'] as String? ?? defaultVoice;
       final voices = <String, VoiceData>{};
       final speed = ((a['speed'] as num?)?.toDouble() ?? 1.0).clamp(0.6, 1.6);
-      final count = a['count'] as int;
-      final unitsFor =
+      var count = a['count'] as int;
+      var unitsFor =
           a['unitsFor'] as Future<List<VieNeuUnit>> Function(int);
+      final nextChapter = a['next'] as VieNeuChapter? Function()?;
       final start = (a['start'] as int?) ?? 0;
       Future<void> produce() async {
         var index = 0;
+        VieNeuChapter? chapter;
+        var from = start;
         try {
-          for (var p = start; p < count; p++) {
-            for (final unit in await unitsFor(p)) {
-              while (ready.length >= _ahead &&
-                  generation == _generation &&
-                  !closed) {
-                await _changed();
-              }
-              if (generation != _generation || closed) return;
-              final name = unit.voice ?? narrator;
-              final voice = voices[name] ??= await _voice(name);
-              final file =
-                  await _renderAll(unit.say, voice, generation, index++);
-              if (file != null) {
-                final seconds = (await file.length() - 44) / 96000;
-                ready.add(_Clip(p, unit, file, seconds));
-                _signal();
+          while (true) {
+            for (var p = from; p < count; p++) {
+              for (final unit in await unitsFor(p)) {
+                while (_enough(ready) &&
+                    generation == _generation &&
+                    !closed) {
+                  await _changed();
+                }
+                if (generation != _generation || closed) return;
+                final name = unit.voice ?? narrator;
+                final voice = voices[name] ??= await _voice(name);
+                final file =
+                    await _renderAll(unit.say, voice, generation, index++);
+                if (file != null) {
+                  final seconds = (await file.length() - 44) / 96000;
+                  ready.add(_Clip(chapter, p, unit, file, seconds));
+                  _signal();
+                }
               }
             }
+            if (generation != _generation || closed) return;
+            chapter = nextChapter?.call();
+            if (chapter == null) return;
+            count = chapter.paragraphs.length;
+            unitsFor = chapter.unitsFor;
+            from = 0;
           }
         } catch (e) {
           failure = e;
@@ -593,6 +618,7 @@ class VieNeuBridge {
             token);
       } else {
         var announced = -1;
+        VieNeuChapter? heard;
         while (generation == _generation) {
           if (ready.isEmpty) {
             if (finished) break;
@@ -601,6 +627,12 @@ class VieNeuBridge {
           }
           final clip = ready.removeFirst();
           _signal();
+          if (clip.chapter != heard) {
+            heard = clip.chapter;
+            announced = -1;
+            _emit('chapter',
+                {'paragraphs': heard!.paragraphs, 'token': token});
+          }
           if (clip.paragraph != announced) {
             announced = clip.paragraph;
             _emit('paragraph', {'index': clip.paragraph, 'token': token});
@@ -638,6 +670,7 @@ class VieNeuBridge {
     final playing = <({_Clip clip, int from, void Function(double) words})>[];
     var written = 0;
     var announced = -1;
+    VieNeuChapter? heard;
     var asking = false;
 
     Future<int> position() async =>
@@ -655,6 +688,11 @@ class VieNeuBridge {
         }
         if (playing.isEmpty || head < playing.first.from) return;
         final now = playing.first;
+        if (now.clip.chapter != heard) {
+          heard = now.clip.chapter;
+          announced = -1;
+          _emit('chapter', {'paragraphs': heard!.paragraphs, 'token': token});
+        }
         if (now.clip.paragraph != announced) {
           announced = now.clip.paragraph;
           _emit('paragraph', {'index': announced, 'token': token});

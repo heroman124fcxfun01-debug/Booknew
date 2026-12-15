@@ -115,6 +115,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     }
     _audioController.mediaTitle = widget.book.title;
     _audioController.onRequestNextChapter = _handleTtsNextChapter;
+    _audioController.chapterAfter =
+        (current) => paragraphsAfter(_chapters, current);
+    _audioController.onChapterContinued = (paragraphs) {
+      final i = chapterIndexOf(_chapters, paragraphs);
+      if (mounted && i >= 0) _goToChapter(i);
+    };
     _audioController.onParagraphChanged = _handleTtsParagraphChanged;
     _audioController.onError = (message) {
       if (!mounted) return;

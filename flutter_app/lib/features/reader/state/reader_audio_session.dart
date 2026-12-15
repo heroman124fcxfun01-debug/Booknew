@@ -40,6 +40,9 @@ class ReaderAudioSession extends ChangeNotifier {
     controller.onParagraphChanged = null;
     controller.onError = null;
     controller.onRequestNextChapter = _nextChapter;
+    controller.chapterAfter =
+        (current) => paragraphsAfter(_chapters, current);
+    controller.onChapterContinued = _followChapter;
     controller.addListener(notifyListeners);
     // Gọi sau khung hình vì màn đọc đang được hủy.
     Future<void>.microtask(notifyListeners);
@@ -47,20 +50,31 @@ class ReaderAudioSession extends ChangeNotifier {
 
   void _nextChapter() {
     final c = controller;
-    final b = book;
-    if (c == null || b == null) return;
+    if (c == null || book == null) return;
     if (chapterIndex + 1 >= _chapters.length) {
       c.stop();
       return;
     }
-    chapterIndex++;
-    final chapter = _chapters[chapterIndex];
-    c.updateChapterParagraphs(chapter.paragraphs, autoPlay: true);
+    final next = chapterIndex + 1;
+    c.updateChapterParagraphs(_chapters[next].paragraphs, autoPlay: true);
+    _moveTo(next);
+  }
+
+  /// Giọng đọc đã tự nối sang chương sau: chỉ ghi lại vị trí.
+  void _followChapter(List<String> paragraphs) {
+    final i = chapterIndexOf(_chapters, paragraphs);
+    if (i >= 0) _moveTo(i);
+  }
+
+  void _moveTo(int index) {
+    final b = book;
+    if (b == null) return;
+    chapterIndex = index;
     _library?.updateReadingProgress(
       bookId: b.id,
-      chapterIndex: chapterIndex,
-      chapterTitle: chapter.title,
-      progress: (chapterIndex / _chapters.length).clamp(0.0, 1.0),
+      chapterIndex: index,
+      chapterTitle: _chapters[index].title,
+      progress: (index / _chapters.length).clamp(0.0, 1.0),
     );
   }
 
