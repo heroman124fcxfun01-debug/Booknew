@@ -526,6 +526,10 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                 busy: false,
                 onTap: () => setState(() => _menu = !_menu),
                 actions: _actions(),
+                groupKey: 'ext',
+                // Mới vào nằm bên phải, cao khoảng 1/3 màn hình tính từ đáy.
+                initialY: 0.66,
+                label: 'Menu',
               ),
             ),
           ]),

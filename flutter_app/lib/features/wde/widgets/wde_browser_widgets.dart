@@ -24,12 +24,21 @@ class WdeFloatingHome extends StatefulWidget {
     required this.busy,
     required this.onTap,
     required this.actions,
+    this.groupKey = 'wde',
+    this.initialY = 0.12,
+    this.label,
   });
 
   final bool open;
   final bool busy;
   final VoidCallback onTap;
   final List<WdeMenuEntry> actions;
+  /// Mỗi nhóm nhớ vị trí riêng (trình duyệt WDE và Thư viện mở rộng không dính nhau).
+  final String groupKey;
+  /// Vị trí dọc ban đầu, 0 = sát trên, 1 = sát dưới.
+  final double initialY;
+  /// Chữ nhỏ cạnh nút (mờ cùng nút khi để yên).
+  final String? label;
 
   @override
   State<WdeFloatingHome> createState() => _WdeFloatingHomeState();
@@ -48,8 +57,12 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
   static const _size = 42.0;
 
   // Vị trí giữ lại giữa các lần mở trình duyệt.
-  static bool _onLeft = false;
-  static double _yFraction = 0.12;
+  static final Map<String, bool> _leftBy = {};
+  static final Map<String, double> _yBy = {};
+  static const _labelW = 40.0;
+
+  bool get _onLeft => _leftBy[widget.groupKey] ?? false;
+  double get _yFraction => _yBy[widget.groupKey] ?? widget.initialY;
 
   Offset? _drag;
   bool _idle = false;
@@ -87,7 +100,14 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
       final maxY = math.max(0.0, box.maxHeight - _size - 8);
       final idle = _idle && !widget.open && _drag == null;
       final edge = idle ? -_size / 2 : 8.0;
-      final left = _drag?.dx ?? (_onLeft ? edge : box.maxWidth - _size - edge);
+      final labelW = widget.label == null ? 0.0 : _labelW;
+      final btnLeft =
+          _drag?.dx ?? (_onLeft ? edge : box.maxWidth - _size - edge);
+      // Chữ nằm phía trong màn hình, cạnh nút.
+      final labelOnLeft = _drag != null
+          ? btnLeft + _size / 2 >= box.maxWidth / 2
+          : !_onLeft;
+      final left = btnLeft - (labelOnLeft ? labelW : 0);
       final top = _drag?.dy ?? (_yFraction * maxY).clamp(0.0, maxY);
       final menuHeight = widget.actions.length * 50.0;
       final below = top + _size + 8 + menuHeight <= box.maxHeight;
@@ -107,23 +127,33 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
                 },
                 onPanStart: (_) => setState(() {
                   _wake();
-                  _drag = Offset(left, top);
+                  _drag = Offset(btnLeft, top);
                 }),
                 onPanUpdate: (d) => setState(() {
-                  final p = (_drag ?? Offset(left, top)) + d.delta;
+                  final p = (_drag ?? Offset(btnLeft, top)) + d.delta;
                   _drag = Offset(p.dx.clamp(0.0, box.maxWidth - _size),
                       p.dy.clamp(0.0, maxY));
                 }),
                 onPanEnd: (_) => setState(() {
                   final p = _drag;
                   if (p != null) {
-                    _onLeft = p.dx + _size / 2 < box.maxWidth / 2;
-                    _yFraction = maxY == 0 ? 0 : p.dy / maxY;
+                    _leftBy[widget.groupKey] =
+                        p.dx + _size / 2 < box.maxWidth / 2;
+                    _yBy[widget.groupKey] = maxY == 0 ? 0 : p.dy / maxY;
                   }
                   _drag = null;
                   _wake();
                 }),
-                child: _button(),
+                child: widget.label == null
+                    ? _button()
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (labelOnLeft) _labelPill(),
+                          _button(),
+                          if (!labelOnLeft) _labelPill(),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -154,6 +184,25 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
       );
     });
   }
+
+  Widget _labelPill() => SizedBox(
+        width: _labelW,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xB32B3040),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(widget.label!,
+                maxLines: 1,
+                style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white)),
+          ),
+        ),
+      );
 
   Widget _button() {
     Widget ring(double size, Color color, {Widget? child, Color? border}) =>
