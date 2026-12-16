@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:path_provider/path_provider.dart';
 
 import '../vieneu/cloner.dart';
@@ -676,8 +677,16 @@ class VieNeuBridge {
     Future<int> position() async =>
         await _audio.invokeMethod<int>('position') ?? 0;
 
-    final ticker =
-        Timer.periodic(const Duration(milliseconds: 60), (_) async {
+    // Màn hình sáng: hỏi vị trí liên tục để bôi chữ mượt. Tắt màn hình hoặc
+    // ra ngoài app: thưa ra, bỏ bôi chữ cho đỡ nóng máy và hao pin.
+    bool visible() {
+      final state = WidgetsBinding.instance.lifecycleState;
+      return state == null || state == AppLifecycleState.resumed;
+    }
+
+    Timer? ticker;
+    var stopped = false;
+    Future<void> poll() async {
       if (asking || playing.isEmpty) return;
       asking = true;
       try {
@@ -697,11 +706,27 @@ class VieNeuBridge {
           announced = now.clip.paragraph;
           _emit('paragraph', {'index': announced, 'token': token});
         }
-        now.words((head - now.from) / rate);
+        if (visible()) now.words((head - now.from) / rate);
       } finally {
         asking = false;
       }
-    });
+    }
+
+    void schedule() {
+      if (stopped) return;
+      ticker = Timer(Duration(milliseconds: visible() ? 70 : 700), () async {
+        await poll();
+        schedule();
+      });
+    }
+
+    schedule();
+
+    // Ghi sẵn vài chục giây xuống tầng phát (hàng đợi bên Kotlin chạy theo thứ
+    // tự) để máy bận vài trăm mili giây cũng không đứt tiếng.
+    const writeAhead = 12.0;
+    final inFlight = Queue<({Future<void> done, double seconds})>();
+    var inFlightSeconds = 0.0;
 
     try {
       // Câu mở đầu quá ngắn thì đợi thêm câu kế cho khỏi hụt.
@@ -724,8 +749,25 @@ class VieNeuBridge {
         final pcm = Uint8List.sublistView(bytes, 44);
         playing.add((clip: clip, from: written, words: _wordsOf(clip, token)));
         written += pcm.length ~/ 2;
-        // Trả về khi đã ghi xong, gần lúc câu này phát hết.
-        await _audio.invokeMethod<void>('write', {'pcm': pcm});
+        final seconds = pcm.length / 2 / rate;
+        inFlight.add((
+          done: _audio
+              .invokeMethod<void>('write', {'pcm': pcm})
+              .then((_) {}, onError: (_) {}),
+          seconds: seconds,
+        ));
+        inFlightSeconds += seconds;
+        // Chỉ chờ khi đã ghi trước quá nhiều.
+        while (inFlightSeconds > writeAhead &&
+            inFlight.isNotEmpty &&
+            generation == _generation) {
+          final oldest = inFlight.removeFirst();
+          await oldest.done;
+          inFlightSeconds -= oldest.seconds;
+        }
+      }
+      for (final w in inFlight) {
+        await w.done;
       }
       // Đợi phát nốt đuôi âm thanh.
       var last = -1;
@@ -738,7 +780,8 @@ class VieNeuBridge {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
     } finally {
-      ticker.cancel();
+      stopped = true;
+      ticker?.cancel();
       if (generation == _generation) await _stopStream();
     }
   }

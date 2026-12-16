@@ -5,7 +5,7 @@ import '../../features/library/models/library_models.dart';
 import '../../features/library/widgets/library_book_cover.dart';
 import '../theme/app_theme.dart';
 
-/// Đĩa than quay ở góc màn chính khi đang nghe sách, chạm để mở lại sách.
+/// Đĩa than ở góc màn chính khi đang nghe sách, chạm để mở lại sách.
 class VinylAudioDisc extends StatefulWidget {
   const VinylAudioDisc({
     super.key,
@@ -22,29 +22,8 @@ class VinylAudioDisc extends StatefulWidget {
   State<VinylAudioDisc> createState() => _VinylAudioDiscState();
 }
 
-class _VinylAudioDiscState extends State<VinylAudioDisc>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 7500));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.playing) _spin.repeat();
-  }
-
-  @override
-  void didUpdateWidget(VinylAudioDisc oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.playing && !_spin.isAnimating) _spin.repeat();
-    if (!widget.playing) _spin.stop();
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
+class _VinylAudioDiscState extends State<VinylAudioDisc> {
+  // Đĩa nằm yên (không quay) cho đỡ tốn máy; chỉ kim đọc hạ xuống khi đang phát.
 
   @override
   Widget build(BuildContext context) {
@@ -74,8 +53,7 @@ class _VinylAudioDiscState extends State<VinylAudioDisc>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            RotationTransition(
-              turns: _spin,
+            RepaintBoundary(
               child: CustomPaint(
                 size: const Size.square(57),
                 painter: const _GroovePainter(),

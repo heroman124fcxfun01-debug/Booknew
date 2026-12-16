@@ -537,7 +537,10 @@ class VieNeuNative(dir: String) {
                         .build(),
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(minimum * 4)
+                // Bộ đệm ~1 giây (16-bit mono) cho khỏi đứt khi máy bận; chế độ tiết
+                // kiệm điện hợp với giọng đọc, ít đánh thức CPU hơn.
+                .setBufferSizeInBytes(maxOf(minimum * 4, rate * 2))
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
                 .build()
             created.play()
             if (speed != 1f) created.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
