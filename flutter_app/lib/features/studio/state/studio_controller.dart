@@ -81,6 +81,7 @@ class StudioController extends ChangeNotifier {
         _settings = StudioSettings.fromJson(
           jsonDecode(raw) as Map<String, dynamic>,
         );
+        VieNeuBridge.setThreads(_settings.vieNeuThreads);
       } catch (_) {}
     }
 
@@ -286,6 +287,9 @@ class StudioController extends ChangeNotifier {
       value = value.copyWith(ambientSound: ReaderAmbientSound.eveningPiano);
     }
     _settings = value;
+    if (old.vieNeuThreads != value.vieNeuThreads) {
+      VieNeuBridge.setThreads(value.vieNeuThreads);
+    }
     notifyListeners();
     if (_activePreviewTag != null &&
         (old.ttsEngine != value.ttsEngine ||

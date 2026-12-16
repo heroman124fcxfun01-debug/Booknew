@@ -157,6 +157,7 @@ class StudioSettings {
     this.vieNeuSteps = 8,
     this.vieNeuCfgScale = 2.0,
     this.vieNeuClarityBoost = true,
+    this.vieNeuThreads = 2,
     this.ambientSound = ReaderAmbientSound.eveningPiano,
     this.selectedCustomAmbientId,
     this.ambientVolume = 0.28,
@@ -173,6 +174,9 @@ class StudioSettings {
   final int vieNeuSteps;
   final double vieNeuCfgScale;
   final bool vieNeuClarityBoost;
+
+  /// Số luồng CPU khi tạo giọng VieNeu: 2 (mặc định) hoặc 3 (nhanh hơn, nóng máy).
+  final int vieNeuThreads;
   final ReaderAmbientSound ambientSound;
   final String? selectedCustomAmbientId;
   final double ambientVolume;
@@ -190,6 +194,7 @@ class StudioSettings {
     int? vieNeuSteps,
     double? vieNeuCfgScale,
     bool? vieNeuClarityBoost,
+    int? vieNeuThreads,
     ReaderAmbientSound? ambientSound,
     String? selectedCustomAmbientId,
     bool clearCustomAmbient = false,
@@ -211,6 +216,7 @@ class StudioSettings {
         vieNeuSteps: vieNeuSteps ?? this.vieNeuSteps,
         vieNeuCfgScale: vieNeuCfgScale ?? this.vieNeuCfgScale,
         vieNeuClarityBoost: vieNeuClarityBoost ?? this.vieNeuClarityBoost,
+        vieNeuThreads: vieNeuThreads ?? this.vieNeuThreads,
         ambientSound: ambientSound ?? this.ambientSound,
         selectedCustomAmbientId: clearCustomAmbient
             ? null
@@ -230,6 +236,7 @@ class StudioSettings {
         'vieNeuSteps': vieNeuSteps,
         'vieNeuCfgScale': vieNeuCfgScale,
         'vieNeuClarityBoost': vieNeuClarityBoost,
+        'vieNeuThreads': vieNeuThreads,
         'ambientSound': ambientSound.name,
         'selectedCustomAmbientId': selectedCustomAmbientId,
         'ambientVolume': ambientVolume,
@@ -260,6 +267,7 @@ class StudioSettings {
         vieNeuSteps: (j['vieNeuSteps'] as int?) ?? 8,
         vieNeuCfgScale: ((j['vieNeuCfgScale'] as num?) ?? 2.0).toDouble(),
         vieNeuClarityBoost: (j['vieNeuClarityBoost'] as bool?) ?? true,
+        vieNeuThreads: ((j['vieNeuThreads'] as int?) ?? 2).clamp(2, 3).toInt(),
         ambientSound: _enumByName(
           ReaderAmbientSound.values,
           j['ambientSound'] as String?,

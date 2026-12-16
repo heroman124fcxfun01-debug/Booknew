@@ -99,6 +99,15 @@ class VieNeuBridge {
   }
   static Future<void> _queue = Future.value();
 
+  /// Số luồng CPU khi tạo giọng (2 hoặc 3). Đổi thì nạp lại mô hình ở lần đọc sau.
+  static int _threads = 2;
+  static void setThreads(int n) {
+    n = n.clamp(2, 3).toInt();
+    if (n == _threads) return;
+    _threads = n;
+    if (_engine != null) releaseEngine();
+  }
+
   static void _emit(String type, [Map<String, Object?> data = const {}]) =>
       _events.add({'type': type, ...data});
 
@@ -426,7 +435,9 @@ class VieNeuBridge {
         await rootBundle.loadString('assets/vieneu_turbo/brands.tsv'));
     _phonemizer ??= Phonemizer(await compute(Phonemizer.parseEnglish,
         await rootBundle.loadString('assets/vieneu_turbo/eng_us.txt')));
-    _engine ??= await VieNeuEngine.load((await _store.directory()).path);
+    _engine ??= await VieNeuEngine.load(
+        (await _store.directory()).path,
+        threads: _threads);
   }
 
   static Future<void> _play(File file, double speed, int generation,

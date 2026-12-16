@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -595,6 +597,26 @@ class _StudioScreenState extends State<StudioScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.vieNeuThreads == 3
+                            ? 'CPU 3 luồng (nhanh hơn, nóng máy) · đang bật'
+                            : 'CPU 3 luồng (nhanh hơn, nóng máy)',
+                        style: TextStyle(
+                            fontSize: 11.5, color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _ThreeThreadsToggle(
+                      on: s.vieNeuThreads == 3,
+                      onChanged: (v) => c.updateSettings(
+                          s.copyWith(vieNeuThreads: v ? 3 : 2)),
+                    ),
+                  ],
+                ),
               ] else
                 NeoPrimaryButton(
                   text: 'Tải mô hình VieNeu V3 Turbo',
@@ -965,6 +987,75 @@ class _StudioSlider extends StatelessWidget {
       values: values,
       format: format ?? (v) => '${(v * 100).round()}%',
       onChanged: onChanged,
+    );
+  }
+}
+
+
+/// Nút bật/tắt 3 luồng CPU: bật phải bấm lần 2 xác nhận, tắt thì bấm một lần.
+class _ThreeThreadsToggle extends StatefulWidget {
+  const _ThreeThreadsToggle({required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_ThreeThreadsToggle> createState() => _ThreeThreadsToggleState();
+}
+
+class _ThreeThreadsToggleState extends State<_ThreeThreadsToggle> {
+  bool _armed = false;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (widget.on) {
+      widget.onChanged(false);
+      return;
+    }
+    if (_armed) {
+      _timer?.cancel();
+      setState(() => _armed = false);
+      widget.onChanged(true);
+    } else {
+      setState(() => _armed = true);
+      _timer?.cancel();
+      _timer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _armed = false);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.on;
+    return NeoBrutalistPressBox(
+      onTap: _tap,
+      isPill: true,
+      shadowOffset: 2,
+      pressDepth: 1.5,
+      containerColor: on
+          ? BooknewColors.emeraldGreen
+          : _armed
+              ? BooknewColors.coralRed
+              : Theme.of(context).colorScheme.surface,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        on ? 'Đang bật' : (_armed ? 'Bấm lại để bật' : 'Bật'),
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: on || _armed
+              ? Colors.white
+              : Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
     );
   }
 }
