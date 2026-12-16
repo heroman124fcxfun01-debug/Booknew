@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 11 curated paper themes + Custom Photo Background matching `BookReaderScreen.kt`.
+/// Các nền giấy chọn lọc + Custom Photo Background matching `BookReaderScreen.kt`.
 enum AdvancedReaderTheme {
   purePaper(
     'Giấy Sáng',
@@ -17,6 +17,14 @@ enum AdvancedReaderTheme {
     Color(0xFFF6F0E2),
     Color(0xFF28221A),
     Color(0xFF726656),
+    Color(0xFFB56625),
+    false,
+  ),
+  laidCream(
+    'Giấy Vân Sọc',
+    Color(0xFFEBE4D1),
+    Color(0xFF2A241A),
+    Color(0xFF756A55),
     Color(0xFFB56625),
     false,
   ),
@@ -36,28 +44,36 @@ enum AdvancedReaderTheme {
     Color(0xFF5D7A52),
     false,
   ),
-  matchaGreen(
-    'Xanh Lục Dịu',
-    Color(0xFFE5EFE2),
-    Color(0xFF1E2B1E),
-    Color(0xFF536954),
-    Color(0xFF2E7D5B),
+  newsprint(
+    'Giấy Báo',
+    Color(0xFFD9D6C9),
+    Color(0xFF24231F),
+    Color(0xFF66645B),
+    Color(0xFF4A5A6A),
     false,
   ),
-  skyMist(
-    'Xanh Dương Nhạt',
-    Color(0xFFE7EFF7),
-    Color(0xFF1A2533),
-    Color(0xFF53657B),
-    Color(0xFF2B6CB0),
+  recycledPaper(
+    'Giấy Tái Chế',
+    Color(0xFFCECBBC),
+    Color(0xFF242820),
+    Color(0xFF5F6455),
+    Color(0xFF5D7A52),
     false,
   ),
-  blushRose(
-    'Hồng Phấn Nhẹ',
-    Color(0xFFF7ECEE),
-    Color(0xFF321E24),
-    Color(0xFF7A5962),
-    Color(0xFFB84A69),
+  linenCloth(
+    'Vải Lanh',
+    Color(0xFFDCD6C7),
+    Color(0xFF2B2820),
+    Color(0xFF6E6858),
+    Color(0xFF7A5A2A),
+    false,
+  ),
+  kraftPaper(
+    'Giấy Kraft',
+    Color(0xFFBB976C),
+    Color(0xFF33261A),
+    Color(0xFF65502F),
+    Color(0xFF8B3A1A),
     false,
   ),
   antiqueParchment(
@@ -92,6 +108,14 @@ enum AdvancedReaderTheme {
     Color(0xFFFFB74D),
     true,
   ),
+  darkLeather(
+    'Da Thuộc Tối',
+    Color(0xFF332319),
+    Color(0xFFE9DCC8),
+    Color(0xFFB09C82),
+    Color(0xFFE8A45B),
+    true,
+  ),
   customImage(
     'Ảnh Nền Tùy Chỉnh',
     Color(0xFF1E1C1A),
@@ -118,6 +142,12 @@ enum AdvancedReaderTheme {
       softIvory => 'mulberry',
       antiqueParchment => 'parchment',
       purePaper => 'aged',
+      laidCream => 'laid',
+      newsprint => 'newsprint',
+      recycledPaper => 'recycled',
+      linenCloth => 'linen',
+      kraftPaper => 'kraft',
+      darkLeather => 'leather',
       _ => null,
     };
     return name == null ? null : 'assets/paper/$name.jpg';

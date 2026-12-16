@@ -422,6 +422,7 @@ Widget _bookFooter(BuildContext context, LibraryBook book, int active, int total
                   value: book.progressPercent / 100,
                   minHeight: 6,
                   color: const Color(0xFFD32F2F),
+                  backgroundColor: const Color(0xFFFFF1B8),
                 ),
               ),
             ),

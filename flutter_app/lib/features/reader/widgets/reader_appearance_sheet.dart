@@ -214,6 +214,11 @@ Future<void> showReaderAppearanceSheet({
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(boxShadow: neoDrop(context),
                             color: t.background,
+                            image: t.textureAsset == null
+                                ? null
+                                : DecorationImage(
+                                    image: AssetImage(t.textureAsset!),
+                                    fit: BoxFit.cover),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected

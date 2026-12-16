@@ -297,12 +297,10 @@ class _LibraryListView extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: pct / 100.0,
                         minHeight: 4,
-                        backgroundColor: neo.secondaryPaper,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          pct >= 100
-                              ? BooknewColors.emeraldGreen
-                              : neo.accentBlue,
-                        ),
+                        // Thanh tiến độ: đỏ trên nền vàng nhạt.
+                        backgroundColor: const Color(0xFFFFF1B8),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            Color(0xFFD32F2F)),
                       ),
                     ),
                   ],
