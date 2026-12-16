@@ -541,7 +541,7 @@ class VieNeuBridge {
 
   /// Một luồng tạo trước chừng này giây âm thanh (kể cả sang chương sau),
   /// một luồng phát lần lượt.
-  static const double _aheadSeconds = 30;
+  static const double _aheadSeconds = 90;
 
   static bool _enough(Queue<_Clip> ready) =>
       ready.fold<double>(0, (sum, c) => sum + c.seconds) >= _aheadSeconds;
