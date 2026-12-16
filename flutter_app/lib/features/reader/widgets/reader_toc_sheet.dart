@@ -276,7 +276,16 @@ class _BookImageGrid extends StatelessWidget {
       builder: (context, snap) {
         final list = snap.data;
         if (list == null) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Đang tải ảnh...', style: TextStyle(fontSize: 12.5)),
+              ],
+            ),
+          );
         }
         if (list.isEmpty) {
           return const Center(child: Text('Sách này không có ảnh.'));

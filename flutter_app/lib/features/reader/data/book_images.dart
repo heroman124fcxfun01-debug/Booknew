@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../../library/models/library_models.dart';
 
@@ -19,20 +20,39 @@ final _imageRef = RegExp(
 );
 
 /// Ảnh bìa và toàn bộ ảnh minh họa trong tệp EPUB gốc của sách.
+/// Việc giải nén và quét nặng chạy ở luồng nền nên không làm đứng màn hình.
 Future<List<BookImage>> loadBookImages(
   LibraryBook book,
   List<LibraryChapterContent> chapters,
 ) async {
-  final out = <BookImage>[];
-  String titleAt(int i) =>
-      chapters.isEmpty ? book.title : chapters[i].title;
-
-  final cover = book.coverPath;
-  if (cover != null && await File(cover).exists()) {
-    out.add(BookImage(await File(cover).readAsBytes(), titleAt(0), 0));
+  String titleAt(int i) {
+    if (chapters.isEmpty) return book.title;
+    final list = chapters as Object;
+    return list is ChapterTitles
+        ? (list as ChapterTitles).titleAt(i)
+        : chapters[i].title;
   }
 
-  final source = book.sourceFilePath;
+  final raw = await compute(_scanBookImages, <String, Object?>{
+    'cover': book.coverPath,
+    'source': book.sourceFilePath,
+    'last': chapters.isEmpty ? 0 : chapters.length - 1,
+  });
+  return [
+    for (final r in raw)
+      BookImage(r[0] as Uint8List, titleAt(r[1] as int), r[1] as int),
+  ];
+}
+
+/// Chạy ở luồng nền: trả về [byte ảnh, số chương] cho từng ảnh.
+Future<List<List<Object>>> _scanBookImages(Map<String, Object?> args) async {
+  final out = <List<Object>>[];
+  final cover = args['cover'] as String?;
+  if (cover != null && await File(cover).exists()) {
+    out.add([await File(cover).readAsBytes(), 0]);
+  }
+
+  final source = args['source'] as String?;
   if (source == null ||
       !source.toLowerCase().endsWith('.epub') ||
       !await File(source).exists()) {
@@ -49,15 +69,11 @@ Future<List<BookImage>> loadBookImages(
         .toList()
       ..sort();
     final used = <String>{};
-    final last = chapters.isEmpty ? 0 : chapters.length - 1;
+    final last = args['last'] as int;
     void add(String name, int chapter) {
       final file = files[name];
       if (file == null || !used.add(name)) return;
-      out.add(BookImage(
-        Uint8List.fromList(file.content as List<int>),
-        titleAt(chapter),
-        chapter,
-      ));
+      out.add([Uint8List.fromList(file.content as List<int>), chapter]);
     }
 
     var index = 0;
