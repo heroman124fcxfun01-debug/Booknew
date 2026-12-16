@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart'
+    show ChromeSafariBrowser, WebUri;
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -578,21 +580,30 @@ Future<ArchiveKeys?> _signInDialog(BuildContext context) {
               decoration: const InputDecoration(labelText: 'Mật khẩu'),
             ),
             const SizedBox(height: 6),
-            GestureDetector(
-              onTap: () async {
-                await Clipboard.setData(
-                    const ClipboardData(text: 'https://archive.org/signup'));
-                if (ctx.mounted) {
-                  ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(const SnackBar(
-                      content: Text(
-                          'Đã chép archive.org/signup, dán vào trình duyệt để đăng ký.')));
-                }
-              },
-              child: const Text('Chưa có tài khoản? Chép link đăng ký',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: BooknewColors.cobaltBlue,
-                      decoration: TextDecoration.underline)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        try {
+                          await ChromeSafariBrowser().open(
+                              url: WebUri('https://archive.org/signup'));
+                        } catch (_) {
+                          await Clipboard.setData(const ClipboardData(
+                              text: 'https://archive.org/signup'));
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Không mở được trình duyệt, đã chép link archive.org/signup.')));
+                          }
+                        }
+                      },
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: const Text('Đăng ký tài khoản archive.org',
+                    style: TextStyle(fontSize: 12.5)),
+              ),
             ),
             if (error != null)
               Padding(
