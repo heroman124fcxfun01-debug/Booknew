@@ -44,8 +44,28 @@ class ReaderAudioSession extends ChangeNotifier {
         (current) => paragraphsAfter(_chapters, current);
     controller.onChapterContinued = _followChapter;
     controller.addListener(notifyListeners);
+    controller.addListener(_savePosition);
     // Gọi sau khung hình vì màn đọc đang được hủy.
     Future<void>.microtask(notifyListeners);
+  }
+
+  DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Nghe nền: cứ vài giây ghi lại đúng chữ đang đọc.
+  void _savePosition() {
+    final c = controller;
+    final b = book;
+    final pos = c?.listenPosition;
+    if (c == null || b == null || pos == null || !c.isPlaying) return;
+    final now = DateTime.now();
+    if (now.difference(_lastSave).inSeconds < 4) return;
+    _lastSave = now;
+    _library?.updateReadingProgress(
+      bookId: b.id,
+      chapterIndex: chapterIndex,
+      paragraphIndex: pos.$1,
+      charOffset: pos.$2,
+    );
   }
 
   void _nextChapter() {
@@ -75,6 +95,8 @@ class ReaderAudioSession extends ChangeNotifier {
       chapterIndex: index,
       chapterTitle: _chapters[index].title,
       progress: (index / _chapters.length).clamp(0.0, 1.0),
+      paragraphIndex: 0,
+      charOffset: 0,
     );
   }
 
@@ -91,6 +113,7 @@ class ReaderAudioSession extends ChangeNotifier {
   /// Trả phiên cho màn đọc.
   void release() {
     controller?.removeListener(notifyListeners);
+    controller?.removeListener(_savePosition);
     controller = null;
     translator = null;
     book = null;

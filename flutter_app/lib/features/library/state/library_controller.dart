@@ -220,6 +220,7 @@ class LibraryController extends ChangeNotifier {
     String bookId, {
     int? chapterIndex,
     int? paragraphIndex,
+    int? charOffset,
     BookReadingStatus? status,
   }) async {
     final idx = _books.indexWhere((b) => b.id == bookId);
@@ -228,6 +229,7 @@ class LibraryController extends ChangeNotifier {
       lastOpenedAtMillis: DateTime.now().millisecondsSinceEpoch,
       lastChapterIndex: chapterIndex,
       lastParagraphIndex: paragraphIndex,
+      lastCharOffset: charOffset,
       readingStatus: status,
     );
     notifyListeners();
@@ -243,8 +245,13 @@ class LibraryController extends ChangeNotifier {
     required int chapterIndex,
     String chapterTitle = '',
     double progress = 0,
+    int? paragraphIndex,
+    int? charOffset,
   }) =>
-      markBookOpened(bookId, chapterIndex: chapterIndex);
+      markBookOpened(bookId,
+          chapterIndex: chapterIndex,
+          paragraphIndex: paragraphIndex,
+          charOffset: charOffset);
 
   Future<void> updateBookMetadataAndCover({
     required String bookId,

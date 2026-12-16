@@ -59,7 +59,8 @@ class AdvancedBookReaderScreen extends StatefulWidget {
       _AdvancedBookReaderScreenState();
 }
 
-class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
+class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
+    with WidgetsBindingObserver {
   static const _uuid = Uuid();
 
   late LibraryBook _book;
@@ -73,6 +74,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   int _pageIndex = 0;
   late final BookTranslator _translator;
   bool _resumed = false;
+  // Vị trí chữ đã lưu, dùng một lần khi chia trang lần đầu.
+  (int, int)? _pendingRestore;
+  DateTime _lastPosSave = DateTime.fromMillisecondsSinceEpoch(0);
   bool _handedOff = false;
   bool _followAudioOnce = false;
   String _voiceName = '';
@@ -94,6 +98,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _book = widget.book;
     _chapterIndex = widget.book.currentChapterIndex;
     final session = ReaderAudioSession.instance;
@@ -112,6 +117,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
         bookId: widget.book.id,
         initialSettings: _settings,
       );
+      if (widget.book.lastParagraphIndex > 0 || widget.book.lastCharOffset > 0) {
+        _pendingRestore =
+            (widget.book.lastParagraphIndex, widget.book.lastCharOffset);
+      }
     }
     _audioController.mediaTitle = widget.book.title;
     _audioController.onRequestNextChapter = _handleTtsNextChapter;
@@ -146,6 +155,11 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     _followedParagraph = p;
     _followedChar = w;
     if (!_audioController.isPlaying) return;
+    // Đang nghe: cứ vài giây ghi lại đúng chữ đang đọc.
+    if (DateTime.now().difference(_lastPosSave).inSeconds >= 4) {
+      _lastPosSave = DateTime.now();
+      _persistReadingProgress();
+    }
     final target = ReaderLinePaginator.pageIndexFor(_pages, p, w);
     // Người đọc đang lật xem chỗ khác thì để yên.
     if (target == _pageIndex + 1 &&
@@ -181,6 +195,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     _bindTranslator();
     _audioController
         .updateChapterParagraphs(_chapters[_chapterIndex].paragraphs);
+    final restore = _pendingRestore;
+    if (restore != null) _audioController.seekTo(restore.$1, restore.$2);
 
     if (mounted) {
       setState(() => _loading = false);
@@ -256,6 +272,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _audioController.removeListener(_followWord);
     _persistReadingProgress(after: const Duration(milliseconds: 450));
     _handOffAudio();
@@ -269,6 +286,34 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
 
   LibraryChapterContent get _currentChapter => _chapters[_chapterIndex];
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _persistReadingProgress();
+    }
+  }
+
+  /// Đang nghe: chữ đang đọc. Đang đọc: chữ đầu tiên hiện ở đầu trang.
+  (int, int) _currentPosition() {
+    final listen = _audioController.listenPosition;
+    if (listen != null &&
+        (_audioController.isPlaying ||
+            !_paged ||
+            _pages.isEmpty ||
+            ReaderLinePaginator.pageIndexFor(_pages, listen.$1, listen.$2) ==
+                _pageIndex)) {
+      return listen;
+    }
+    if (_pages.isNotEmpty && _pageIndex < _pages.length) {
+      for (final s in _pages[_pageIndex].slices) {
+        if (s.isChapterTitle) continue;
+        return (s.paragraphIndex, s.charOffset);
+      }
+    }
+    return (0, 0);
+  }
+
   void _persistReadingProgress({Duration after = Duration.zero}) {
     if (_chapters.isEmpty) return;
     final totalCh = _chapters.length;
@@ -280,12 +325,15 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
     final bookId = _book.id;
     final chapter = _chapterIndex;
     final title = _currentChapter.title;
+    final pos = _currentPosition();
     // Hàm này còn chạy lúc màn đọc đang hủy nên báo cập nhật sau đó.
     Future<void> write() => library.updateReadingProgress(
           bookId: bookId,
           chapterIndex: chapter,
           chapterTitle: title,
           progress: overall,
+          paragraphIndex: pos.$1,
+          charOffset: pos.$2,
         );
     if (after == Duration.zero) {
       Future<void>.microtask(write);
@@ -426,6 +474,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen> {
           break;
         }
       }
+    }
+    final restore = _pendingRestore;
+    if (restore != null) {
+      anchorParagraph = restore.$1;
+      anchorChar = restore.$2;
+      _pendingRestore = null;
     }
     _lastLayoutSize = contentSize;
     _lastPaginatedChapter = _chapterIndex;

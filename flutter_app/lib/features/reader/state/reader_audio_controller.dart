@@ -554,6 +554,22 @@ class ReaderAudioController extends ChangeNotifier {
   int _startChar = 0;
   int get startChar => _startChar;
 
+  /// Chữ đang nghe (đoạn, vị trí chữ); null khi không nghe.
+  (int, int)? get listenPosition {
+    if (!(_isPlaying || _isPaused) || _activeParagraphIndex < 0) return null;
+    return (_activeParagraphIndex, _wordStart >= 0 ? _wordStart : _startChar);
+  }
+
+  /// Đặt chỗ sẽ nghe tiếp (chưa phát): bấm phát là đọc từ đúng chữ này.
+  void seekTo(int paragraph, int char) {
+    if (_paragraphs.isEmpty || _isPlaying) return;
+    _activeParagraphIndex = paragraph.clamp(0, _paragraphs.length - 1);
+    _startChar = char < 0 ? 0 : char;
+    _wordStart = -1;
+    _wordEnd = -1;
+    notifyListeners();
+  }
+
   /// Đọc lại đoạn hiện tại (vẫn từ chữ đã chọn nếu có).
   Future<void> replay() =>
       playFromParagraph(_activeParagraphIndex, fromChar: _startChar);

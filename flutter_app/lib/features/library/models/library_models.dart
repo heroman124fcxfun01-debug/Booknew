@@ -247,6 +247,7 @@ class LibraryBook {
     this.lastOpenedAtMillis = 0,
     this.lastChapterIndex = 0,
     this.lastParagraphIndex = 0,
+    this.lastCharOffset = 0,
     this.readingMode = readingModeText,
     this.genre = '',
     this.tags = const [],
@@ -271,6 +272,9 @@ class LibraryBook {
   final int lastOpenedAtMillis;
   final int lastChapterIndex;
   final int lastParagraphIndex;
+
+  /// Chữ đang nghe / chữ đầu trang đang đọc trong đoạn [lastParagraphIndex].
+  final int lastCharOffset;
   final String readingMode;
   final String genre;
   final List<String> tags;
@@ -315,6 +319,7 @@ class LibraryBook {
     int? lastOpenedAtMillis,
     int? lastChapterIndex,
     int? lastParagraphIndex,
+    int? lastCharOffset,
     String? readingMode,
     String? genre,
     List<String>? tags,
@@ -337,6 +342,7 @@ class LibraryBook {
       lastOpenedAtMillis: lastOpenedAtMillis ?? this.lastOpenedAtMillis,
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
       lastParagraphIndex: lastParagraphIndex ?? this.lastParagraphIndex,
+      lastCharOffset: lastCharOffset ?? this.lastCharOffset,
       readingMode: readingMode ?? this.readingMode,
       genre: genre ?? this.genre,
       tags: tags ?? this.tags,
@@ -359,6 +365,7 @@ class LibraryBook {
         'lastOpenedAtMillis': lastOpenedAtMillis,
         'lastChapterIndex': lastChapterIndex,
         'lastParagraphIndex': lastParagraphIndex,
+        'lastCharOffset': lastCharOffset,
         'readingMode': readingMode,
         'genre': genre,
         'tags': tags,
@@ -388,6 +395,7 @@ class LibraryBook {
       lastOpenedAtMillis: (json['lastOpenedAtMillis'] as num?)?.toInt() ?? 0,
       lastChapterIndex: (json['lastChapterIndex'] as num?)?.toInt() ?? 0,
       lastParagraphIndex: (json['lastParagraphIndex'] as num?)?.toInt() ?? 0,
+      lastCharOffset: (json['lastCharOffset'] as num?)?.toInt() ?? 0,
       readingMode: (json['readingMode'] as String?) ?? readingModeText,
       genre: (json['genre'] as String?) ?? '',
       tags: [
