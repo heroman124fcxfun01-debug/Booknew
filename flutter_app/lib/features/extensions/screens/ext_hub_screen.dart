@@ -948,51 +948,31 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Một hàng: loại truyện · nguồn · tác giả · sắp xếp/lọc.
           Row(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    children: [
-                      for (final (kind, label) in const [
-                        ('', 'Tất cả'),
-                        ('online', 'Đọc online'),
-                        ('favorite', 'Yêu thích'),
-                      ]) ...[
-                        ExtPill(
-                            label: label,
-                            selected: _shelfKind == kind,
-                            onTap: () => setState(() => _shelfKind = kind)),
-                        const SizedBox(width: 8),
-                      ],
-                      // Bấm lại lần nữa để bỏ lọc loại.
-                      for (final (kind, label) in const [
-                        ('text', 'Truyện chữ'),
-                        ('comic', 'Truyện tranh'),
-                      ]) ...[
-                        ExtPill(
-                            label: label,
-                            selected: _kindFilter == kind,
-                            onTap: () => setState(() =>
-                                _kindFilter = _kindFilter == kind ? '' : kind)),
-                        const SizedBox(width: 8),
-                      ],
-                    ],
-                  ),
+                child: NeoDropdown<String>(
+                  values: const ['', 'online', 'favorite', 'text', 'comic'],
+                  selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
+                  labelOf: (v) => const {
+                        '': 'Tất cả',
+                        'online': 'Đọc online',
+                        'favorite': 'Yêu thích',
+                        'text': 'Truyện chữ',
+                        'comic': 'Truyện tranh',
+                      }[v]!,
+                  onChanged: (v) => setState(() {
+                    // Chọn một mục thì mục kia bỏ lọc.
+                    _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
+                    _kindFilter = (v == 'text' || v == 'comic') ? v : '';
+                  }),
+                  title: 'Loại truyện',
+                  expand: true,
+                  compact: true,
                 ),
               ),
-              NeoCircleIconButton(
-                highlighted: filtering,
-                onTap: _openShelfFilter,
-                child: const Icon(Icons.tune_rounded, size: 18),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
+              const SizedBox(width: 6),
               Expanded(
                 child: NeoDropdown<String>(
                   values: sources,
@@ -1001,9 +981,10 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   onChanged: (v) => setState(() => _shelfSource = v),
                   title: 'Nguồn',
                   expand: true,
+                  compact: true,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: NeoDropdown<String>(
                   values: authors,
@@ -1012,7 +993,15 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                   onChanged: (v) => setState(() => _shelfAuthor = v),
                   title: 'Tác giả',
                   expand: true,
+                  compact: true,
                 ),
+              ),
+              const SizedBox(width: 6),
+              NeoCircleIconButton(
+                size: 35,
+                highlighted: filtering,
+                onTap: _openShelfFilter,
+                child: const Icon(Icons.tune_rounded, size: 17),
               ),
             ],
           ),

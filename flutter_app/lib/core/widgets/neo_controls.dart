@@ -244,6 +244,7 @@ class NeoDropdown<T> extends StatelessWidget {
     this.title = 'Chọn',
     this.styleOf,
     this.expand = false,
+    this.compact = false,
   });
 
   final List<T> values;
@@ -253,6 +254,8 @@ class NeoDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String title;
   final bool expand;
+  /// Nút nhỏ gọn một dòng, cùng cỡ với các nút lọc ở Library.
+  final bool compact;
 
   Future<void> _open(BuildContext context) async {
     final picked = await showModalBottomSheet<(T,)>(
@@ -318,24 +321,27 @@ class NeoDropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Text(
       labelOf(selected),
-      maxLines: 2,
+      maxLines: compact ? 1 : 2,
       overflow: TextOverflow.ellipsis,
       style: (styleOf?.call(selected) ?? const TextStyle()).copyWith(
-          fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+          fontSize: compact ? 11 : 13,
+          fontWeight: compact ? FontWeight.w800 : null,
+          color: Theme.of(context).colorScheme.onSurface),
     );
     return GestureDetector(
       onTap: () => _open(context),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-        decoration: neoRaised(context, radius: 14),
+        constraints: BoxConstraints(minHeight: compact ? 35 : 40),
+        padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 14, vertical: compact ? 0 : 3),
+        decoration: neoRaised(context, radius: compact ? 99 : 14),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           children: [
             if (expand) Expanded(child: text) else text,
-            const SizedBox(width: 6),
-            const Icon(Icons.keyboard_arrow_down_rounded,
-                size: 18, color: BooknewColors.cobaltBlue),
+            SizedBox(width: compact ? 3 : 6),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                size: compact ? 16 : 18, color: BooknewColors.cobaltBlue),
           ],
         ),
       ),
