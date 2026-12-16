@@ -5,8 +5,9 @@ import 'neo_liquid_droplet.dart';
 
 enum AppMainTab {
   cleanbook('Cleanbook'),
-  bookLibrary('Thư viện'),
   studio('Studio'),
+  bookLibrary('Library'),
+  macro('Macro'),
   wde('WDE');
 
   const AppMainTab(this.label);
@@ -167,6 +168,8 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
         );
       case AppMainTab.studio:
         return Icon(Icons.graphic_eq_rounded, size: 19, color: tint);
+      case AppMainTab.macro:
+        return Icon(Icons.extension_rounded, size: 19, color: tint);
       case AppMainTab.wde:
         return Icon(Icons.public_rounded, size: 19, color: tint);
     }

@@ -8,6 +8,7 @@ import 'features/library/models/library_models.dart';
 import 'features/library/screens/book_library_screen.dart';
 import 'features/library/state/library_controller.dart';
 import 'features/reader/screens/book_reader_screen.dart';
+import 'features/extensions/screens/ext_hub_screen.dart';
 import 'features/studio/screens/studio_screen.dart';
 import 'features/studio/state/studio_controller.dart';
 import 'features/sync/state/cloud_sync_controller.dart';
@@ -313,6 +314,9 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 onOpenLibraryBook: _openLibraryBookById,
               ),
 
+              // Tab 3: Complete Voice Studio Module
+              StudioScreen(controller: widget.studioController),
+
               // Tab 2: Complete Book Library + Advanced Reader + Cloud Sync
               BookLibraryScreen(
                 controller: lib,
@@ -320,8 +324,8 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 cloudSyncController: widget.cloudSyncController,
               ),
 
-              // Tab 3: Complete Voice Studio Module
-              StudioScreen(controller: widget.studioController),
+              // Macro: Thư viện mở rộng (nguồn truyện, kho tiện ích, tủ truyện)
+              ExtHubScreen(library: lib, embedded: true),
 
               // Tab 4: Complete WDE & Community Library Module
               WdeScreen(

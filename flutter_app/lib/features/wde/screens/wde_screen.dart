@@ -1,4 +1,3 @@
-import '../../extensions/screens/ext_hub_screen.dart';
 import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -323,33 +322,6 @@ class _WdeScreenState extends State<WdeScreen> {
     );
   }
 
-  Widget _buildExtendedEntry(BuildContext context, ColorScheme cs) {
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ExtHubScreen(library: widget.controller.libraryController))),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: neoRaised(context, radius: 18),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Thư viện mở rộng',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  Text('Cài nguồn truyện, tải hoặc đọc online',
-                      style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showWdeGuideDialog() {
     showNeoFloatingDialog<void>(
       context: context,
@@ -428,8 +400,6 @@ class _WdeScreenState extends State<WdeScreen> {
                   WdeHiddenScanBanner(controller: c),
 
                   _buildCommunityEntry(context, cs),
-                  const SizedBox(height: 12),
-                  _buildExtendedEntry(context, cs),
                   const SizedBox(height: 12),
                   _buildBrowserCard(context, c, cs),
                   const SizedBox(height: 14),

@@ -15,12 +15,18 @@ import '../state/ext_store.dart';
 /// Thanh tiêu đề có nút quay lại kiểu khối nổi.
 class ExtHeader extends StatelessWidget {
   const ExtHeader(
-      {super.key, required this.title, this.titleAction, this.actions = const []});
+      {super.key,
+      required this.title,
+      this.titleAction,
+      this.actions = const [],
+      this.showBack = true});
 
   final String title;
   /// Nút nhỏ nằm ngay cạnh chữ tiêu đề.
   final Widget? titleAction;
   final List<Widget> actions;
+  /// Tắt khi màn nằm thẳng trên thanh dock (không có màn trước để quay lại).
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -28,12 +34,14 @@ class ExtHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
       child: Row(
         children: [
-          NeoCircleIconButton(
-            size: 36,
-            onTap: () => Navigator.of(context).pop(),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
-          ),
-          const SizedBox(width: 10),
+          if (showBack) ...[
+            NeoCircleIconButton(
+              size: 36,
+              onTap: () => Navigator.of(context).pop(),
+              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Row(
               children: [

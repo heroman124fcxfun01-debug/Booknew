@@ -18,9 +18,11 @@ import '../widgets/ext_widgets.dart';
 
 /// "Thư viện mở rộng": nguồn đã cài, hai kho tiện ích và tủ truyện.
 class ExtHubScreen extends StatefulWidget {
-  const ExtHubScreen({super.key, required this.library});
+  const ExtHubScreen({super.key, required this.library, this.embedded = false});
 
   final LibraryController library;
+  /// true: là một tab trên thanh dock (không nút quay lại, chừa chỗ cho dock).
+  final bool embedded;
 
   @override
   State<ExtHubScreen> createState() => _ExtHubScreenState();
@@ -1040,6 +1042,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           builder: (context, _) => Column(
             children: [
               ExtHeader(
+                  showBack: !widget.embedded,
                   title: 'Thư viện mở rộng',
                   titleAction: NeoCircleIconButton(
                     size: 28,
@@ -1107,7 +1110,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     ? _shelfView()
                     : ListView(
                         key: ValueKey('$_tab$_repo'),
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+                        padding: EdgeInsets.fromLTRB(14, 4, 14, widget.embedded ? 114 : 24),
                         children: _tab == 0 ? _installedList() : _storeList(),
                       ),
               ),
