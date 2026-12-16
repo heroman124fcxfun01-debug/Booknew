@@ -240,6 +240,30 @@ class LibraryController extends ChangeNotifier {
   Future<List<LibraryChapterContent>> loadChaptersForBook(LibraryBook book) =>
       _repo.openBookChapters(book.id);
 
+  Timer? _quietSaveTimer;
+
+  /// Ghi nhanh vị trí đang nghe: không báo cập nhật giao diện, ghi ra đĩa gộp
+  /// vài chục giây một lần (nghe liên tục không làm máy bận ghi tệp).
+  void saveReadingPositionQuiet({
+    required String bookId,
+    required int chapterIndex,
+    required int paragraphIndex,
+    required int charOffset,
+  }) {
+    final idx = _books.indexWhere((b) => b.id == bookId);
+    if (idx < 0) return;
+    _books[idx] = _books[idx].copyWith(
+      lastOpenedAtMillis: DateTime.now().millisecondsSinceEpoch,
+      lastChapterIndex: chapterIndex,
+      lastParagraphIndex: paragraphIndex,
+      lastCharOffset: charOffset,
+    );
+    _quietSaveTimer ??= Timer(const Duration(seconds: 25), () {
+      _quietSaveTimer = null;
+      _persistIndex();
+    });
+  }
+
   /// Lưu vị trí đang đọc (phần trăm được tính lại từ chương hiện tại).
   Future<void> updateReadingProgress({
     required String bookId,

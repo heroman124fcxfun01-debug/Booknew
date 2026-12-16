@@ -25,6 +25,20 @@ class BookCompletedCheckBadge extends StatelessWidget {
   }
 }
 
+/// Kiểm tra tệp bìa có tồn tại, nhớ kết quả vài giây: danh sách dài không
+/// phải đọc ổ đĩa mỗi lần vẽ lại từng ô.
+final Map<String, (bool, int)> _coverExists = {};
+
+bool _coverFileExists(String path) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final hit = _coverExists[path];
+  if (hit != null && now - hit.$2 < 20000) return hit.$1;
+  final ok = File(path).existsSync();
+  if (_coverExists.length > 600) _coverExists.clear();
+  _coverExists[path] = (ok, now);
+  return ok;
+}
+
 /// Swiss Neo-Brutalist Book Cover Thumbnail with crisp `1.5px` ink border,
 /// hard `2px` offset shadow, local image decoding, or styled template artwork.
 class LibraryBookCoverThumbnail extends StatelessWidget {
@@ -56,7 +70,7 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
     final neo = context.neo;
     final hasFile = coverPath != null &&
         coverPath!.isNotEmpty &&
-        File(coverPath!).existsSync();
+        _coverFileExists(coverPath!);
 
     final chosen = BookCoverTemplate.fromKey(coverTemplateKey);
     final framed = chosen != null && chosen.keepsImage;
@@ -73,7 +87,8 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
         : BookCoverArt(
             template: drawn, title: title, author: author, tint: tint);
 
-    return Padding(
+    return RepaintBoundary(
+      child: Padding(
       padding: const EdgeInsets.only(right: 2, bottom: 2),
       child: Container(
         width: width,
@@ -98,6 +113,7 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
                 tint: tint,
                 image: base)
             : base,
+      ),
       ),
     );
   }

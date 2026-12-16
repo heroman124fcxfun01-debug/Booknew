@@ -61,7 +61,7 @@ class ReaderAudioSession extends ChangeNotifier {
     final now = DateTime.now();
     if (now.difference(_lastSave).inSeconds < 4) return;
     _lastSave = now;
-    _library?.updateReadingProgress(
+    _library?.saveReadingPositionQuiet(
       bookId: b.id,
       chapterIndex: chapterIndex,
       paragraphIndex: pos.$1,

@@ -159,7 +159,13 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
     // Đang nghe: cứ vài giây ghi lại đúng chữ đang đọc.
     if (DateTime.now().difference(_lastPosSave).inSeconds >= 4) {
       _lastPosSave = DateTime.now();
-      _persistReadingProgress();
+      final pos = _currentPosition();
+      widget.libraryController.saveReadingPositionQuiet(
+        bookId: _book.id,
+        chapterIndex: _chapterIndex,
+        paragraphIndex: pos.$1,
+        charOffset: pos.$2,
+      );
     }
     final target = ReaderLinePaginator.pageIndexFor(_pages, p, w);
     // Người đọc đang lật xem chỗ khác thì để yên.
