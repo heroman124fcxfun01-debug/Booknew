@@ -1153,7 +1153,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
 
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 6, 9, 8),
-      decoration: neoRaised(context, radius: 99),
+      // Trong suốt, cùng màu nền trang đọc.
+      decoration: BoxDecoration(
+        color: _settings.resolvedBackground.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: ink.withValues(alpha: 0.18), width: 1),
+      ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
@@ -1231,12 +1236,89 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
           ink: color ?? hudInk,
           surface: background ?? hudSurface,
         );
-    const gap = SizedBox(height: 10);
     final paged = _paged && _pages.length > 1;
     final maxValue =
         paged ? _pages.length - 1 : (_chapters.length - 1).clamp(1, 9999).toInt();
     final value = (paged ? _pageIndex : _chapterIndex).clamp(0, maxValue);
 
+    // Thứ tự từ sát bánh răng lên: nghe, giọng, giao diện, mục lục, tìm, sửa.
+    final tools = <(IconData, String, VoidCallback)>[
+                    if (!(_audioController.isPlaying ||
+                        _audioController.isPaused))
+                      (
+                        Icons.headphones_rounded,
+                        'Nghe đọc',
+                        () {
+                          final startP = _paged && _pages.isNotEmpty
+                              ? _pages[_pageIndex].firstParagraphIndex
+                              : 0;
+                          _audioController.togglePlayPause(
+                            fallbackStartParagraph: startP,
+                          );
+                        },
+                      ),
+                    (
+                      Icons.record_voice_over_rounded,
+                      'Giọng đọc & âm thanh',
+                      () => showReaderAudioSettingsSheet(
+                            context: context,
+                            settings: _settings,
+                            audioController: _audioController,
+                            chapters: _chapters,
+                            onChanged: _updateSettings,
+                          ).then((_) => _loadVoiceName()),
+                    ),
+                    (
+                      Icons.visibility_rounded,
+                      'Giao diện đọc',
+                      () => showReaderAppearanceSheet(
+                            context: context,
+                            settings: _settings,
+                            onChanged: _updateSettings,
+                          ),
+                    ),
+                    (
+                      Icons.menu_rounded,
+                      'Mục lục',
+                      () => showReaderTocBookmarksNotesSheet(
+                            context: context,
+                            book: _book,
+                            chapters: _chapters,
+                            currentChapterIndex: _chapterIndex,
+                            bookmarks: _bookmarks,
+                            notes: _notes,
+                            onJumpTo: (ci, pi) =>
+                                _goToChapter(ci, paragraphIndex: pi),
+                            onDeleteBookmark: (id) {
+                              setState(() =>
+                                  _bookmarks.removeWhere((b) => b.id == id));
+                              _persistBookAnnotations();
+                            },
+                            onDeleteNote: (id) {
+                              setState(() =>
+                                  _notes.removeWhere((n) => n.id == id));
+                              _persistBookAnnotations();
+                            },
+                          ),
+                    ),
+                    (
+                      Icons.search_rounded,
+                      'Tìm trong sách',
+                      () => showReaderSearchSheet(
+                            context: context,
+                            chapters: _chapters,
+                            currentChapterIndex: _chapterIndex,
+                            onJumpTo: (ci, pi) =>
+                                _goToChapter(ci, paragraphIndex: pi),
+                          ),
+                    ),
+                    if (widget.cleanbookController != null)
+                      (
+                        Icons.edit_note_rounded,
+                        'Sửa thủ công',
+                        _openInManualEditor,
+                      ),
+    ];
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -1258,134 +1340,37 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                     : null,
               ),
             ),
+            // Đánh dấu trang đứng ở chỗ nút tìm kiếm cũ.
             Positioned(
               right: 0,
               top: 0,
-              child: Column(
-                children: [
-                  button(
-                    Icons.search_rounded,
-                    'Tìm trong sách',
-                    () => showReaderSearchSheet(
-                      context: context,
-                      chapters: _chapters,
-                      currentChapterIndex: _chapterIndex,
-                      onJumpTo: (ci, pi) =>
-                          _goToChapter(ci, paragraphIndex: pi),
-                    ),
-                  ),
-                  gap,
-                  button(Icons.bookmark_add_outlined, 'Đánh dấu trang', () {
-                    final pIdx =
-                        _paged && _pages.isNotEmpty
-                            ? _pages[_pageIndex].firstParagraphIndex
-                            : 0;
-                    _toggleBookmarkAt(pIdx);
-                  }),
-                  if (widget.cleanbookController != null) ...[
-                    gap,
-                    button(Icons.edit_note_rounded, 'Sửa thủ công',
-                        _openInManualEditor),
-                  ],
-                ],
-              ),
+              child: button(Icons.bookmark_add_outlined, 'Đánh dấu trang', () {
+                final pIdx = _paged && _pages.isNotEmpty
+                    ? _pages[_pageIndex].firstParagraphIndex
+                    : 0;
+                _toggleBookmarkAt(pIdx);
+              }),
             ),
             Positioned(
               left: 0,
               bottom: 0,
-              child: Column(
-                children: [
-                  button(
-                    Icons.menu_rounded,
-                    'Mục lục',
-                    () => showReaderTocBookmarksNotesSheet(
-                      context: context,
-                      book: _book,
-                      chapters: _chapters,
-                      currentChapterIndex: _chapterIndex,
-                      bookmarks: _bookmarks,
-                      notes: _notes,
-                      onJumpTo: (ci, pi) =>
-                          _goToChapter(ci, paragraphIndex: pi),
-                      onDeleteBookmark: (id) {
-                        setState(
-                            () => _bookmarks.removeWhere((b) => b.id == id));
-                        _persistBookAnnotations();
-                      },
-                      onDeleteNote: (id) {
-                        setState(() => _notes.removeWhere((n) => n.id == id));
-                        _persistBookAnnotations();
-                      },
-                    ),
-                  ),
-                  gap,
-                  button(Icons.arrow_back_ios_new_rounded, 'Quay lại',
-                      () => Navigator.of(context).pop()),
-                ],
-              ),
+              child: button(Icons.arrow_back_ios_new_rounded, 'Quay lại',
+                  () => Navigator.of(context).pop()),
             ),
             Positioned(
               right: 0,
               bottom: 0,
               child: Column(
                 children: [
-                  if (_showToolColumn) ...[
-                    // Viên thuốc nghe hiện ra thì nút nghe co lại biến mất.
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeInOutCubic,
-                      alignment: Alignment.bottomCenter,
-                      clipBehavior: Clip.none,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 260),
-                        transitionBuilder: (child, animation) => ScaleTransition(
-                          scale: animation,
-                          child: FadeTransition(opacity: animation, child: child),
-                        ),
-                        child: _audioController.isPlaying ||
-                                _audioController.isPaused
-                            ? const SizedBox(width: 46)
-                            : Padding(
-                                key: const ValueKey('listen'),
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: button(
-                                  Icons.headphones_rounded,
-                                  'Nghe đọc',
-                                  () {
-                                    final startP = _paged && _pages.isNotEmpty
-                                        ? _pages[_pageIndex].firstParagraphIndex
-                                        : 0;
-                                    _audioController.togglePlayPause(
-                                      fallbackStartParagraph: startP,
-                                    );
-                                  },
-                                ),
-                              ),
-                      ),
+                  // Bánh răng xổ ra từ dưới lên: tai nghe, giọng, giao diện,
+                  // mục lục, tìm kiếm, sửa thủ công.
+                  for (final (i, tool) in tools.reversed.toList().indexed)
+                    _ToolPop(
+                      key: ValueKey(tool.$2),
+                      visible: _showToolColumn,
+                      order: tools.length - 1 - i,
+                      child: button(tool.$1, tool.$2, tool.$3),
                     ),
-                    button(
-                      Icons.visibility_rounded,
-                      'Giao diện đọc',
-                      () => showReaderAppearanceSheet(
-                        context: context,
-                        settings: _settings,
-                        onChanged: _updateSettings,
-                      ),
-                    ),
-                    gap,
-                    button(
-                      Icons.record_voice_over_rounded,
-                      'Giọng đọc & âm thanh',
-                      () => showReaderAudioSettingsSheet(
-                        context: context,
-                        settings: _settings,
-                        audioController: _audioController,
-                        chapters: _chapters,
-                        onChanged: _updateSettings,
-                      ).then((_) => _loadVoiceName()),
-                    ),
-                    gap,
-                  ],
                   button(
                     _showToolColumn
                         ? Icons.close_rounded
@@ -1400,9 +1385,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
             ),
             // Thanh tua trang nằm giữa hai cột nút, giữa hàng với nút tròn.
             Positioned(
-              left: 54,
-              right: 54,
-              bottom: 5,
+              left: 46,
+              right: 46,
+              bottom: 4,
               child: _PageScrubber(
                 value: value.toInt(),
                 max: maxValue,

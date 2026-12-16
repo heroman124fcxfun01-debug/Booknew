@@ -20,7 +20,7 @@ class _RoundHudButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: NeoDropletButton(
-          icon: icon, onTap: onTap, size: 46, iconColor: ink),
+          icon: icon, onTap: onTap, size: 38, iconColor: ink),
     );
   }
 }
@@ -185,4 +185,83 @@ class _PaperGrainPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PaperGrainPainter oldDelegate) =>
       oldDelegate.isDark != isDark;
+}
+
+/// Nút trong cột công cụ: xổ ra lần lượt từ dưới lên khi mở, thu lại khi đóng.
+class _ToolPop extends StatefulWidget {
+  const _ToolPop({
+    super.key,
+    required this.visible,
+    required this.order,
+    required this.child,
+  });
+
+  final bool visible;
+  /// 0 = sát nút bánh răng (xổ ra đầu tiên).
+  final int order;
+  final Widget child;
+
+  @override
+  State<_ToolPop> createState() => _ToolPopState();
+}
+
+class _ToolPopState extends State<_ToolPop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+    value: widget.visible ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(_ToolPop old) {
+    super.didUpdateWidget(old);
+    if (old.visible != widget.visible) {
+      widget.visible ? _c.forward() : _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final start = (widget.order * 0.1).clamp(0.0, 0.5);
+    final curved = CurvedAnimation(
+      parent: _c,
+      curve: Interval(start, (start + 0.5).clamp(0.0, 1.0),
+          curve: Curves.easeOutBack),
+      reverseCurve: Interval(start, (start + 0.5).clamp(0.0, 1.0),
+          curve: Curves.easeInCubic),
+    );
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        if (_c.isDismissed) return const SizedBox.shrink();
+        final t = curved.value;
+        final open = t.clamp(0.0, 1.0);
+        return Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: open,
+          child: Opacity(
+            opacity: open,
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * 20),
+              child: Transform.scale(
+                scale: 0.55 + 0.45 * t,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
 }
