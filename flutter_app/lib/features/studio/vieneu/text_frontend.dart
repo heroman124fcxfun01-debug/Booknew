@@ -93,8 +93,35 @@ class Phonemizer {
     }
     final en = _english[lower];
     if (en != null) return en;
+    final stretched = _stretched(lower);
+    if (stretched != null) return stretched;
     // Từ lạ: bỏ đuôi (-s, -ed, -ing…), ghép từ những từ quen, không được thì đánh vần.
     return _inflected(lower) ?? _compound(lower) ?? _spell(lower);
+  }
+
+  /// Tiếng kêu kéo dài hoặc lặp ("aaaa", "ôiiii", "hahaha", "huhu"): đọc như
+  /// âm tiết tiếng Việt chứ không đánh vần từng chữ cái kiểu Anh ("ây ây ây").
+  String? _stretched(String w) {
+    final collapsed = w.replaceAllMapped(
+        RegExp(r'(\p{L})\1+', unicode: true), (m) => m[1]!);
+    if (collapsed != w) {
+      final vi = phonemizeVietnameseSyllable(collapsed);
+      if (vi != null) {
+        // Kéo dài nhiều thì đọc hai nhịp cho có độ dài.
+        return w.length - collapsed.length >= 3 ? '$vi $vi' : vi;
+      }
+      final en = _english[collapsed];
+      if (en != null) return en;
+    }
+    final m = RegExp(r'^(\p{L}{2,3}?)\1+$', unicode: true).firstMatch(w);
+    if (m != null) {
+      final vi = phonemizeVietnameseSyllable(m[1]!);
+      if (vi != null) {
+        final times = (w.length ~/ m[1]!.length).clamp(2, 4).toInt();
+        return List.filled(times, vi).join(' ');
+      }
+    }
+    return null;
   }
 
   String? _stem(String stem, [List<String> extra = const ['']]) {
