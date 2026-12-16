@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../models/wde_models.dart';
 import '../state/wde_controller.dart';
+import '../widgets/community_library_view.dart';
 import '../widgets/wde_drafts_section.dart';
 import '../widgets/wde_hidden_banner.dart';
 import '../widgets/wde_save_form.dart';
@@ -781,120 +782,13 @@ class _WdeScreenState extends State<WdeScreen> {
     NeoBrutalistTokens neo,
     ColorScheme cs,
   ) {
-    final genres = [
-      'Tất cả',
-      ...{for (final b in kCuratedCommunityBooks) b.genre},
-    ];
-    final items = kCuratedCommunityBooks.where((b) {
-      if (_selectedCommunityGenre == 'Tất cả') return true;
-      return b.genre == _selectedCommunityGenre;
-    }).toList();
-
-    return SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 114),
-            children: [
-              Row(
-                children: [
-                  NeoCircleIconButton(
-                    size: 36,
-                    onTap: () => setState(() => _showCommunityView = false),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 15),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Thư viện cộng đồng',
-                      style:
-                          TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                children: genres
-                    .map((g) => ChoiceChip(
-                          label: Text(g, style: const TextStyle(fontSize: 11.5)),
-                          selected: _selectedCommunityGenre == g,
-                          onSelected: (_) =>
-                              setState(() => _selectedCommunityGenre = g),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 10),
-              ...items.map((book) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: NeoCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  book.title,
-                                  style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: BooknewColors.amberGoldSoft,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  book.genre,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: BooknewColors.neoInkLight,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${book.author} · ${book.chapters.length} chương',
-                            style: TextStyle(
-                                fontSize: 11.5, color: cs.onSurfaceVariant),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            book.summary,
-                            style: const TextStyle(fontSize: 12.5, height: 1.4),
-                          ),
-                          const SizedBox(height: 10),
-                          NeoPrimaryButton(
-                            text: 'Tải về Thư viện & Đọc ngay',
-                            height: 40,
-                            onTap: () async {
-                              final id = await c.importCommunityBook(book);
-                              if (id != null && mounted) {
-                                setState(() => _showCommunityView = false);
-                                widget.onOpenLibraryBook(id);
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  )),
-            ],
-          ),
-        ),
-      ),
+    return CommunityLibraryView(
+      library: c.libraryController,
+      onBack: () => setState(() => _showCommunityView = false),
+      onOpenLibraryBook: (id) {
+        setState(() => _showCommunityView = false);
+        widget.onOpenLibraryBook(id);
+      },
     );
   }
 }

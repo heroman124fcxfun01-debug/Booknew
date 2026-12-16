@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../models/library_models.dart';
+import '../../wde/data/archive_org.dart' show kCommunityTag;
+import '../../wde/widgets/community_library_view.dart'
+    show showCommunityUploadDialog;
 
 /// Bảng "Chia sẻ sách" 2 mục như bản cũ (`ShareOptionsDialog.kt`).
 Future<void> showShareOptions(BuildContext context, LibraryBook book,
     Future<void> Function(LibraryBook) sendToFriend,
     {Future<void> Function(LibraryBook)? saveToDevice}) async {
   var save = false;
+  var upload = false;
   final send = await showNeoFloatingDialog<bool>(
     context: context,
     builder: (ctx) {
@@ -62,10 +66,9 @@ Future<void> showShareOptions(BuildContext context, LibraryBook book,
               }),
             option('Gửi cho bạn bè', 'Zalo, Bluetooth, tin nhắn, email…',
                 Icons.send_rounded, () => Navigator.pop(ctx, true)),
-            option('Gửi lên thư viện cộng đồng', '(đang phát triển)',
+            option('Gửi lên thư viện cộng đồng', 'Đăng lên archive.org, tag $kCommunityTag',
                 Icons.cloud_upload_rounded, () {
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-                  content: Text('Thư viện cộng đồng đang phát triển.')));
+              upload = true;
               Navigator.pop(ctx, false);
             }),
           ],
@@ -73,6 +76,9 @@ Future<void> showShareOptions(BuildContext context, LibraryBook book,
       );
     },
   );
+  if (upload && context.mounted) {
+    await showCommunityUploadDialog(context, book);
+  }
   if (save && saveToDevice != null) await saveToDevice(book);
   if (send == true) await sendToFriend(book);
 }
