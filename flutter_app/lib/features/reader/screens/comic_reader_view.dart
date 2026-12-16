@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/services/reading_stats.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -91,6 +92,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    ReadingStats.instance.setReading(true);
     _load();
   }
 
@@ -124,6 +126,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    ReadingStats.instance.setReading(false);
     _autoHide?.cancel();
     _zoom.dispose();
     _input?.close();

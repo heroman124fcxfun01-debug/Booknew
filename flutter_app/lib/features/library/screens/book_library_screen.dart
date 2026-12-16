@@ -547,10 +547,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               onTap: () => showLibraryInfoStatsDialog(
                 context: context,
                 controller: c,
-                onOpenReaderSettings: () => showReaderGeneralSettingsSheet(
-                  context: context,
-                  controller: c,
-                ),
               ),
               size: 26,
               child: const Icon(Icons.priority_high_rounded, size: 14),

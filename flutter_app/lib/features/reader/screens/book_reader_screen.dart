@@ -18,6 +18,7 @@ import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
+import '../../../core/services/reading_stats.dart';
 import '../../studio/services/vieneu_bridge.dart';
 import '../../studio/state/studio_controller.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
@@ -101,6 +102,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     VieNeuBridge.setWordTracking(true);
+    ReadingStats.instance.setReading(true);
     _book = widget.book;
     _chapterIndex = widget.book.currentChapterIndex;
     final session = ReaderAudioSession.instance;
@@ -283,6 +285,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     VieNeuBridge.setWordTracking(false);
+    ReadingStats.instance.setReading(false);
     _audioController.removeListener(_followWord);
     _persistReadingProgress(after: const Duration(milliseconds: 450));
     _handOffAudio();

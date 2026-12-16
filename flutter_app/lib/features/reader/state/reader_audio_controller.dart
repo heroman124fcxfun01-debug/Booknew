@@ -14,6 +14,7 @@ import '../data/reader_cast.dart';
 import '../models/reader_cast_settings.dart';
 import '../models/reader_models.dart';
 import '../../../core/services/media_bridge.dart';
+import '../../../core/services/reading_stats.dart';
 import '../../studio/data/system_voices.dart';
 
 /// Offline TTS, Word-Highlight Tracker, Pronunciation Dictionary, Story Character
@@ -54,6 +55,13 @@ class ReaderAudioController extends ChangeNotifier {
 
   List<String> _paragraphs = const [];
   bool _isPlaying = false;
+  @override
+  void notifyListeners() {
+    // Đang phát (không tạm dừng) thì tính vào thời gian đọc.
+    ReadingStats.instance.setListening(this, _isPlaying);
+    super.notifyListeners();
+  }
+
   bool get isPlaying => _isPlaying;
 
   bool _isPaused = false;
@@ -752,6 +760,7 @@ class ReaderAudioController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ReadingStats.instance.setListening(this, false);
     MediaBridge.update('reader', active: false);
     _sleepTimer?.cancel();
     _vieNeuSub?.cancel();

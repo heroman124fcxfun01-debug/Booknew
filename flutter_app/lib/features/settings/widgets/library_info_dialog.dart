@@ -6,6 +6,7 @@ import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import 'appearance_sheet.dart';
+import 'reading_stats_dialog.dart';
 
 const _appVersion = '2.0';
 
@@ -13,7 +14,6 @@ const _appVersion = '2.0';
 void showLibraryInfoStatsDialog({
   required BuildContext context,
   required LibraryController controller,
-  required VoidCallback onOpenReaderSettings,
 }) {
   showNeoFloatingDialog(
     context: context,
@@ -42,20 +42,16 @@ void showLibraryInfoStatsDialog({
                       showAppearanceSheet(context);
                     }),
                     const SizedBox(height: 8),
+                    _ReadingTimeCard(onTap: () {
+                      Navigator.of(ctx).pop();
+                      showReadingStatsDialog(context);
+                    }),
+                    const SizedBox(height: 8),
                     _LibraryGuide(controller: controller),
                     const SizedBox(height: 8),
                     const _CleanbookGuide(),
                     const SizedBox(height: 10),
                     const _LegalSections(),
-                    const SizedBox(height: 10),
-                    NeoPrimaryButton(
-                      text: 'Cài đặt đọc sách chung',
-                      height: 40,
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        onOpenReaderSettings();
-                      },
-                    ),
                   ],
                 ),
               ),
@@ -178,6 +174,39 @@ class _AppearanceCard extends StatelessWidget {
                       style:
                           TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                   Text('Màu, ảnh nền, phông chữ, cỡ chữ, thu phóng',
+                      style: TextStyle(fontSize: 11)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReadingTimeCard extends StatelessWidget {
+  const _ReadingTimeCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return NeoPressEffect(
+      onTap: onTap,
+      child: const _Card(
+        child: Row(
+          children: [
+            Icon(Icons.timer_rounded, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Thời gian đọc',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  Text('Số giờ đọc theo tuần, tháng, năm và sách đọc xong',
                       style: TextStyle(fontSize: 11)),
                 ],
               ),

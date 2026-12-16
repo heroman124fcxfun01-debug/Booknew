@@ -9,6 +9,7 @@ import 'features/library/screens/book_library_screen.dart';
 import 'features/library/state/library_controller.dart';
 import 'features/reader/screens/book_reader_screen.dart';
 import 'features/extensions/screens/ext_hub_screen.dart';
+import 'core/services/reading_stats.dart';
 import 'features/studio/screens/studio_screen.dart';
 import 'features/studio/state/studio_controller.dart';
 import 'features/sync/state/cloud_sync_controller.dart';
@@ -50,6 +51,10 @@ Future<void> main() async {
 
   final libraryController = LibraryController();
   await libraryController.initialize();
+  await ReadingStats.instance.load();
+  ReadingStats.instance.syncBooks(libraryController.books);
+  libraryController.addListener(
+      () => ReadingStats.instance.syncBooks(libraryController.books));
 
   final cleanbookController =
       CleanbookController(libraryController: libraryController);
