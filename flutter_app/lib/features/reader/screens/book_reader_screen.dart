@@ -100,6 +100,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    VieNeuBridge.setWordTracking(true);
     _book = widget.book;
     _chapterIndex = widget.book.currentChapterIndex;
     final session = ReaderAudioSession.instance;
@@ -281,6 +282,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    VieNeuBridge.setWordTracking(false);
     _audioController.removeListener(_followWord);
     _persistReadingProgress(after: const Duration(milliseconds: 450));
     _handOffAudio();

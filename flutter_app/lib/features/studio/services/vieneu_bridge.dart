@@ -88,6 +88,15 @@ class VieNeuBridge {
   static AudioPlayer? _player;
   static Completer<void>? _playing;
   static int _generation = 0;
+
+  /// Chỉ khi màn đọc sách đang mở (và sáng màn hình) mới hỏi vị trí liên tục
+  /// để bôi chữ. Ở ngoài màn đọc hoặc nghe nền thì chỉ hỏi thưa để đổi đoạn/chương.
+  static bool _wordTracking = false;
+  static void Function()? _wakeTicker;
+  static void setWordTracking(bool on) {
+    _wordTracking = on;
+    if (on) _wakeTicker?.call();
+  }
   static Future<void> _queue = Future.value();
 
   static void _emit(String type, [Map<String, Object?> data = const {}]) =>
@@ -677,11 +686,12 @@ class VieNeuBridge {
     Future<int> position() async =>
         await _audio.invokeMethod<int>('position') ?? 0;
 
-    // Màn hình sáng: hỏi vị trí liên tục để bôi chữ mượt. Tắt màn hình hoặc
-    // ra ngoài app: thưa ra, bỏ bôi chữ cho đỡ nóng máy và hao pin.
+    // Đang ở màn đọc sách: hỏi liên tục để bôi chữ mượt. Ngoài màn đọc, tắt
+    // màn hình hoặc ra ngoài app: không bôi, chỉ hỏi thưa để đổi đoạn/chương.
     bool visible() {
       final state = WidgetsBinding.instance.lifecycleState;
-      return state == null || state == AppLifecycleState.resumed;
+      return _wordTracking &&
+          (state == null || state == AppLifecycleState.resumed);
     }
 
     Timer? ticker;
@@ -714,9 +724,13 @@ class VieNeuBridge {
 
     void schedule() {
       if (stopped) return;
-      ticker = Timer(Duration(milliseconds: visible() ? 70 : 700), () async {
+      ticker = Timer(Duration(milliseconds: visible() ? 70 : 1200), () async {
         await poll();
         schedule();
+    _wakeTicker = () {
+      ticker?.cancel();
+      schedule();
+    };
       });
     }
 
@@ -781,6 +795,7 @@ class VieNeuBridge {
       }
     } finally {
       stopped = true;
+      _wakeTicker = null;
       ticker?.cancel();
       if (generation == _generation) await _stopStream();
     }
