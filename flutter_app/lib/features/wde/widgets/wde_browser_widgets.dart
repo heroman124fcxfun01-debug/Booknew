@@ -143,7 +143,8 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
                         ? CrossAxisAlignment.start
                         : CrossAxisAlignment.end,
                     children: [
-                      for (final a in widget.actions) _action(context, a)
+                      for (var i = 0; i < widget.actions.length; i++)
+                        _pop(i, below, _action(context, widget.actions[i]))
                     ],
                   ),
                 ),
@@ -180,6 +181,21 @@ class _WdeFloatingHomeState extends State<WdeFloatingHome> {
       ),
     );
   }
+
+  /// Các nút hiện lần lượt, trượt nhẹ ra từ nút home và mờ dần vào.
+  Widget _pop(int i, bool below, Widget child) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 180 + 55 * i),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, c) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (below ? -1 : 1) * (1 - t) * 16),
+            child: c,
+          ),
+        ),
+        child: child,
+      );
 
   Widget _action(BuildContext context, WdeMenuEntry a) {
     final label = Container(

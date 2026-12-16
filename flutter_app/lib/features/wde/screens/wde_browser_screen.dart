@@ -474,7 +474,6 @@ filled: false,
           child: SafeArea(
           child: Column(
             children: [
-              if (_menuOpen) _addressBar(),
               // Nút nằm ngoài vùng chụp của WebView nên không lọt vào chữ quét
               Expanded(
                 child: Stack(
@@ -500,6 +499,29 @@ filled: false,
                         widget.controller.updateActiveTabUrl(url.toString());
                         if (_reading.enabled) _applyReading();
                       },
+                    ),
+                    // Thanh địa chỉ đè lên trang (không ép nhỏ WebView), trượt xuống.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      child: IgnorePointer(
+                        ignoring: !_menuOpen,
+                        child: AnimatedSlide(
+                          offset: _menuOpen ? Offset.zero : const Offset(0, -1),
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedOpacity(
+                            opacity: _menuOpen ? 1 : 0,
+                            duration: const Duration(milliseconds: 200),
+                            child: Material(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              elevation: 4,
+                              child: _addressBar(),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                     Positioned.fill(
                       child: WdeFloatingHome(
