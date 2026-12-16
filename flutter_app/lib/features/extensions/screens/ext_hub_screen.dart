@@ -30,7 +30,8 @@ class ExtHubScreen extends StatefulWidget {
 
 class _ExtHubScreenState extends State<ExtHubScreen> {
   final store = ExtStore.instance;
-  int _tab = 0;
+  // Mở lên mặc định ở Tủ truyện (2); thứ tự nút: Tủ truyện · Kho tiện ích · Nguồn của tôi.
+  int _tab = 2;
   String _repo = '';
   /// Ô tìm kiếm trên đầu, lọc theo tab đang mở.
   final _search = TextEditingController();
@@ -1086,8 +1087,12 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
                 child: Row(
                   children: [
-                    for (final (i, label) in ['Nguồn của tôi', 'Kho tiện ích', 'Tủ truyện'].indexed) ...[
-                      if (i > 0) const SizedBox(width: 8),
+                    for (final (pos, i, label) in [
+                      (0, 2, 'Tủ truyện'),
+                      (1, 1, 'Kho tiện ích'),
+                      (2, 0, 'Nguồn của tôi'),
+                    ]) ...[
+                      if (pos > 0) const SizedBox(width: 8),
                       Expanded(
                         child: Center(
                           child: FittedBox(
