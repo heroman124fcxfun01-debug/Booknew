@@ -36,7 +36,7 @@ import org.json.JSONObject
  * Vòng tạo giọng VieNeu v3 Turbo chạy thẳng trong Android (chuyển 1:1 từ `engine.dart`),
  * khỏi gửi qua lại Dart ở từng bước. Được chép vào khung Android khi build.
  */
-class VieNeuNative(dir: String) {
+class VieNeuNative(dir: String, threads: Int = 2) {
     private class Npy(val shape: IntArray, val data: FloatArray)
 
     private val cfg = JSONObject(File(dir, "config.json").readText())
@@ -51,7 +51,7 @@ class VieNeuNative(dir: String) {
 
     init {
         val options = OrtSession.SessionOptions()
-        options.setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
+        options.setIntraOpNumThreads(threads.coerceIn(2, 3))
         options.setInterOpNumThreads(1)
         options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         options.addConfigEntry("session.intra_op.allow_spinning", "0")
@@ -438,11 +438,12 @@ class VieNeuNative(dir: String) {
                         val value: Any? = when (call.method) {
                             "load" -> {
                                 val dir = call.argument<String>("dir")!!
-                                if (engine == null || loaded != dir) {
+                                val threads = (call.argument<Int>("threads") ?: 2).coerceIn(2, 3)
+                                if (engine == null || loaded != "$dir#$threads") {
                                     engine?.close()
                                     engine = null
-                                    engine = VieNeuNative(dir)
-                                    loaded = dir
+                                    engine = VieNeuNative(dir, threads)
+                                    loaded = "$dir#$threads"
                                 }
                                 true
                             }

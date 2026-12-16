@@ -55,7 +55,7 @@ class VieNeuEngine {
   int get _h => _c('hidden_size', 768);
   int get _nVq => _c('n_vq', 16);
 
-  static Future<VieNeuEngine> load(String dir) async {
+  static Future<VieNeuEngine> load(String dir, {int threads = 2}) async {
     final e = VieNeuEngine._();
     e._cfg = jsonDecode(await File('$dir/config.json').readAsString())
         as Map<String, dynamic>;
@@ -63,14 +63,14 @@ class VieNeuEngine {
         await File('$dir/tokenizer.json').readAsString());
     if (Platform.isAndroid) {
       try {
-        await _channel.invokeMethod<bool>('load', {'dir': dir});
+        await _channel.invokeMethod<bool>('load', {'dir': dir, 'threads': threads});
         e._native = true;
         return e;
       } catch (_) {}
     }
     e._heads = parseNpz(await File('$dir/vieneu_v3_heads.npz').readAsBytes());
     final ort = OnnxRuntime();
-    final threads = (Platform.numberOfProcessors ~/ 2).clamp(2, 4).toInt();
+    threads = threads.clamp(2, 3).toInt();
     Future<OrtSession> open(String file) => ort.createSession('$dir/$file',
         options: OrtSessionOptions(
             intraOpNumThreads: threads, interOpNumThreads: 1));
