@@ -20,7 +20,7 @@ class _RoundHudButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: NeoDropletButton(
-          icon: icon, onTap: onTap, size: 38, iconColor: ink),
+          icon: icon, onTap: onTap, size: 42, iconColor: ink),
     );
   }
 }

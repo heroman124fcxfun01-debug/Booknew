@@ -1390,8 +1390,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
             ),
             // Thanh tua trang nằm giữa hai cột nút, giữa hàng với nút tròn.
             Positioned(
-              left: 46,
-              right: 46,
+              left: 50,
+              right: 50,
               bottom: 4,
               child: _PageScrubber(
                 value: value.toInt(),
