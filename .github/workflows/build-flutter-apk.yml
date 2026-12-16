@@ -272,6 +272,7 @@ jobs:
         run: rm -f /tmp/booknew-release.jks
 
       - name: Tải APK lên GitHub Actions Artifacts
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Booknew-v2.0-APK-${{ github.run_number }}
