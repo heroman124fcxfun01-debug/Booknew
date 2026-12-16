@@ -265,6 +265,22 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
     });
   }
 
+  /// Cuốn mở gần nhất mà chưa đọc xong.
+  LibraryBook? _unfinishedBook(List<LibraryBook> books) {
+    LibraryBook? best;
+    for (final b in books) {
+      if (b.lastOpenedAtMillis <= 0) continue;
+      if (b.readingStatus == BookReadingStatus.completed ||
+          b.progressPercent >= 100) {
+        continue;
+      }
+      if (best == null || b.lastOpenedAtMillis > best.lastOpenedAtMillis) {
+        best = b;
+      }
+    }
+    return best;
+  }
+
   @override
   Widget build(BuildContext context) {
     final lib = widget.libraryController;
@@ -321,10 +337,14 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
             right: 0,
             bottom: 0,
             child: AnimatedBuilder(
-              animation: ReaderAudioSession.instance,
+              animation: Listenable.merge([ReaderAudioSession.instance, lib]),
               builder: (context, _) {
                 final session = ReaderAudioSession.instance;
-                final book = session.active ? session.book : null;
+                // Đang nghe nền thì đĩa quay; không thì đĩa nằm yên ở cuốn
+                // đang đọc/nghe dở gần nhất để bấm vào đọc tiếp.
+                final book = session.active
+                    ? session.book
+                    : _unfinishedBook(lib.books);
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -339,7 +359,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                     ),
                     _VinylSlot(
                       book: book,
-                      playing: book != null && session.controller!.isPlaying,
+                      playing: session.active && session.controller!.isPlaying,
                       onTap: _openLibraryBookById,
                     ),
                   ],
