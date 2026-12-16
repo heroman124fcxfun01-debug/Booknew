@@ -13,7 +13,10 @@ Future<void> showReaderTocBookmarksNotesSheet({
   required ValueChanged<String> onDeleteNote,
 }) {
   var tab = 0;
-  final images = loadBookImages(book, chapters);
+  // Quét ảnh trong EPUB rất nặng với truyện nghìn chương: chỉ làm khi mở tab ảnh.
+  Future<List<BookImage>>? imagesFuture;
+  Future<List<BookImage>> images() =>
+      imagesFuture ??= loadBookImages(book, chapters);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -171,14 +174,16 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             ));
                           },
                         ),
-                  _BookImageGrid(
-                    images: images,
-                    controller: scrollCtrl,
-                    onJump: (chapter) {
-                      Navigator.of(ctx).pop();
-                      onJumpTo(chapter, 0);
-                    },
-                  ),
+                  tab == 3
+                      ? _BookImageGrid(
+                          images: images(),
+                          controller: scrollCtrl,
+                          onJump: (chapter) {
+                            Navigator.of(ctx).pop();
+                            onJumpTo(chapter, 0);
+                          },
+                        )
+                      : const SizedBox.shrink(),
           ];
           final labels = [
             'Mục lục',
