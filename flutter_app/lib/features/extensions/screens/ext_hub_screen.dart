@@ -943,7 +943,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+      padding: EdgeInsets.fromLTRB(14, 4, 14, widget.embedded ? 100 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
