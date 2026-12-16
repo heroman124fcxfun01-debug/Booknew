@@ -43,10 +43,14 @@ class _CommunityLibraryViewState extends State<CommunityLibraryView> {
   int _page = 1;
   int _request = 0;
   String? _downloadingId;
+  Set<String> _hidden = {};
 
   @override
   void initState() {
     super.initState();
+    ArchiveOrg.hiddenIds().then((v) {
+      if (mounted) setState(() => _hidden = v);
+    });
     _load(reset: true);
   }
 
@@ -215,6 +219,18 @@ class _CommunityLibraryViewState extends State<CommunityLibraryView> {
     }
   }
 
+  /// Báo cáo vi phạm: ẩn sách trên máy này và mở trang sách trên archive.org
+  /// để gắn cờ chính thức (app không có máy chủ riêng để nhận báo cáo).
+  Future<void> _report(CommunityBook b) async {
+    await ArchiveOrg.hide(b.id);
+    if (!mounted) return;
+    setState(() => _hidden = {..._hidden, b.id});
+    _toast('Đã ẩn sách này trên máy bạn. Hãy gắn cờ báo cáo ở trang archive.org vừa mở để gỡ hẳn.');
+    try {
+      await ChromeSafariBrowser().open(url: WebUri(ArchiveOrg.pageUrl(b.id)));
+    } catch (_) {}
+  }
+
   void _toast(String m) => ScaffoldMessenger.maybeOf(context)
       ?.showSnackBar(SnackBar(content: Text(m)));
 
@@ -377,7 +393,7 @@ class _CommunityLibraryViewState extends State<CommunityLibraryView> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 114),
       children: [
-        for (final b in _items)
+        for (final b in _items.where((b) => !_hidden.contains(b.id)))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: NeoCard(
@@ -392,19 +408,44 @@ class _CommunityLibraryViewState extends State<CommunityLibraryView> {
                           fontSize: 14.5, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Text(
-                    '${b.genres.isEmpty ? 'Chưa phân loại' : b.genres.join(' · ')}'
-                    ' · ${b.downloads} lượt tải',
+                    b.genres.isEmpty ? 'Chưa phân loại' : b.genres.join(' · '),
                     style:
                         TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: 10),
-                  NeoPrimaryButton(
-                    text: _downloadingId == b.id
-                        ? 'Đang tải…'
-                        : 'Tải về Thư viện & Đọc ngay',
-                    height: 40,
-                    enabled: _downloadingId == null,
-                    onTap: () => _download(b),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeoPrimaryButton(
+                          text: _downloadingId == b.id
+                              ? 'Đang tải…'
+                              : 'Tải xuống & Đọc',
+                          height: 40,
+                          enabled: _downloadingId == null,
+                          onTap: () => _download(b),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        alignment: Alignment.center,
+                        decoration: neoCapsuleDecoration(context,
+                            shadow: 2, border: 1.4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.download_done_rounded, size: 15),
+                            const SizedBox(width: 4),
+                            Text('${b.downloads}',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _TripleTapReportButton(onConfirmed: () => _report(b)),
+                    ],
                   ),
                 ],
               ),
@@ -642,4 +683,68 @@ Future<ArchiveKeys?> _signInDialog(BuildContext context) {
       ),
     ),
   );
+}
+
+
+/// Báo cáo vi phạm bản quyền: phải bấm 3 lần liên tiếp mới gửi.
+class _TripleTapReportButton extends StatefulWidget {
+  const _TripleTapReportButton({required this.onConfirmed});
+  final VoidCallback onConfirmed;
+
+  @override
+  State<_TripleTapReportButton> createState() => _TripleTapReportButtonState();
+}
+
+class _TripleTapReportButtonState extends State<_TripleTapReportButton> {
+  int _taps = 0;
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    _timer?.cancel();
+    if (_taps >= 2) {
+      setState(() => _taps = 0);
+      widget.onConfirmed();
+      return;
+    }
+    setState(() => _taps++);
+    _timer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _taps = 0);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final armed = _taps > 0;
+    return GestureDetector(
+      onTap: _tap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: neoCapsuleDecoration(context, shadow: 2, border: 1.4)
+            .copyWith(color: armed ? BooknewColors.coralRed : null),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.flag_rounded,
+                size: 15, color: armed ? Colors.white : BooknewColors.coralRed),
+            const SizedBox(width: 4),
+            Text(
+              _taps == 0 ? 'Báo cáo' : 'Bấm tiếp ${_taps + 1}/3',
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: armed ? Colors.white : BooknewColors.coralRedText),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

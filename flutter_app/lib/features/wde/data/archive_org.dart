@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,12 +70,50 @@ class ArchiveKeys {
 class ArchiveOrg {
   ArchiveOrg._();
 
+  static const _hiddenKey = 'booknew_community_hidden_v1';
+
+  /// Sách người dùng đã báo cáo: ẩn trên máy này.
+  static Future<Set<String>> hiddenIds() async =>
+      ((await SharedPreferences.getInstance()).getStringList(_hiddenKey) ??
+              const [])
+          .toSet();
+
+  static Future<void> hide(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = (prefs.getStringList(_hiddenKey) ?? const []).toSet()..add(id);
+    await prefs.setStringList(_hiddenKey, ids.toList());
+  }
+
+  /// Trang sách trên archive.org (có nút báo cáo/gắn cờ chính thức).
+  static String pageUrl(String id) => 'https://archive.org/details/$id';
+
   static const _prefsKey = 'booknew_archive_keys_v1';
   static const _timeout = Duration(seconds: 30);
 
-  /// Khóa đã lưu (chỉ khóa S3, không lưu mật khẩu).
+  static const _secure = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  /// Khóa đã lưu trong kho khóa mã hóa của hệ điều hành (chỉ khóa S3, không
+  /// lưu mật khẩu). Bản cũ lưu chữ thường thì chuyển sang kho mã hóa rồi xóa.
   static Future<ArchiveKeys?> savedKeys() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_prefsKey);
+    String? raw;
+    try {
+      raw = await _secure.read(key: _prefsKey);
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    if (raw == null) {
+      final old = prefs.getString(_prefsKey);
+      if (old != null) {
+        try {
+          await _secure.write(key: _prefsKey, value: old);
+          await prefs.remove(_prefsKey);
+          raw = old;
+        } catch (_) {
+          raw = old;
+        }
+      }
+    }
     if (raw == null) return null;
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -84,8 +123,12 @@ class ArchiveOrg {
     }
   }
 
-  static Future<void> signOut() async =>
-      (await SharedPreferences.getInstance()).remove(_prefsKey);
+  static Future<void> signOut() async {
+    try {
+      await _secure.delete(key: _prefsKey);
+    } catch (_) {}
+    await (await SharedPreferences.getInstance()).remove(_prefsKey);
+  }
 
   /// Đăng nhập archive.org bằng email + mật khẩu để lấy khóa S3; mật khẩu
   /// không được lưu lại.
@@ -123,8 +166,12 @@ class ArchiveOrg {
           'Tài khoản này chưa có khóa tải lên. Hãy xác nhận email archive.org.');
     }
     final keys = ArchiveKeys(access, secret);
-    await (await SharedPreferences.getInstance())
-        .setString(_prefsKey, jsonEncode({'a': access, 's': secret}));
+    try {
+      await _secure.write(
+          key: _prefsKey, value: jsonEncode({'a': access, 's': secret}));
+    } catch (_) {
+      throw ArchiveException('Không lưu được khóa vào kho bảo mật của máy.');
+    }
     return keys;
   }
 
