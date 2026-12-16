@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -443,8 +442,6 @@ class _CoverFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final path = book.coverPath;
-    final hasImage = path != null && path.isNotEmpty && File(path).existsSync();
     return Container(
       foregroundDecoration: BoxDecoration(
         borderRadius: const BorderRadius.horizontal(
@@ -458,25 +455,17 @@ class _CoverFace extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             LayoutBuilder(
-              builder: (context, box) => hasImage
-                  ? Image.file(
-                      File(path),
-                      fit: BoxFit.cover,
-                      cacheWidth: (box.maxWidth *
-                              MediaQuery.devicePixelRatioOf(context))
-                          .round(),
-                    )
-                  : LibraryBookCoverThumbnail(
-                      title: book.title,
-                      author: book.author,
-                      coverPath: book.coverPath,
-                      coverTemplateKey: book.coverTemplateKey,
-                      coverAccentArgb: book.coverAccentArgb,
-                      width: box.maxWidth,
-                      height: box.maxHeight,
-                      cornerRadius: 2,
-                      showFullTypography: true,
-                    ),
+              builder: (context, box) => LibraryBookCoverThumbnail(
+                title: book.title,
+                author: book.author,
+                coverPath: book.coverPath,
+                coverTemplateKey: book.coverTemplateKey,
+                coverAccentArgb: book.coverAccentArgb,
+                width: box.maxWidth,
+                height: box.maxHeight,
+                cornerRadius: 2,
+                showFullTypography: true,
+              ),
             ),
             // Rãnh gáy bìa cứng.
             const Positioned(
