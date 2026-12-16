@@ -553,8 +553,13 @@ class VieNeuBridge {
   /// một luồng phát lần lượt.
   static const double _aheadSeconds = 90;
 
-  static bool _enough(Queue<_Clip> ready) =>
-      ready.fold<double>(0, (sum, c) => sum + c.seconds) >= _aheadSeconds;
+  /// Tạo đủ [_aheadSeconds] thì nghỉ, đến khi còn dưới mức này mới tạo tiếp:
+  /// CPU chạy một đợt rồi nghỉ hẳn một quãng thay vì chạy lai rai liên tục,
+  /// máy có thời gian nguội.
+  static const double _resumeBelowSeconds = 40;
+
+  static double _seconds(Queue<_Clip> ready) =>
+      ready.fold<double>(0, (sum, c) => sum + c.seconds);
 
   static Future<void> _speak(Map<String, Object?> a, int generation) async {
     final token = a['token'];
@@ -575,15 +580,21 @@ class VieNeuBridge {
       final start = (a['start'] as int?) ?? 0;
       Future<void> produce() async {
         var index = 0;
+        var resting = false;
         VieNeuChapter? chapter;
         var from = start;
         try {
           while (true) {
             for (var p = from; p < count; p++) {
               for (final unit in await unitsFor(p)) {
-                while (_enough(ready) &&
-                    generation == _generation &&
-                    !closed) {
+                while (generation == _generation && !closed) {
+                  final have = _seconds(ready);
+                  if (have >= _aheadSeconds) {
+                    resting = true;
+                  } else if (have <= _resumeBelowSeconds) {
+                    resting = false;
+                  }
+                  if (!resting) break;
                   await _changed();
                 }
                 if (generation != _generation || closed) return;
