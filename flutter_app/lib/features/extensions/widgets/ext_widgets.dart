@@ -183,7 +183,7 @@ class ExtDownloadBanner extends StatelessWidget {
         return GestureDetector(
           onTap: () => showExtJobDialog(context, library),
           child: Container(
-            margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
             padding: const EdgeInsets.all(12),
             decoration: neoRaised(context, radius: 14),
             child: Row(

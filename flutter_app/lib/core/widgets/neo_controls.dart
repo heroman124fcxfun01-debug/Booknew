@@ -245,6 +245,7 @@ class NeoDropdown<T> extends StatelessWidget {
     this.styleOf,
     this.expand = false,
     this.compact = false,
+    this.bare = false,
   });
 
   final List<T> values;
@@ -256,6 +257,8 @@ class NeoDropdown<T> extends StatelessWidget {
   final bool expand;
   /// Nút nhỏ gọn một dòng, cùng cỡ với các nút lọc ở Library.
   final bool compact;
+  /// Không vẽ khung riêng: để đặt trong một viên thuốc dài chứa nhiều nút.
+  final bool bare;
 
   Future<void> _open(BuildContext context) async {
     final picked = await showModalBottomSheet<(T,)>(
@@ -321,6 +324,7 @@ class NeoDropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Text(
       labelOf(selected),
+      textAlign: bare ? TextAlign.center : null,
       maxLines: compact ? 1 : 2,
       overflow: TextOverflow.ellipsis,
       style: (styleOf?.call(selected) ?? const TextStyle()).copyWith(
@@ -329,13 +333,15 @@ class NeoDropdown<T> extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface),
     );
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _open(context),
       child: Container(
-        constraints: BoxConstraints(minHeight: compact ? 35 : 40),
+        constraints: BoxConstraints(minHeight: bare ? 0 : (compact ? 35 : 40)),
         padding: EdgeInsets.symmetric(
             horizontal: compact ? 10 : 14, vertical: compact ? 0 : 3),
-        decoration: neoRaised(context, radius: compact ? 99 : 14),
+        decoration: bare ? null : neoRaised(context, radius: compact ? 99 : 14),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           children: [
             if (expand) Expanded(child: text) else text,
@@ -584,4 +590,98 @@ class _NeoPressEffectState extends State<NeoPressEffect> {
       ),
     );
   }
+}
+
+/// Viên thuốc dài nhiều mục với giọt nước trượt theo mục đang chọn
+/// (giống thanh Sách · Tác giả · Sách nói ở Library).
+class NeoSegmentedCapsule extends StatelessWidget {
+  const NeoSegmentedCapsule({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final neo = context.neo;
+    return Container(
+      height: 35,
+      padding: const EdgeInsets.all(2.5),
+      decoration: neoCapsuleDecoration(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segWidth = constraints.maxWidth / labels.length;
+          return Stack(
+            children: [
+              if (selectedIndex >= 0)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutBack,
+                  left: segWidth * selectedIndex,
+                  top: 0,
+                  bottom: 0,
+                  width: segWidth,
+                  child: const NeoLiquidGlassDropletPill(
+                    borderWidth: 1.1,
+                    shadowOffset: 1.0,
+                  ),
+                ),
+              Row(
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onSelect(i),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              labels[i],
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 11.2,
+                                fontWeight: i == selectedIndex
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                color: i == selectedIndex
+                                    ? (neo.isDark
+                                        ? Colors.white
+                                        : BooknewColors.neoInkLight)
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Khung viên thuốc dài dùng chung (viền mực + bóng cứng).
+BoxDecoration neoCapsuleDecoration(BuildContext context,
+    {double shadow = 2, double border = 1.4}) {
+  final neo = context.neo;
+  return BoxDecoration(
+    color: neo.paperSurface,
+    borderRadius: BorderRadius.circular(999),
+    border: Border.all(color: neo.inkBorder, width: border),
+    boxShadow: [
+      BoxShadow(color: neo.hardShadow, offset: Offset(shadow, shadow), blurRadius: 0),
+    ],
+  );
 }

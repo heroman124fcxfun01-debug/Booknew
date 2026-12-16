@@ -35,7 +35,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   String _repo = '';
   /// Ô tìm kiếm trên đầu, lọc theo tab đang mở.
   final _search = TextEditingController();
-  bool _searching = false;
 
   /// Lọc theo loại: '' cả hai, 'text' truyện chữ, 'comic' truyện tranh.
   String _kindFilter = '';
@@ -63,7 +62,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   void _switchTab(int tab) {
     setState(() {
       _tab = tab;
-      _searching = false;
       _search.clear();
     });
     if (tab == 1) _openRepo();
@@ -113,56 +111,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         bad.isEmpty
             ? 'Đã quét ${store.checkDone} nguồn, không thấy lỗi.'
             : 'Đã quét ${store.checkDone} nguồn, ${bad.length} nguồn đang lỗi.');
-  }
-
-  void _openSettings() {
-    showNeoFloatingDialog<void>(
-      context: context,
-      builder: (ctx) {
-        Widget item(IconData icon, String label, String hint,
-                VoidCallback onTap) =>
-            Material(
-              color: Colors.transparent,
-              child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: Icon(icon),
-              title: Text(label,
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800)),
-              subtitle: Text(hint, style: const TextStyle(fontSize: 11.5)),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                onTap();
-              },
-              ),
-            );
-        return Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Cài đặt',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              item(
-                  Icons.health_and_safety_outlined,
-                  store.checking ? 'Dừng kiểm tra' : 'Kiểm tra nguồn',
-                  'Quét các nguồn đã cài, đánh dấu đỏ nguồn lỗi',
-                  _checkSources),
-              item(Icons.file_upload_outlined, 'Nhập macro',
-                  'Cài tiện ích tự làm từ tệp .zip', _importMacro),
-              item(Icons.add_link_rounded, 'Thêm nguồn từ link',
-                  'Dán link kho, nguồn hiện ra rồi bấm tải mục nào cũng được',
-                  _addRepoDialog),
-              item(Icons.folder_special_outlined, 'Quản lý nguồn của tôi',
-                  'Xem các kho đã thêm, bấm xóa để gỡ cả kho khỏi danh sách',
-                  _manageRepos),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   /// Hộp dán link kho: xong thì mở luôn danh sách nguồn của kho đó.
@@ -341,7 +289,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       );
 
   Widget _checkBar() => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
         child: Row(
           children: [
             const SizedBox(
@@ -944,66 +892,66 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 4, 14, widget.embedded ? 100 : 0),
+      padding: EdgeInsets.only(bottom: widget.embedded ? 100 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Một hàng: loại truyện · nguồn · tác giả · sắp xếp/lọc.
-          Row(
-            children: [
-              Expanded(
-                child: NeoDropdown<String>(
-                  values: const ['', 'online', 'favorite', 'text', 'comic'],
-                  selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
-                  labelOf: (v) => const {
-                        '': 'Tất cả',
-                        'online': 'Đọc online',
-                        'favorite': 'Yêu thích',
-                        'text': 'Truyện chữ',
-                        'comic': 'Truyện tranh',
-                      }[v]!,
-                  onChanged: (v) => setState(() {
-                    // Chọn một mục thì mục kia bỏ lọc.
-                    _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
-                    _kindFilter = (v == 'text' || v == 'comic') ? v : '';
-                  }),
-                  title: 'Loại truyện',
-                  expand: true,
-                  compact: true,
+          // Một viên thuốc dài: loại truyện · nguồn · tác giả (như Thể loại · Định dạng ở Library).
+          Container(
+            height: 35,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: neoCapsuleDecoration(context),
+            child: Row(
+              children: [
+                Expanded(
+                  child: NeoDropdown<String>(
+                    values: const ['', 'online', 'favorite', 'text', 'comic'],
+                    selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
+                    labelOf: (v) => const {
+                          '': 'Tất cả',
+                          'online': 'Đọc online',
+                          'favorite': 'Yêu thích',
+                          'text': 'Truyện chữ',
+                          'comic': 'Truyện tranh',
+                        }[v]!,
+                    onChanged: (v) => setState(() {
+                      _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
+                      _kindFilter = (v == 'text' || v == 'comic') ? v : '';
+                    }),
+                    title: 'Loại truyện',
+                    expand: true,
+                    compact: true,
+                    bare: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: NeoDropdown<String>(
-                  values: sources,
-                  selected: _shelfSource,
-                  labelOf: (v) => v.isEmpty ? 'Mọi nguồn' : v,
-                  onChanged: (v) => setState(() => _shelfSource = v),
-                  title: 'Nguồn',
-                  expand: true,
-                  compact: true,
+                _capsuleDivider(context),
+                Expanded(
+                  child: NeoDropdown<String>(
+                    values: sources,
+                    selected: _shelfSource,
+                    labelOf: (v) => v.isEmpty ? 'Mọi nguồn' : v,
+                    onChanged: (v) => setState(() => _shelfSource = v),
+                    title: 'Nguồn',
+                    expand: true,
+                    compact: true,
+                    bare: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: NeoDropdown<String>(
-                  values: authors,
-                  selected: _shelfAuthor,
-                  labelOf: (v) => v.isEmpty ? 'Mọi tác giả' : v,
-                  onChanged: (v) => setState(() => _shelfAuthor = v),
-                  title: 'Tác giả',
-                  expand: true,
-                  compact: true,
+                _capsuleDivider(context),
+                Expanded(
+                  child: NeoDropdown<String>(
+                    values: authors,
+                    selected: _shelfAuthor,
+                    labelOf: (v) => v.isEmpty ? 'Mọi tác giả' : v,
+                    onChanged: (v) => setState(() => _shelfAuthor = v),
+                    title: 'Tác giả',
+                    expand: true,
+                    compact: true,
+                    bare: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              NeoCircleIconButton(
-                size: 35,
-                highlighted: filtering,
-                onTap: _openShelfFilter,
-                child: const Icon(Icons.tune_rounded, size: 17),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Expanded(
@@ -1022,93 +970,223 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.neo.solidSecondary,
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: store,
-          builder: (context, _) => Column(
-            children: [
-              ExtHeader(
-                  showBack: !widget.embedded,
-                  title: 'Thư viện mở rộng',
-                  titleAction: NeoCircleIconButton(
-                    size: 28,
-                    onTap: () => showExtInfoDialog(context),
-                    child: const Icon(Icons.priority_high_rounded, size: 16),
+  Widget _capsuleDivider(BuildContext context) => Container(
+        width: 1.2,
+        height: 16,
+        color: context.neo.inkBorder.withValues(alpha: 0.35),
+      );
+
+  /// Tab 4: các việc quản lý nguồn gom một chỗ (trước nằm trong nút bánh răng).
+  Widget _manageView() {
+    Widget card(IconData icon, String label, String hint, VoidCallback onTap) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: neoRaised(context, radius: 18),
+              child: Row(
+                children: [
+                  Icon(icon, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label,
+                            style: const TextStyle(
+                                fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(hint,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
+                      ],
+                    ),
                   ),
-                  actions: [
-                NeoCircleIconButton(
-                  highlighted: _searching,
-                  onTap: () => setState(() {
-                    _searching = !_searching;
-                    if (!_searching) _search.clear();
-                  }),
-                  child: const Icon(Icons.search_rounded, size: 18),
-                ),
-                NeoCircleIconButton(
-                  highlighted: store.checking,
-                  onTap: _openSettings,
-                  child: const Icon(Icons.settings_rounded, size: 18),
-                ),
-              ]),
-              if (_searching)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ),
+        );
+    return ListView(
+      padding: EdgeInsets.only(top: 4, bottom: widget.embedded ? 114 : 24),
+      children: [
+        card(
+            Icons.health_and_safety_outlined,
+            store.checking ? 'Dừng kiểm tra' : 'Kiểm tra nguồn',
+            'Quét các nguồn đã cài, đánh dấu đỏ nguồn lỗi',
+            _checkSources),
+        card(Icons.file_upload_outlined, 'Nhập macro',
+            'Cài tiện ích tự làm từ tệp .zip', _importMacro),
+        card(
+            Icons.add_link_rounded,
+            'Thêm nguồn từ link',
+            'Dán link kho, nguồn hiện ra rồi bấm tải mục nào cũng được',
+            _addRepoDialog),
+        card(
+            Icons.folder_special_outlined,
+            'Quản lý kho đã thêm',
+            'Xem các kho đã thêm, bấm xóa để gỡ cả kho khỏi danh sách',
+            _manageRepos),
+      ],
+    );
+  }
+
+  /// Ô tìm kiếm dạng viên thuốc, y như Library.
+  Widget _searchRow(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: neoCapsuleDecoration(context, shadow: 2.5, border: 1.5),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),
+                const SizedBox(width: 7),
+                Expanded(
                   child: TextField(
                     controller: _search,
-                    autofocus: true,
                     onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
                       hintText: const [
-                        'Tìm nguồn đã cài',
-                        'Tìm tiện ích trong kho',
-                        'Tìm truyện trong tủ',
+                        'Tìm nguồn đã cài…',
+                        'Tìm tiện ích trong kho…',
+                        'Tìm truyện trong tủ…',
+                        'Tìm trong quản lý nguồn…',
                       ][_tab],
+                      hintStyle:
+                          TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                child: Row(
+                if (_search.text.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => setState(_search.clear),
+                    child: Icon(Icons.cancel_rounded,
+                        size: 16, color: cs.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_tab == 2) ...[
+          const SizedBox(width: 8),
+          NeoCircleIconButton(
+            highlighted: _status != LibraryReadStatusFilter.all ||
+                _sort != LibrarySortOption.recent,
+            onTap: _openShelfFilter,
+            child: const Icon(Icons.tune_rounded, size: 18),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    // Nằm trên thanh dock thì để trong suốt cho thấy nền chung như Library.
+    return Scaffold(
+      backgroundColor:
+          widget.embedded ? Colors.transparent : context.neo.solidSecondary,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: AnimatedBuilder(
+                animation: store,
+                builder: (context, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (pos, i, label) in [
-                      (0, 2, 'Tủ truyện'),
-                      (1, 1, 'Kho tiện ích'),
-                      (2, 0, 'Nguồn của tôi'),
-                    ]) ...[
-                      if (pos > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: Center(
-                          child: FittedBox(
-                            child: ExtPill(
-                              label: label,
-                              selected: _tab == i,
-                              onTap: () => _switchTab(i),
-                            ),
+                    Row(
+                      children: [
+                        if (!widget.embedded) ...[
+                          NeoCircleIconButton(
+                            size: 34,
+                            onTap: () => Navigator.of(context).pop(),
+                            child: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 15),
                           ),
+                          const SizedBox(width: 8),
+                        ],
+                        const Text('Thư viện mở rộng',
+                            style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.3)),
+                        const SizedBox(width: 6),
+                        NeoCircleIconButton(
+                          size: 26,
+                          onTap: () => showExtInfoDialog(context),
+                          child: const Icon(Icons.priority_high_rounded,
+                              size: 14),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${store.installed.length} nguồn • ${store.shelf.length} truyện trong tủ',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 8),
+                    _searchRow(context),
+                    const SizedBox(height: 8),
+                    NeoSegmentedCapsule(
+                      labels: const [
+                        'Tủ truyện',
+                        'Kho tiện ích',
+                        'Nguồn của tôi',
+                        'Quản lý nguồn',
+                      ],
+                      // Thứ tự hiển thị → số tab bên trong.
+                      selectedIndex: const [2, 1, 0, 3].indexOf(_tab),
+                      onSelect: (pos) => _switchTab(const [2, 1, 0, 3][pos]),
+                    ),
+                    const SizedBox(height: 8),
+                    if (store.checking) _checkBar(),
+                    ExtDownloadBanner(library: widget.library),
+                    Expanded(
+                      child: _tab == 2
+                          ? _shelfView()
+                          : _tab == 3
+                              ? _manageView()
+                              : ListView(
+                                  key: ValueKey('$_tab$_repo'),
+                                  padding: EdgeInsets.only(
+                                      top: 4,
+                                      bottom: widget.embedded ? 114 : 24),
+                                  children: _tab == 0
+                                      ? _installedList()
+                                      : _storeList(),
+                                ),
+                    ),
                   ],
                 ),
               ),
-              if (store.checking) _checkBar(),
-              ExtDownloadBanner(library: widget.library),
-              Expanded(
-                child: _tab == 2
-                    ? _shelfView()
-                    : ListView(
-                        key: ValueKey('$_tab$_repo'),
-                        padding: EdgeInsets.fromLTRB(14, 4, 14, widget.embedded ? 114 : 24),
-                        children: _tab == 0 ? _installedList() : _storeList(),
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
