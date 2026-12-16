@@ -15,6 +15,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../../cleanbook/screens/manual_editor_screen.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
+import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
 import '../../studio/services/vieneu_bridge.dart';
@@ -188,6 +189,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
           ]
         : chapters;
     _chapterIndex = _chapterIndex.clamp(0, _chapters.length - 1);
+    _focusChapters();
 
     final isText = !_book.isComic && !_book.isNativePdf;
     if (isText && !_resumed) await _audioController.initialize();
@@ -285,6 +287,12 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   }
 
   LibraryChapterContent get _currentChapter => _chapters[_chapterIndex];
+
+  /// Báo chỗ đang đọc để danh sách chương chỉ giữ các chương quanh đây.
+  void _focusChapters() {
+    final c = _chapters;
+    if (c is LazyChapters) c.focus(_chapterIndex);
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -386,6 +394,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
     bool autoPlayTts = false,
   }) {
     final clamped = nextIndex.clamp(0, _chapters.length - 1);
+    final lazy = _chapters;
+    if (lazy is LazyChapters) lazy.focus(clamped);
     setState(() {
       _chapterIndex = clamped;
       _lastPaginatedChapter = -1;
@@ -597,7 +607,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
       return;
     }
     await _audioController.pause();
-    final manualChapters = _chapters
+    // Sửa thủ công cần cả cuốn: đọc hết ở luồng phụ.
+    final lazyAll = _chapters;
+    final all = lazyAll is LazyChapters ? await lazyAll.loadAll() : _chapters;
+    final manualChapters = all
         .map((c) => ManualChapterContent(
               index: c.index,
               title: c.title,
@@ -628,6 +641,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
             setState(() {
               _chapters = refreshed;
               _chapterIndex = _chapterIndex.clamp(0, _chapters.length - 1);
+              _focusChapters();
               _lastPaginatedChapter = -1;
             });
             _audioController.updateChapterParagraphs(

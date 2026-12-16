@@ -9,6 +9,7 @@ import '../../../core/services/source_names.dart';
 import '../data/comic_archive.dart';
 import '../data/library_repository.dart';
 import '../models/library_models.dart';
+import '../data/chapter_store.dart';
 import '../data/book_converter.dart';
 import '../../../core/services/background_keeper.dart';
 
@@ -237,7 +238,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<List<LibraryChapterContent>> loadChaptersForBook(LibraryBook book) =>
-      loadBookChapters(book.id);
+      _repo.openBookChapters(book.id);
 
   /// Lưu vị trí đang đọc (phần trăm được tính lại từ chương hiện tại).
   Future<void> updateReadingProgress({

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../studio/services/vieneu_bridge.dart';
 import '../data/reader_cast.dart';
@@ -281,11 +282,15 @@ class ReaderAudioController extends ChangeNotifier {
         jsonEncode([for (final c in next.characters) c.toJson()]));
   }
 
-  Future<void> scanCast(List<LibraryChapterContent> chapters) => updateCast(
-      _cast.copyWith(
-          enabled: true,
-          characters: scanStoryCharacters(
-              [for (final ch in chapters) ...ch.paragraphs])));
+  Future<void> scanCast(List<LibraryChapterContent> chapters) async {
+    // Quét nhân vật cần cả cuốn: đọc hết ở luồng phụ, xong thì bỏ.
+    final all =
+        chapters is LazyChapters ? await chapters.loadAll() : chapters;
+    await updateCast(_cast.copyWith(
+        enabled: true,
+        characters: scanStoryCharacters(
+            [for (final ch in all) ...ch.paragraphs])));
+  }
 
   Future<void> _stopVieNeu() async {
     try {

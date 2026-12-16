@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
 import '../models/reader_models.dart';
@@ -90,6 +91,8 @@ class ReaderAudioSession extends ChangeNotifier {
     final b = book;
     if (b == null) return;
     chapterIndex = index;
+    final lazy = _chapters;
+    if (lazy is LazyChapters) lazy.focus(index);
     _library?.updateReadingProgress(
       bookId: b.id,
       chapterIndex: index,

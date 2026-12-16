@@ -35,7 +35,10 @@ Future<void> showReaderTocBookmarksNotesSheet({
                     itemCount: chapters.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (_, i) {
-                      final ch = chapters[i];
+                      final lazy = chapters is ChapterTitles;
+                      final title = lazy
+                          ? (chapters as ChapterTitles).titleAt(i)
+                          : chapters[i].title;
                       final active = i == currentChapterIndex;
                       return NeoTile(child: ListTile(
                         dense: true,
@@ -54,7 +57,7 @@ Future<void> showReaderTocBookmarksNotesSheet({
                           ),
                         ),
                         title: Text(
-                          ch.title,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -64,10 +67,12 @@ Future<void> showReaderTocBookmarksNotesSheet({
                             color: active ? BooknewColors.coralRed : null,
                           ),
                         ),
-                        subtitle: Text(
-                          '${ch.paragraphs.length} đoạn văn',
-                          style: const TextStyle(fontSize: 11),
-                        ),
+                        subtitle: lazy
+                            ? null
+                            : Text(
+                                '${chapters[i].paragraphs.length} đoạn văn',
+                                style: const TextStyle(fontSize: 11),
+                              ),
                         onTap: () {
                           Navigator.of(ctx).pop();
                           onJumpTo(i, 0);

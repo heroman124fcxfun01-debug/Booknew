@@ -606,6 +606,16 @@ class AudiobookCollection {
   }
 }
 
+/// Danh sách chương nạp lười: tìm chương theo nội dung chỉ trong số đã nạp.
+abstract interface class ChapterIndexLookup {
+  int indexOfParagraphs(List<String> paragraphs);
+}
+
+/// Danh sách chương đọc được tên mà không phải nạp nội dung.
+abstract interface class ChapterTitles {
+  String titleAt(int index);
+}
+
 /// Nội dung chương đứng sau chương có các đoạn [current]; null = hết sách.
 List<String>? paragraphsAfter(
     List<LibraryChapterContent> chapters, List<String> current) {
@@ -616,6 +626,9 @@ List<String>? paragraphsAfter(
 /// Chương có đúng các đoạn này (danh sách nạp lại từ máy thì so nội dung).
 int chapterIndexOf(
     List<LibraryChapterContent> chapters, List<String> paragraphs) {
+  if (chapters is ChapterIndexLookup) {
+    return (chapters as ChapterIndexLookup).indexOfParagraphs(paragraphs);
+  }
   final i = chapters.indexWhere((c) => identical(c.paragraphs, paragraphs));
   if (i >= 0) return i;
   return chapters.indexWhere((c) =>

@@ -10,6 +10,7 @@ import '../../../core/services/source_names.dart';
 import '../../cleanbook/data/cleanbook_pipeline.dart';
 import '../../cleanbook/models/cleanbook_models.dart';
 import '../models/library_models.dart';
+import 'chapter_store.dart';
 import 'sample_book_seeder.dart';
 import 'pdf_text.dart';
 import 'book_parsers.dart';
@@ -25,6 +26,17 @@ void _writeChapters(
     File('${job.dir}/chap_${(i + 1).toString().padLeft(4, '0')}.json')
         .writeAsStringSync(jsonEncode(job.chapters[i].toJson()));
   }
+  // Bỏ tệp chương thừa (sách bị rút bớt chương) và ghi lại mục lục tên.
+  final keep = {
+    for (var i = 0; i < job.chapters.length; i++)
+      'chap_${(i + 1).toString().padLeft(4, '0')}.json',
+  };
+  for (final f in Directory(job.dir).listSync().whereType<File>()) {
+    final name = f.uri.pathSegments.last;
+    if (name.startsWith('chap_') && !keep.contains(name)) f.deleteSync();
+  }
+  File('${job.dir}/$kChapterTitlesFile').writeAsStringSync(
+      jsonEncode([for (final c in job.chapters) c.title]));
 }
 
 List<LibraryChapterContent> _readChapters(String path) {
@@ -228,6 +240,12 @@ class LibraryRepository {
     final dir = await _bookDir(bookId);
     // Sách nhiều chương: đọc và giải mã ở luồng phụ cho giao diện không đứng.
     return compute(_readChapters, '${dir.path}/chapters');
+  }
+
+  /// Mở sách để đọc: chỉ lập danh sách tên chương, nội dung nạp dần theo chỗ đọc.
+  Future<LazyChapters> openBookChapters(String bookId) async {
+    final dir = await _bookDir(bookId);
+    return LazyChapters.open('${dir.path}/chapters');
   }
 
   Future<void> deleteBookFiles(String bookId) async {
