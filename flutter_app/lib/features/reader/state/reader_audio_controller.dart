@@ -55,13 +55,6 @@ class ReaderAudioController extends ChangeNotifier {
 
   List<String> _paragraphs = const [];
   bool _isPlaying = false;
-  @override
-  void notifyListeners() {
-    // Đang phát (không tạm dừng) thì tính vào thời gian đọc.
-    ReadingStats.instance.setListening(this, _isPlaying);
-    super.notifyListeners();
-  }
-
   bool get isPlaying => _isPlaying;
 
   bool _isPaused = false;
@@ -385,6 +378,8 @@ class ReaderAudioController extends ChangeNotifier {
 
   @override
   void notifyListeners() {
+    // Đang phát thì tính vào thời gian đọc.
+    ReadingStats.instance.setListening(this, _isPlaying);
     MediaBridge.update(
       'reader',
       active: _isPlaying || _isPaused,
