@@ -629,7 +629,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           padding: EdgeInsets.all(24),
           child: Center(
             child: Text(
-                'Chưa có kho nào. Vào Cài đặt → Thêm nguồn từ link để dán link kho.',
+                'Kho đang trống. Hãy tìm nguồn được chia sẻ hoặc tự tạo macro '
+                'của riêng bạn.\n\nCó link kho rồi thì vào Quản lý nguồn → '
+                'Thêm nguồn từ link để dán vào.',
                 textAlign: TextAlign.center),
           ),
         ),

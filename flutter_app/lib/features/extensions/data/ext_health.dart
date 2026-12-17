@@ -20,7 +20,7 @@ class ExtHealth {
     try {
       await http
           .head(Uri.parse(ExtStore.instance.repos.isEmpty
-              ? kExtRepos.first.url
+              ? 'https://github.com'
               : ExtStore.instance.repos.first.url))
           .timeout(const Duration(seconds: 10));
       return true;

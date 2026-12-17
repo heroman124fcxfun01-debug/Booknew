@@ -18,17 +18,9 @@ import '../../../core/services/background_keeper.dart';
 import '../../wde/data/wde_html_scraper.dart';
 import '../data/ext_health.dart';
 
-/// Kho tiện ích VBook của riêng Booknew: chỉ gồm các nguồn đã chọn lọc.
-/// (Các kho công khai trước đây — dat-bi, Darkrai9x, lethituyen, Moleys, Gold2k,
-/// Holozok, iChickn, longvuu, duongden, alexsonxxx, hongtrantiende, BaoBao666888 —
-/// nằm trong lịch sử git nếu cần thêm lại.)
-const kExtRepos = <({String key, String name, String url})>[
-  (
-    key: 'khotruyen',
-    name: 'Kho truyện',
-    url: 'https://raw.githubusercontent.com/heroman124fcxfun01-debug/Khotruyen/main/plugin.json',
-  ),
-];
+/// Booknew không kèm sẵn kho nào: người dùng tự dán link kho được chia sẻ
+/// (Quản lý nguồn → Thêm nguồn từ link) hoặc tự tạo macro.
+const kExtRepos = <({String key, String name, String url})>[];
 
 const _readableTypes = {'novel', 'chinese_novel', 'comic'};
 
@@ -399,7 +391,7 @@ class ExtStore extends ChangeNotifier {
         repos.clear();
       }
     }
-    // Lần đầu: chỉ có kho mặc định.
+    // Lần đầu: không có kho nào, người dùng tự thêm.
     repos.addAll(kExtRepos);
     await _saveRepos();
   }
