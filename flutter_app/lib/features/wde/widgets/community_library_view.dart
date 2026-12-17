@@ -361,6 +361,27 @@ class _CommunityLibraryViewState extends State<CommunityLibraryView> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 13, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Booknew chỉ là cầu nối để đăng và tải sách qua '
+                        'archive.org, không lưu sách trên máy chủ riêng. Nếu '
+                        'có khiếu nại về nội dung hay bản quyền, vui lòng liên '
+                        'hệ trực tiếp archive.org, nơi lưu trữ sách.',
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            height: 1.35,
+                            color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Expanded(child: _body(cs)),
               ],
             ),
