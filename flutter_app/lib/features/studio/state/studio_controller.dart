@@ -108,8 +108,18 @@ class StudioController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _vieNeuInt8 = false;
+  bool get vieNeuInt8 => _vieNeuInt8;
+
+  Future<void> setVieNeuInt8(bool value) async {
+    _vieNeuInt8 = value;
+    notifyListeners();
+    await VieNeuBridge.call<void>('setInt8', {'value': value});
+  }
+
   Future<void> _initVieNeu() async {
     try {
+      _vieNeuInt8 = await VieNeuBridge.call<bool>('getInt8') ?? false;
       _vieNeuSub = VieNeuBridge.events.listen(_onVieNeuEvent);
       final status = await VieNeuBridge.call<Map<Object?, Object?>>('status');
       if (status != null) _applyModelState(status);

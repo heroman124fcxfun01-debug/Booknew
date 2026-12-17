@@ -5,26 +5,30 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-const _turbo = 'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/'
-    'resolve/main/onnx_update';
+const _turboBase = 'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/'
+    'resolve/main';
 const _codec = 'https://huggingface.co/OpenMOSS-Team/'
     'MOSS-Audio-Tokenizer-Nano-ONNX/resolve/main';
 
-const Map<String, String> kModelFiles = {
-  'config.json': _turbo,
-  'tokenizer.json': _turbo,
-  'vieneu_prefill.onnx': _turbo,
-  'vieneu_decode_step.onnx': _turbo,
-  'vieneu_acoustic_cached.onnx': _turbo,
-  'vieneu_backbone_shared.data': _turbo,
-  'vieneu_v3_heads.npz': _turbo,
-  'moss_audio_tokenizer_decode_full.onnx': _codec,
-  'moss_audio_tokenizer_decode_shared.data': _codec,
-};
+/// Bản đầy đủ (onnx_update, ~475 MB) hoặc bản nén int8 (onnx_int8, ~165 MB).
+Map<String, String> modelFiles(bool int8) {
+  final turbo = '$_turboBase/${int8 ? 'onnx_int8' : 'onnx_update'}';
+  return {
+    'config.json': turbo,
+    'tokenizer.json': turbo,
+    'vieneu_prefill.onnx': turbo,
+    'vieneu_decode_step.onnx': turbo,
+    'vieneu_acoustic_cached.onnx': turbo,
+    'vieneu_backbone_shared.data': turbo,
+    'vieneu_v3_heads.npz': turbo,
+    'moss_audio_tokenizer_decode_full.onnx': _codec,
+    'moss_audio_tokenizer_decode_shared.data': _codec,
+  };
+}
 
-const _turboRoot = 'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/'
-    'resolve/main';
+const _turboRoot = _turboBase;
 
 /// Chỉ cần khi nhân bản giọng, tải ở lần dùng đầu tiên.
 const Map<String, String> kCloneFiles = {
@@ -35,16 +39,27 @@ const Map<String, String> kCloneFiles = {
 
 class ModelStore {
   http.Client? _client;
+  static const _int8Key = 'booknew_vieneu_int8';
+  bool? _int8;
+
+  /// Đang dùng bản nén int8 (lưu thư mục riêng, không đè bản đầy đủ).
+  Future<bool> int8() async => _int8 ??=
+      (await SharedPreferences.getInstance()).getBool(_int8Key) ?? false;
+
+  Future<void> setInt8(bool value) async {
+    _int8 = value;
+    await (await SharedPreferences.getInstance()).setBool(_int8Key, value);
+  }
 
   Future<Directory> directory() async {
     final base = await getApplicationSupportDirectory();
-    return Directory('${base.path}/vieneu_turbo_models')
-        .create(recursive: true);
+    final name = await int8() ? 'vieneu_turbo_models_int8' : 'vieneu_turbo_models';
+    return Directory('${base.path}/$name').create(recursive: true);
   }
 
   Future<bool> isReady() async {
     final dir = await directory();
-    for (final name in kModelFiles.keys) {
+    for (final name in modelFiles(await int8()).keys) {
       if (!await File('${dir.path}/$name').exists()) return false;
     }
     return true;
@@ -54,7 +69,8 @@ class ModelStore {
 
   Future<void> download(
       void Function(double progress, String text) onProgress,
-      [Map<String, String> files = kModelFiles]) async {
+      [Map<String, String>? files]) async {
+    files ??= modelFiles(await int8());
     final client = _client = http.Client();
     try {
       final dir = await directory();

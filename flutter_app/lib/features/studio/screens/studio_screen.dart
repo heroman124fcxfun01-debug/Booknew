@@ -559,6 +559,12 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(height: 6),
               Text(m.statusText,
                   style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              if (m.phase != VieNeuModelPhase.downloading)
+                NeoSwitchRow(
+                  title: 'Bản nén int8 (~165 MB, nhẹ hơn, thử nghiệm)',
+                  value: c.vieNeuInt8,
+                  onChanged: (v) => c.setVieNeuInt8(v),
+                ),
               const SizedBox(height: 10),
               if (m.phase == VieNeuModelPhase.downloading) ...[
                 ClipRRect(

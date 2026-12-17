@@ -127,6 +127,16 @@ class VieNeuBridge {
         return await _status() as T;
       case 'download':
         if (!_store.isDownloading) unawaited(_download());
+      case 'getInt8':
+        return await _store.int8() as T;
+      case 'setInt8':
+        if (_store.isDownloading) _store.cancel();
+        await _stop();
+        await _queue;
+        await _engine?.close();
+        _engine = null;
+        await _store.setInt8(a['value'] == true);
+        _emit('model', {'model': await _status()});
       case 'cancelDownload':
         _store.cancel();
         _emit('model', {'model': await _status()});
