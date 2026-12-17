@@ -127,6 +127,11 @@ class VieNeuBridge {
         return await _status() as T;
       case 'download':
         if (!_store.isDownloading) unawaited(_download());
+      case 'fullOnDisk':
+        return await _store.fullOnDisk() as T;
+      case 'deleteFull':
+        // Chỉ gỡ khi đang dùng bản int8, để không xóa bản đang chạy.
+        if (await _store.int8()) await _store.deleteFull();
       case 'getInt8':
         return await _store.int8() as T;
       case 'setInt8':

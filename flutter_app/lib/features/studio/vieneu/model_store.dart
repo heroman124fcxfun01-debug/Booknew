@@ -43,8 +43,29 @@ class ModelStore {
   bool? _int8;
 
   /// Đang dùng bản nén int8 (lưu thư mục riêng, không đè bản đầy đủ).
-  Future<bool> int8() async => _int8 ??=
-      (await SharedPreferences.getInstance()).getBool(_int8Key) ?? false;
+  /// Chưa chọn lần nào: máy mới dùng int8, máy đã có bản đầy đủ thì giữ nguyên.
+  Future<bool> int8() async {
+    final cached = _int8;
+    if (cached != null) return cached;
+    final saved = (await SharedPreferences.getInstance()).getBool(_int8Key);
+    return _int8 = saved ?? !await fullOnDisk();
+  }
+
+  Future<Directory> _baseDir(String name) async {
+    final base = await getApplicationSupportDirectory();
+    return Directory('${base.path}/$name');
+  }
+
+  /// Bản đầy đủ (~475 MB) còn nằm trên máy.
+  Future<bool> fullOnDisk() async {
+    final dir = await _baseDir('vieneu_turbo_models');
+    return File('${dir.path}/vieneu_backbone_shared.data').exists();
+  }
+
+  Future<void> deleteFull() async {
+    final dir = await _baseDir('vieneu_turbo_models');
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
 
   Future<void> setInt8(bool value) async {
     _int8 = value;

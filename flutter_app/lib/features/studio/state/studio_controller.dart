@@ -111,15 +111,32 @@ class StudioController extends ChangeNotifier {
   bool _vieNeuInt8 = false;
   bool get vieNeuInt8 => _vieNeuInt8;
 
+  bool _vieNeuFullOnDisk = false;
+  bool get vieNeuFullOnDisk => _vieNeuFullOnDisk;
+
+  Future<void> _refreshFullOnDisk() async {
+    _vieNeuFullOnDisk =
+        await VieNeuBridge.call<bool>('fullOnDisk') ?? false;
+    notifyListeners();
+  }
+
   Future<void> setVieNeuInt8(bool value) async {
     _vieNeuInt8 = value;
     notifyListeners();
     await VieNeuBridge.call<void>('setInt8', {'value': value});
+    await _refreshFullOnDisk();
+  }
+
+  Future<void> deleteVieNeuFullModel() async {
+    await VieNeuBridge.call<void>('deleteFull');
+    await _refreshFullOnDisk();
+    _toast('Đã gỡ bản đầy đủ, giải phóng khoảng 475 MB');
   }
 
   Future<void> _initVieNeu() async {
     try {
       _vieNeuInt8 = await VieNeuBridge.call<bool>('getInt8') ?? false;
+      await _refreshFullOnDisk();
       _vieNeuSub = VieNeuBridge.events.listen(_onVieNeuEvent);
       final status = await VieNeuBridge.call<Map<Object?, Object?>>('status');
       if (status != null) _applyModelState(status);

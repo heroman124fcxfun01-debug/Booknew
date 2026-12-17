@@ -565,6 +565,41 @@ class _StudioScreenState extends State<StudioScreen> {
                   value: c.vieNeuInt8,
                   onChanged: (v) => c.setVieNeuInt8(v),
                 ),
+              if (m.phase != VieNeuModelPhase.downloading &&
+                  c.vieNeuInt8 &&
+                  c.vieNeuFullOnDisk)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Gỡ bản đầy đủ?',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w900)),
+                          content: const Text(
+                              'Xóa bản VieNeu đầy đủ (~475 MB) khỏi máy. Bản '
+                              'int8 đang dùng không bị ảnh hưởng. Muốn dùng '
+                              'lại bản đầy đủ thì phải tải lại.',
+                              style: TextStyle(fontSize: 13)),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Hủy')),
+                            FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Gỡ')),
+                          ],
+                        ),
+                      );
+                      if (ok == true) await c.deleteVieNeuFullModel();
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                    label: const Text('Gỡ bản đầy đủ (~475 MB) cho nhẹ máy',
+                        style: TextStyle(fontSize: 12.5)),
+                  ),
+                ),
               const SizedBox(height: 10),
               if (m.phase == VieNeuModelPhase.downloading) ...[
                 ClipRRect(
