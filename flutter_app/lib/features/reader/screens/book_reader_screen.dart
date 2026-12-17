@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/services/background_keeper.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/services.dart';
@@ -1260,6 +1261,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                           _audioController.togglePlayPause(
                             fallbackStartParagraph: startP,
                           );
+                          BackgroundKeeper.offerBatteryExemption(context);
                         },
                       ),
                     (
