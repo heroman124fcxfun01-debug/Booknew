@@ -89,8 +89,7 @@ jobs:
           for name in ["WAKE_LOCK", "FOREGROUND_SERVICE",
                        "FOREGROUND_SERVICE_DATA_SYNC",
                        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-                       "POST_NOTIFICATIONS",
-                       "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"]:
+                       "POST_NOTIFICATIONS"]:
               if f'android.permission.{name}"' not in xml:
                   xml = xml.replace(
                       "<application",
