@@ -559,12 +559,35 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(height: 6),
               Text(m.statusText,
                   style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-              if (m.phase != VieNeuModelPhase.downloading)
-                NeoSwitchRow(
-                  title: 'Bản nén int8 (~165 MB, nhẹ hơn, thử nghiệm)',
-                  value: c.vieNeuInt8,
-                  onChanged: (v) => c.setVieNeuInt8(v),
+              if (m.phase != VieNeuModelPhase.downloading) ...[
+                const SizedBox(height: 8),
+                _VariantTile(
+                  selected: c.vieNeuInt8,
+                  title: 'Bản 8-bit (khuyên dùng)',
+                  note: 'Mát máy, chạy nhẹ nhàng, nghe nền ổn định. Dung lượng '
+                      'khoảng 165 MB.',
+                  badge: 'Khuyên dùng',
+                  badgeColor: BooknewColors.emeraldGreen,
+                  onTap: () => c.setVieNeuInt8(true),
                 ),
+                const SizedBox(height: 8),
+                _VariantTile(
+                  selected: !c.vieNeuInt8,
+                  title: 'Bản gốc',
+                  note: 'Chất lượng giọng đầy đủ nhất, nhưng nặng máy và dễ '
+                      'nóng máy khi nghe lâu. Dung lượng khoảng 475 MB.',
+                  badge: 'Nặng máy',
+                  badgeColor: BooknewColors.coralRed,
+                  onTap: () => c.setVieNeuInt8(false),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Chỉ tải một trong hai. Đổi lựa chọn thì bấm tải '
+                      'bản tương ứng.',
+                      style: TextStyle(
+                          fontSize: 11, color: cs.onSurfaceVariant)),
+                ),
+              ],
               if (m.phase != VieNeuModelPhase.downloading &&
                   c.vieNeuInt8 &&
                   c.vieNeuFullOnDisk)
@@ -1095,6 +1118,93 @@ class _ThreeThreadsToggleState extends State<_ThreeThreadsToggle> {
           color: on || _armed
               ? Colors.white
               : Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Ô chọn bản mô hình VieNeu (bản gốc hoặc 8-bit).
+class _VariantTile extends StatelessWidget {
+  const _VariantTile({
+    required this.selected,
+    required this.title,
+    required this.note,
+    required this.badge,
+    required this.badgeColor,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String title;
+  final String note;
+  final String badge;
+  final Color badgeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: neoRaised(context, radius: 16).copyWith(
+          border: Border.all(
+            color: selected ? BooknewColors.cobaltBlue : cs.outlineVariant,
+            width: selected ? 2.2 : 1.2,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              size: 20,
+              color: selected ? BooknewColors.cobaltBlue : cs.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(title,
+                            style: const TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w900)),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: badgeColor,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(badge,
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(note,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
