@@ -113,7 +113,7 @@ class _WdeScreenState extends State<WdeScreen> {
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      hintText: 'Dán link truyện để tự quét HTML…',
+                      hintText: 'Dán link truyện…',
                     ),
                   ),
                 ),
@@ -129,7 +129,7 @@ class _WdeScreenState extends State<WdeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: neoRaised(context,
                         radius: 99, color: BooknewColors.emeraldGreen),
-                    child: Text(busy ? 'Đang quét' : 'Quét',
+                    child: Text(busy ? 'Đang chạy' : 'Chạy',
                         style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,

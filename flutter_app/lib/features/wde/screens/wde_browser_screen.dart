@@ -1,3 +1,4 @@
+import '../../../core/build_flags.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -535,10 +536,13 @@ filled: false,
                           }
                         },
                         actions: [
-                          WdeMenuEntry('Quét', Icons.auto_awesome_rounded,
-                              BooknewColors.cobaltBlue, _scan),
-                          WdeMenuEntry('Quét tiếp', Icons.library_add_rounded,
-                              BooknewColors.amberGold, _scanMore),
+                          // Bản Google Play: ẩn hẳn các nút quét trong trình duyệt.
+                          if (!kPlayBuild) ...[
+                            WdeMenuEntry('Quét', Icons.auto_awesome_rounded,
+                                BooknewColors.cobaltBlue, _scan),
+                            WdeMenuEntry('Quét tiếp', Icons.library_add_rounded,
+                                BooknewColors.amberGold, _scanMore),
+                          ],
                           WdeMenuEntry(
                               _session.chapters.isEmpty
                                   ? 'Lưu'
