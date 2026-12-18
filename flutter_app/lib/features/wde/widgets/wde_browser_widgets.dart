@@ -374,83 +374,19 @@ Future<WdeScanRequest?> showWdeScanConfig(
   required String pageTitle,
   required WdeScanOptions last,
 }) {
-  var mode = last.mode;
-  var byPages = last.byPages;
+  // Chỉ còn hai kiểu: quét ngang (vuốt) và quét dọc (nút chương). HTML đã có ở mục riêng.
+  var mode = last.mode == WdeTurnMode.swipe ? WdeTurnMode.swipe : WdeTurnMode.vertical;
   final count = TextEditingController(text: '${last.chapters}');
-  final minutes = TextEditingController(text: '${last.maxMinutes}');
   return showNeoFloatingDialog<WdeScanRequest>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
-        final pages = byPages && mode != WdeTurnMode.html;
+        // Giới hạn luôn tính theo số trang, không giới hạn thời gian.
         WdeScanOptions options() => WdeScanOptions(
               mode: mode,
-              byPages: pages,
+              byPages: true,
               chapters: int.tryParse(count.text.trim()) ?? 50,
-              maxMinutes: int.tryParse(minutes.text.trim()) ?? 0,
-            );
-        Widget card(WdeTurnMode m, IconData icon, String title, String sub) {
-          final on = mode == m;
-          final body = Padding(
-            padding: const EdgeInsets.all(9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(on ? Icons.check_circle_rounded : icon,
-                    size: 22, color: on ? BooknewColors.cobaltBlue : null),
-                const SizedBox(height: 8),
-                Text(title, style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 4),
-                Text(sub, style: const TextStyle(fontSize: 10.5)),
-              ],
-            ),
-          );
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => set(() => mode = m),
-              child: SizedBox(
-                height: 132,
-                child: on
-                    ? NeoLiquidGlassDropletPill(radius: 16, child: body)
-                    : DecoratedBox(decoration: neoRaised(ctx), child: body),
-              ),
-            ),
-          );
-        }
-
-        Widget field(TextEditingController c, IconData icon, String suffix) =>
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: neoRaised(ctx, enabled: false),
-              child: TextField(
-                controller: c,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => set(() {}),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-enabledBorder: InputBorder.none,
-focusedBorder: InputBorder.none,
-filled: false,
-                  icon: Icon(icon, color: BooknewColors.cobaltBlue),
-                  suffixText: suffix,
-                ),
-              ),
-            );
-
-        Widget chips(TextEditingController c, List<(String, String)> values) =>
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (label, value) in values)
-                  _Pill(label,
-                      height: 36,
-                      fill: c.text == value ? BooknewColors.amberGold : null,
-                      onTap: () => set(() => c.text = value)),
-              ],
+              maxMinutes: 0,
             );
 
         return ConstrainedBox(
@@ -465,75 +401,55 @@ filled: false,
                 _dialogHeader(ctx, Icons.auto_awesome_rounded,
                     'Cấu hình quét truyện', pageTitle),
                 const Divider(height: 24),
-                const Text('3 chế độ quét tạo tệp EPUB'),
-                const SizedBox(height: 10),
                 Row(
                   children: [
-                    card(WdeTurnMode.swipe, Icons.swipe_rounded, 'Vuốt ngang',
-                        'Vuốt sang trang & OCR'),
-                    const SizedBox(width: 8),
-                    card(WdeTurnMode.vertical, Icons.download_rounded,
-                        'Nút chương', 'Cuộn đáy & bấm chuyển'),
-                    const SizedBox(width: 8),
-                    card(WdeTurnMode.html, Icons.code_rounded, 'Quét HTML',
-                        'Tải thẳng, không WebView'),
+                    Expanded(
+                      child: _Pill('Quét ngang',
+                          height: 44,
+                          fill: mode == WdeTurnMode.swipe
+                              ? BooknewColors.amberGold
+                              : null,
+                          onTap: () => set(() => mode = WdeTurnMode.swipe)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _Pill('Quét dọc',
+                          height: 44,
+                          fill: mode == WdeTurnMode.vertical
+                              ? BooknewColors.amberGold
+                              : null,
+                          onTap: () => set(() => mode = WdeTurnMode.vertical)),
+                    ),
                   ],
                 ),
-                if (mode == WdeTurnMode.vertical)
-                  TextButton.icon(
-                    onPressed: () => Navigator.pop(
-                        ctx,
-                        WdeScanRequest(options(),
-                            hidden: false, pickButton: true)),
-                    icon: const Icon(Icons.ads_click_rounded, size: 17),
-                    label: const Text('Chỉ nút "chương sau" trên trang',
-                        style: TextStyle(fontSize: 12)),
+                const Divider(height: 24),
+                const Text('Số trang quét (điền 0 để quét hết)'),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: neoRaised(ctx, enabled: false),
+                  child: TextField(
+                    controller: count,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => set(() {}),
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w800),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      icon: Icon(Icons.menu_book_rounded,
+                          color: BooknewColors.cobaltBlue),
+                      suffixText: 'trang',
+                    ),
                   ),
-                const Divider(height: 24),
-                Row(
-                  children: [
-                    const Expanded(child: Text('Giới hạn quét')),
-                    _Pill('Chương',
-                        height: 36,
-                        fill: pages ? null : BooknewColors.amberGold,
-                        onTap: () => set(() => byPages = false)),
-                    if (mode != WdeTurnMode.html) ...[
-                      const SizedBox(width: 8),
-                      _Pill('Trang',
-                          height: 36,
-                          fill: pages ? BooknewColors.amberGold : null,
-                          onTap: () => set(() => byPages = true)),
-                    ],
-                  ],
                 ),
-                const SizedBox(height: 10),
-                field(count, Icons.menu_book_rounded,
-                    pages ? 'trang muốn quét' : 'chương muốn quét'),
-                const SizedBox(height: 10),
-                chips(count, const [
-                  ('10', '10'),
-                  ('30', '30'),
-                  ('50', '50'),
-                  ('100', '100'),
-                  ('Hết', '0'),
-                ]),
-                const Divider(height: 24),
-                const Text('Thời gian chạy tối đa (phút)'),
-                const SizedBox(height: 10),
-                field(minutes, Icons.timer_rounded, 'phút'),
-                const SizedBox(height: 10),
-                chips(minutes, const [
-                  ('15 phút', '15'),
-                  ('30 phút', '30'),
-                  ('60 phút', '60'),
-                  ('120 phút', '120'),
-                  ('Không giới hạn', '0'),
-                ]),
                 const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(
-                      child: _Pill('Quét tại chỗ',
+                      child: _Pill('Quét',
                           height: 48,
                           icon: Icons.play_arrow_rounded,
                           fill: BooknewColors.emeraldGreen,
@@ -542,7 +458,7 @@ filled: false,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: _Pill('Chạy ẩn',
+                      child: _Pill('Quét ẩn',
                           height: 48,
                           icon: Icons.visibility_off_rounded,
                           fill: BooknewColors.cobaltBlue,
