@@ -7,6 +7,10 @@ on:
       - "flutter_app/README.md"
   workflow_dispatch:
     inputs:
+      aab:
+        description: "Build thêm file AAB để đăng Google Play (bật PLAY_BUILD: ẩn nút quét)"
+        type: boolean
+        default: false
       abi:
         description: "Loại APK (arm64 = điện thoại hiện nay; x86_64 = máy tính/máy ảo; armeabi-v7a = máy 32-bit cũ)"
         type: choice
@@ -283,6 +287,44 @@ jobs:
           fi
           ls -lh "$DST_APK"
 
+      - name: Build & Ký AAB để đăng Google Play (chỉ khi chọn aab)
+        if: inputs.aab
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ]; then
+            echo "::error::Thiếu khóa ký trong Secrets, không ký được AAB."; exit 1
+          fi
+          # Google Play yêu cầu target API 36: ép riêng cho lần build AAB này
+          # (APK đã build xong ở bước trên nên không bị ảnh hưởng).
+          for g in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$g" ]; then
+              sed -i -E 's/targetSdk\s*=\s*flutter\.targetSdkVersion/targetSdk = 36/; s/targetSdkVersion\s+flutter\.targetSdkVersion/targetSdkVersion 36/' "$g"
+              grep -n "targetSdk" "$g" || true
+            fi
+          done
+          # 64-bit cho máy mới, 32-bit cho máy đọc sách / Android đời thấp.
+          # Số phiên bản = số lần chạy + 1000 để luôn cao hơn bản APK đã cài.
+          flutter build appbundle --release --no-tree-shake-icons \
+            --target-platform android-arm,android-arm64 \
+            --build-number=$((${{ github.run_number }} + 1000)) \
+            --dart-define=PLAY_BUILD=true \
+            --obfuscate --split-debug-info=build/symbols-aab
+          AAB="build/app/outputs/bundle/release/app-release.aab"
+          test -f "$AAB" || { echo "::error::Không thấy $AAB"; exit 1; }
+          KS_FILE="/tmp/booknew-release.jks"
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_FILE"
+          export FINAL_KEY_PASS="${KEY_PASS:-$STORE_PASS}"
+          jarsigner -keystore "$KS_FILE" \
+            -storepass:env STORE_PASS -keypass:env FINAL_KEY_PASS \
+            "$AAB" "${KEY_ALIAS:-upload}"
+          jarsigner -verify "$AAB" | head -3
+          cp "$AAB" build/app/outputs/bundle/release/Booknew-v2.0-play.aab
+          ls -lh build/app/outputs/bundle/release/Booknew-v2.0-play.aab
+
       - name: Xóa khóa ký tạm
         if: always()
         run: rm -f /tmp/booknew-release.jks
@@ -339,6 +381,17 @@ jobs:
           name: Booknew v2.0 (Build ${{ github.run_number }})
           body: "Bản dựng tự động Booknew (Flutter) đầy đủ (Cleanbook, Thư viện sách, Trình đọc sách 3D & TTS, Studio giọng đọc, WDE tải truyện web & Đồng bộ đám mây)."
           files: flutter_app/build/app/outputs/flutter-apk/Booknew-v2.0.apk
+          fail_on_unmatched_files: true
+
+      - name: Xuất bản AAB lên GitHub Releases (bản nháp riêng, chỉ khi chọn aab)
+        if: inputs.aab
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: booknew-aab-${{ github.run_number }}
+          name: Booknew AAB Google Play (Build ${{ github.run_number }})
+          body: "File .aab để đăng Google Play (đã bật PLAY_BUILD, ký bằng khóa tải lên)."
+          prerelease: true
+          files: flutter_app/build/app/outputs/bundle/release/Booknew-v2.0-play.aab
           fail_on_unmatched_files: true
 
   # Kiểm tra bản iOS biên dịch được (chưa ký, chưa cài được lên iPhone).
