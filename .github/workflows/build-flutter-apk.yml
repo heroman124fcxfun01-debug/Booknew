@@ -318,10 +318,14 @@ jobs:
           KS_FILE="/tmp/booknew-release.jks"
           printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$KS_FILE"
           export FINAL_KEY_PASS="${KEY_PASS:-$STORE_PASS}"
+          # Flutter đã ký sẵn bằng khóa mặc định: xóa đi để chỉ còn đúng 1 chuỗi chứng chỉ
+          # (Google Play từ chối AAB có nhiều chuỗi chứng chỉ).
+          zip -q -d "$AAB" 'META-INF/*' || true
           jarsigner -keystore "$KS_FILE" \
             -storepass:env STORE_PASS -keypass:env FINAL_KEY_PASS \
             "$AAB" "${KEY_ALIAS:-upload}"
-          jarsigner -verify "$AAB" | head -3
+          jarsigner -verify -certs "$AAB" | grep -cE "^\s*X.509" | sed "s/^/Số chứng chỉ ký: /"
+          jarsigner -verify "$AAB" | head -2
           cp "$AAB" build/app/outputs/bundle/release/Booknew-v2.0-play.aab
           ls -lh build/app/outputs/bundle/release/Booknew-v2.0-play.aab
 
