@@ -48,6 +48,11 @@ jobs:
             flutter create . --platforms=android --org com.booknew --project-name booknew
           fi
 
+      - name: Đặt icon ứng dụng
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
       # [KOTLIN-IOS] Mã Kotlin nằm hết ở android_native/, thêm tệp mới thì thêm lệnh cp.
       - name: Chép mã Android riêng (giải mã MP3/M4A cho giọng mẫu)
         run: |

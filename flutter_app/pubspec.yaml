@@ -40,6 +40,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
@@ -133,3 +134,11 @@ flutter:
           weight: 600
         - asset: assets/reader_fonts/roboto_bold.ttf
           weight: 700
+
+# Icon ứng dụng (sách mở + bút lông thư pháp). CI chạy `dart run flutter_launcher_icons`.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#14293F"
+  adaptive_icon_foreground: assets/icon/icon_fg.png

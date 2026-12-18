@@ -894,7 +894,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
 
     return Padding(
-      padding: EdgeInsets.only(bottom: widget.embedded ? 100 : 0),
+      // Các chế độ hiển thị tự chừa chỗ cho thanh dock, không chừa thêm lần nữa
+      // (trước đây trừ hai lần nên bìa ở tủ 3D và thẻ bài nhỏ hơn trong Thư viện).
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
