@@ -27,6 +27,16 @@ jobs:
         working-directory: flutter_app
 
     steps:
+      - name: Dọn ổ đĩa máy chủ (tránh hết dung lượng khi build)
+        working-directory: .
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules \
+            /usr/share/swift /usr/local/share/powershell 2>/dev/null || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h / | tail -1
+
       - name: Lấy mã nguồn
         uses: actions/checkout@v4
 
