@@ -1,8 +1,8 @@
-import '../../../core/build_flags.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../../../core/build_flags.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../data/wde_scan_text.dart';
