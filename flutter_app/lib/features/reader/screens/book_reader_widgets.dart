@@ -7,8 +7,10 @@ class _RoundHudButton extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.surface,
+    required this.fill,
   });
 
+  final Color fill;
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
@@ -20,7 +22,7 @@ class _RoundHudButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: NeoDropletButton(
-          icon: icon, onTap: onTap, size: 46, iconColor: ink),
+          icon: icon, onTap: onTap, size: 46, iconColor: ink, fill: fill),
     );
   }
 }
@@ -32,6 +34,7 @@ class _PageScrubber extends StatefulWidget {
     required this.max,
     required this.total,
     required this.ink,
+    required this.fill,
     required this.onDrag,
     required this.onRelease,
   });
@@ -40,6 +43,7 @@ class _PageScrubber extends StatefulWidget {
   final int max;
   final int total;
   final Color ink;
+  final Color fill;
   final ValueChanged<int>? onDrag;
   final ValueChanged<int> onRelease;
 
@@ -73,6 +77,7 @@ class _PageScrubberState extends State<_PageScrubber> {
         child: SizedBox(
           height: 27,
           child: NeoLiquidGlassDropletPill(
+            fill: widget.fill,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(

@@ -13,6 +13,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
     this.stretchX = 1.0,
     this.squishY = 1.0,
     this.radius,
+    this.fill,
     this.child,
   });
 
@@ -23,6 +24,9 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
 
   /// Bo góc; để trống là viên thuốc tròn hết cỡ.
   final double? radius;
+
+  /// Màu nền đặc: có thì nút che kín chữ phía sau thay vì trong suốt.
+  final Color? fill;
   final Widget? child;
 
   @override
@@ -37,6 +41,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
           borderWidth: math.max(borderWidth, 1.55),
           shadowOffset: shadowOffset,
           corner: radius,
+          fill: fill,
         ),
         child: child,
       ),
@@ -50,8 +55,10 @@ class _LiquidDropletPainter extends CustomPainter {
     required this.borderWidth,
     required this.shadowOffset,
     this.corner,
+    this.fill,
   });
 
+  final Color? fill;
   final double? corner;
   final bool isDark;
   final double borderWidth;
@@ -75,6 +82,42 @@ class _LiquidDropletPainter extends CustomPainter {
         ..color = isDark ? const Color(0x33000000) : const Color(0x14000000)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
     );
+    final solid = fill;
+    if (solid != null) {
+      // Nút đặc nổi khối nhẹ: bóng đổ mềm bên dưới, giữa hơi nhô lên.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.shift(const Offset(0, 2.2)), radius),
+        Paint()
+          ..color = isDark ? const Color(0x66000000) : const Color(0x30000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2),
+      );
+      canvas.drawRRect(rrect, Paint()..color = solid);
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(0, -0.25),
+            radius: 0.85,
+            colors: [
+              Colors.white.withValues(alpha: isDark ? 0.10 : 0.45),
+              Colors.white.withValues(alpha: 0),
+            ],
+          ).createShader(rect),
+      );
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.black.withValues(alpha: isDark ? 0.22 : 0.10),
+            ],
+            stops: const [0.55, 1.0],
+          ).createShader(rect),
+      );
+    }
     canvas.drawRRect(
       rrect,
       Paint()
@@ -95,6 +138,7 @@ class _LiquidDropletPainter extends CustomPainter {
     return oldDelegate.isDark != isDark ||
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.shadowOffset != shadowOffset ||
-      oldDelegate.corner != corner;
+      oldDelegate.corner != corner ||
+        oldDelegate.fill != fill;
   }
 }

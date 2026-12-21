@@ -31,8 +31,10 @@ class NeoDropletButton extends StatelessWidget {
     required this.onTap,
     this.size = 46,
     this.iconColor,
+    this.fill,
   });
 
+  final Color? fill;
   final IconData icon;
   final VoidCallback? onTap;
   final double size;
@@ -47,6 +49,7 @@ class NeoDropletButton extends StatelessWidget {
         width: size,
         height: size,
         child: NeoLiquidGlassDropletPill(
+          fill: fill,
           child: Center(
             child: Icon(icon,
                 size: size * 0.46,

@@ -1232,6 +1232,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
 
   Widget _buildFloatingHud(
       BuildContext context, Color hudSurface, Color hudInk) {
+    // Nút nổi che kín chữ: tô đặc đúng màu nền trang sách.
+    final pageFill = _settings.resolvedBackground.withAlpha(255);
     Widget button(IconData icon, String tip, VoidCallback? onTap,
             {Color? color, Color? background}) =>
         _RoundHudButton(
@@ -1240,6 +1242,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
           onTap: onTap,
           ink: color ?? hudInk,
           surface: background ?? hudSurface,
+          fill: pageFill,
         );
     final paged = _paged && _pages.length > 1;
     final maxValue =
@@ -1398,6 +1401,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                 max: maxValue,
                 total: paged ? _pages.length : _chapters.length,
                 ink: hudInk,
+                fill: pageFill,
                 // Lật trang thì theo ngón tay; đổi chương đợi thả tay mới tải.
                 onDrag:
                     paged ? (v) => setState(() => _pageIndex = v) : null,
