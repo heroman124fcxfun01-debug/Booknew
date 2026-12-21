@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/entrance_animations.dart';
 import '../../../core/widgets/fast_scrollbar.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -216,7 +217,9 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
             ExtDownloadBanner(library: widget.library),
             if (_refreshing) const LinearProgressIndicator(minHeight: 2),
             Expanded(
-              child: CustomScrollView(
+              child: KeyedSubtree(
+                key: ValueKey('${_tab?.title}|$_query'),
+                child: CustomScrollView(
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.all(14),
@@ -230,7 +233,9 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                       itemCount: _items.length,
                       itemBuilder: (context, i) {
                         final item = _items[i];
-                        return GestureDetector(
+                        return StaggerIn(
+                          index: i % 12,
+                          child: GestureDetector(
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                               builder: (_) => ExtDetailScreen(
                                   ext: widget.ext, item: item, library: widget.library))),
@@ -245,6 +250,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                                   style: const TextStyle(
                                       fontSize: 12, fontWeight: FontWeight.w700)),
                             ],
+                          ),
                           ),
                         );
                       },
@@ -274,6 +280,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ],

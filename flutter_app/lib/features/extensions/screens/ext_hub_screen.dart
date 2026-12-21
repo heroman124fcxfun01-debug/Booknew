@@ -962,12 +962,17 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           Expanded(
             child: books.isEmpty
                 ? const Center(child: Text('Chưa có truyện nào.'))
-                : LibraryBooksDisplaySwitch(
-                    viewMode: store.shelfView,
-                    books: books,
-                    isMultiSelectMode: false,
-                    selectedBookIds: const {},
-                    callbacks: callbacks,
+                : BodyEntrance(
+                    key: ValueKey(
+                        '$_shelfKind|$_shelfSource|$_shelfAuthor|${store.shelfView}'),
+                    burst: _shelfSource.isNotEmpty || _shelfAuthor.isNotEmpty,
+                    child: LibraryBooksDisplaySwitch(
+                      viewMode: store.shelfView,
+                      books: books,
+                      isMultiSelectMode: false,
+                      selectedBookIds: const {},
+                      callbacks: callbacks,
+                    ),
                   ),
           ),
         ],
@@ -983,8 +988,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
 
   /// Tab 4: các việc quản lý nguồn gom một chỗ (trước nằm trong nút bánh răng).
   Widget _manageView() {
+    var cardIndex = 0;
     Widget card(IconData icon, String label, String hint, VoidCallback onTap) =>
-        Padding(
+        StaggerIn(
+          index: cardIndex++,
+          child: Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1017,6 +1025,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                 ],
               ),
             ),
+          ),
           ),
         );
     return ListView(
