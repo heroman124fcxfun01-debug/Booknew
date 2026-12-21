@@ -42,15 +42,15 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: 330),
             child: Padding(
               padding: const EdgeInsets.only(right: 3.5, bottom: 3.5),
               child: Container(
-                height: 60,
-                padding: const EdgeInsets.all(4),
+                height: 50,
+                padding: const EdgeInsets.all(3.5),
                 decoration: BoxDecoration(
                   color: neo.paperSurface,
                   borderRadius: BorderRadius.circular(neo.r(999)),
@@ -150,21 +150,21 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   Widget _buildIcon(AppMainTab tab, Color tint, bool selected) {
     switch (tab) {
       case AppMainTab.cleanbook:
-        return Icon(Icons.auto_awesome_rounded, size: 25, color: tint);
+        return Icon(Icons.auto_awesome_rounded, size: 22, color: tint);
       case AppMainTab.bookLibrary:
         return SizedBox(
-          width: 25,
-          height: 25,
+          width: 22,
+          height: 22,
           child: CustomPaint(
             painter: _StandingThreeBooksPainter(tint: tint, filled: selected),
           ),
         );
       case AppMainTab.studio:
-        return Icon(Icons.headphones_rounded, size: 25, color: tint);
+        return Icon(Icons.headphones_rounded, size: 22, color: tint);
       case AppMainTab.macro:
-        return Icon(Icons.menu_book_rounded, size: 25, color: tint);
+        return Icon(Icons.menu_book_rounded, size: 22, color: tint);
       case AppMainTab.wde:
-        return Icon(Icons.shopping_basket_rounded, size: 25, color: tint);
+        return Icon(Icons.shopping_basket_rounded, size: 22, color: tint);
     }
   }
 }

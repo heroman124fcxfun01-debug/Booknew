@@ -370,7 +370,11 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                     ? session.book
                     : _unfinishedBook(lib.books);
                 // Dock luôn nằm yên một chỗ; đĩa nhạc nhỏ nổi phía trên, góc phải.
-                return Column(
+                return Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 362),
+                    child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -387,6 +391,8 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                       },
                     ),
                   ],
+                    ),
+                  ),
                 );
               },
             ),
@@ -455,7 +461,7 @@ class _VinylSlotState extends State<_VinylSlot>
           widthFactor: 1,
           heightFactor: Curves.easeInOutCubic.transform(t),
           child: Padding(
-            padding: const EdgeInsets.only(right: 26, bottom: 2),
+            padding: const EdgeInsets.only(right: 24, bottom: 2),
             child: Opacity(
               opacity: t,
               child: Transform.scale(
