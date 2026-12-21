@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/entrance_animations.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/neo_components.dart';
@@ -201,7 +202,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Nguồn của tôi',
+              const Text('Nguồn',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               const Text(
@@ -630,7 +631,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           child: Center(
             child: Text(
                 'Kho đang trống. Hãy tìm nguồn được chia sẻ hoặc tự tạo macro '
-                'của riêng bạn.\n\nCó link kho rồi thì vào Quản lý nguồn → '
+                'của riêng bạn.\n\nCó link kho rồi thì vào Tổng nguồn → '
                 'Thêm nguồn từ link để dán vào.',
                 textAlign: TextAlign.center),
           ),
@@ -1161,9 +1162,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     NeoSegmentedCapsule(
                       labels: const [
                         'Tủ truyện',
-                        'Kho tiện ích',
-                        'Nguồn của tôi',
-                        'Quản lý nguồn',
+                        'Kho',
+                        'Nguồn',
+                        'Tổng nguồn',
                       ],
                       // Thứ tự hiển thị → số tab bên trong.
                       selectedIndex: const [2, 1, 0, 3].indexOf(_tab),
@@ -1173,19 +1174,29 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     if (store.checking) _checkBar(),
                     ExtDownloadBanner(library: widget.library),
                     Expanded(
-                      child: _tab == 2
-                          ? _shelfView()
-                          : _tab == 3
-                              ? _manageView()
-                              : ListView(
-                                  key: ValueKey('$_tab$_repo'),
-                                  padding: EdgeInsets.only(
-                                      top: 4,
-                                      bottom: widget.embedded ? 114 : 24),
-                                  children: _tab == 0
-                                      ? _installedList()
-                                      : _storeList(),
-                                ),
+                      // Đổi mục: dòng trượt từ dưới lên lần lượt (như thư viện).
+                      child: BodyEntrance(
+                        key: ValueKey('$_tab$_repo'),
+                        burst: false,
+                        child: _tab == 2
+                            ? _shelfView()
+                            : _tab == 3
+                                ? _manageView()
+                                : ListView(
+                                    padding: EdgeInsets.only(
+                                        top: 4,
+                                        bottom: widget.embedded ? 114 : 24),
+                                    children: [
+                                      for (final e in (_tab == 0
+                                              ? _installedList()
+                                              : _storeList())
+                                          .asMap()
+                                          .entries)
+                                        StaggerIn(
+                                            index: e.key, child: e.value),
+                                    ],
+                                  ),
+                      ),
                     ),
                   ],
                 ),

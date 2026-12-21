@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/widgets/entrance_animations.dart';
 import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
@@ -485,7 +486,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
                         // 6. Main Dynamic Content Area
                         Expanded(
-                          child: _BodyEntrance(
+                          child: BodyEntrance(
                             key: ValueKey(
                                 '${_filterMode.name}|$_drillDownCategory|$_openedCollectionId'),
                             burst: isInsideCollection || isInsideDrillDown,
@@ -1426,7 +1427,7 @@ filled: false,
       padding: const EdgeInsets.only(bottom: 104),
       itemCount: entries.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (ctx, idx) => _StaggerIn(
+      itemBuilder: (ctx, idx) => StaggerIn(
                     index: idx,
                     child: Builder(builder: (ctx) {
         final entry = entries[idx];
@@ -1539,7 +1540,7 @@ filled: false,
                   padding: const EdgeInsets.only(bottom: 104),
                   itemCount: filteredCols.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (ctx, i) => _StaggerIn(
+                  itemBuilder: (ctx, i) => StaggerIn(
                     index: i,
                     child: Builder(builder: (ctx) {
                     final col = filteredCols[i];
@@ -1778,7 +1779,7 @@ filled: false,
                   padding: const EdgeInsets.only(bottom: 104),
                   itemCount: visibleGroups.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (ctx, idx) => _StaggerIn(
+                  itemBuilder: (ctx, idx) => StaggerIn(
                     index: idx,
                     child: Builder(builder: (ctx) {
                     final group = visibleGroups[idx];
@@ -2149,116 +2150,5 @@ filled: false,
       case BookActionStep.idle:
         return const SizedBox.shrink();
     }
-  }
-}
-
-
-/// Khi đổi mục (Sách, Tác giả, Sách nói…) nội dung nâng nhẹ lên và hiện dần;
-/// khi mở một nhóm/bộ sưu tập thì bung ra từ một chấm tròn.
-class _BodyEntrance extends StatefulWidget {
-  const _BodyEntrance({super.key, required this.burst, required this.child});
-
-  final bool burst;
-  final Widget child;
-
-  @override
-  State<_BodyEntrance> createState() => _BodyEntranceState();
-}
-
-class _BodyEntranceState extends State<_BodyEntrance>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: widget.burst ? 420 : 240),
-  )..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.burst) {
-      final t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-      return AnimatedBuilder(
-        animation: t,
-        child: RepaintBoundary(child: widget.child),
-        builder: (context, child) => t.isCompleted
-            ? child!
-            : ClipPath(
-                clipper: _CircleReveal(t.value),
-                child: Opacity(
-                    opacity: (t.value * 2).clamp(0.0, 1.0), child: child),
-              ),
-      );
-    }
-    final t = CurvedAnimation(parent: _c, curve: Curves.easeOut);
-    return FadeTransition(opacity: t, child: widget.child);
-  }
-}
-
-class _CircleReveal extends CustomClipper<Path> {
-  _CircleReveal(this.t);
-
-  final double t;
-
-  @override
-  Path getClip(Size size) {
-    // Chấm xuất phát gần góc trên bên trái (chỗ vừa bấm), lan ra phủ hết.
-    final origin = Offset(size.width * 0.5, size.height * 0.08);
-    final far = math.sqrt(size.width * size.width + size.height * size.height);
-    return Path()
-      ..addOval(Rect.fromCircle(center: origin, radius: 6 + far * t));
-  }
-
-  @override
-  bool shouldReclip(covariant _CircleReveal old) => old.t != t;
-}
-
-/// Từng dòng trượt từ dưới lên lần lượt, mờ → rõ.
-class _StaggerIn extends StatefulWidget {
-  const _StaggerIn({required this.index, required this.child});
-
-  final int index;
-  final Widget child;
-
-  @override
-  State<_StaggerIn> createState() => _StaggerInState();
-}
-
-class _StaggerInState extends State<_StaggerIn>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 460),
-  )..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final begin = math.min(widget.index, 8) * 0.07;
-    final t = CurvedAnimation(
-      parent: _c,
-      curve: Interval(begin, math.min(1.0, begin + 0.5),
-          curve: Curves.easeOutCubic),
-    );
-    return AnimatedBuilder(
-      animation: t,
-      child: widget.child,
-      builder: (context, child) => Opacity(
-        opacity: t.value,
-        child: Transform.translate(
-          offset: Offset(0, (1 - t.value) * 36),
-          child: child,
-        ),
-      ),
-    );
   }
 }
