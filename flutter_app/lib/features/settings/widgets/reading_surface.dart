@@ -7,38 +7,38 @@ import '../../../core/theme/app_theme.dart';
 class ReadingPageRoute<T> extends MaterialPageRoute<T> {
   ReadingPageRoute({required super.builder});
 
-  // Mở nhanh, đóng còn nhanh hơn một chút.
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 280);
+  Duration get transitionDuration => const Duration(milliseconds: 340);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 380);
 
-  /// Mở sách: bìa lật mở quanh gáy (mép trái) để lộ trang đọc; thoát thì
-  /// gập lại như đóng sách (cùng hiệu ứng chạy ngược).
+  /// Mở sách: quyển sách nhảy ra giữa rồi phóng to ra kín màn hình.
+  /// Thoát: trang kéo nhẹ xuống một chút rồi nảy vút lên như kéo rèm, biến mất.
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation,
       Animation<double> secondaryAnimation, Widget child) {
-    final t = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
     return AnimatedBuilder(
-      animation: t,
+      animation: animation,
       child: child,
       builder: (context, child) {
-        final v = t.value;
-        // Mở xong thì trả trang về nguyên bản (không giữ ma trận phối cảnh).
+        final v = animation.value;
         if (animation.isCompleted) return child!;
-        final m = Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateY(-(1 - v) * 1.45);
+        if (animation.status == AnimationStatus.reverse ||
+            animation.isDismissed) {
+          final p = (1 - v).clamp(0.0, 1.0); // 0 → 1 khi đóng
+          final y = 0.08 * math.sin(math.pi * p) * (1 - p) - 1.1 * p * p * p;
+          return FractionalTranslation(
+            translation: Offset(0, y),
+            child: child,
+          );
+        }
+        final t = Curves.easeOutBack.transform(v.clamp(0.0, 1.0));
         return Opacity(
-          opacity: (v * 2.2).clamp(0.0, 1.0),
-          child: Transform(
-            alignment: Alignment.centerLeft,
-            transform: m,
+          opacity: (v * 3).clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: 0.3 + 0.7 * t,
+            alignment: Alignment.center,
             child: child,
           ),
         );
