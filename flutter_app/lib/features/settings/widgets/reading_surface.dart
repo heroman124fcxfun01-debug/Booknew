@@ -29,6 +29,8 @@ class ReadingPageRoute<T> extends MaterialPageRoute<T> {
       child: child,
       builder: (context, child) {
         final v = t.value;
+        // Mở xong thì trả trang về nguyên bản (không giữ ma trận phối cảnh).
+        if (animation.isCompleted) return child!;
         final m = Matrix4.identity()
           ..setEntry(3, 2, 0.0012)
           ..rotateY(-(1 - v) * 1.45);

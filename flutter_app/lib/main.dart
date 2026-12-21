@@ -531,6 +531,21 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
       animation: _anim,
       builder: (context, child) {
         final t = _anim.value;
+        // Xong thì bỏ hẳn phép biến đổi: ma trận phối cảnh còn sót sẽ làm méo
+        // mọi hiệu ứng 3D bên trong (kệ sách 3D, thẻ bài).
+        if (_anim.isCompleted) {
+          return RepaintBoundary(
+            child: IndexedStack(
+              index: widget.index,
+              children: [
+                for (var i = 0; i < widget.children.length; i++)
+                  _visited.contains(i)
+                      ? widget.children[i]
+                      : const SizedBox.shrink(),
+              ],
+            ),
+          );
+        }
         final outgoing = t < 0.5;
         final shown = outgoing ? _from : widget.index;
         // 0 → 1 trong mỗi nửa; trang cũ lật ra nhanh dần, trang mới chậm dần.

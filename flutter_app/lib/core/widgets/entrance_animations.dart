@@ -17,7 +17,7 @@ class BodyEntranceState extends State<BodyEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: widget.burst ? 420 : 240),
+    duration: Duration(milliseconds: widget.burst ? 260 : 240),
   )..forward();
 
   @override
@@ -58,7 +58,7 @@ class CircleReveal extends CustomClipper<Path> {
     final origin = Offset(size.width * 0.5, size.height * 0.08);
     final far = math.sqrt(size.width * size.width + size.height * size.height);
     return Path()
-      ..addOval(Rect.fromCircle(center: origin, radius: 6 + far * t));
+      ..addOval(Rect.fromCircle(center: origin, radius: 4 + far * t));
   }
 
   @override
