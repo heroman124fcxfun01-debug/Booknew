@@ -442,31 +442,45 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
                       sliver: SliverList.list(children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ExtImage(item.cover,
-                                referer: widget.ext.source, width: 110, height: 156),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(item.title,
-                                      style: const TextStyle(
-                                          fontSize: 17, fontWeight: FontWeight.w900)),
-                                  const SizedBox(height: 4),
-                                  Text(item.author, style: const TextStyle(fontSize: 12.5)),
-                                  const SizedBox(height: 4),
-                                  ExtKindBadge(widget.ext.isComic),
-                                  const SizedBox(height: 4),
-                                  if (chapters != null)
-                                    Text('${chapters.length} chương',
-                                        style: const TextStyle(fontSize: 12)),
-                                ],
-                              ),
+                        // Giống trang giới thiệu sách ở Thư viện: bìa to giữa, tên, tác giả.
+                        Center(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: const [
+                                BoxShadow(
+                                    color: Color(0x40000000),
+                                    blurRadius: 18,
+                                    offset: Offset(0, 8)),
+                              ],
                             ),
-                          ],
+                            child: ExtImage(item.cover,
+                                referer: widget.ext.source,
+                                width: 160,
+                                height: 228),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(item.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        Text(item.author,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 6),
+                        Center(child: ExtKindBadge(widget.ext.isComic)),
+                        const SizedBox(height: 6),
+                        Text(
+                          [
+                            if (chapters != null) '${chapters.length} chương',
+                            if (item.chapterIndex > 0)
+                              'đang ở chương ${item.chapterIndex + 1}',
+                          ].join(' · '),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12),
                         ),
                         const SizedBox(height: 14),
                         ExtDownloadBanner(library: widget.library),

@@ -21,6 +21,7 @@ import '../../settings/widgets/library_info_dialog.dart';
 import '../../settings/widgets/reading_surface.dart';
 import '../data/book_converter.dart';
 import '../widgets/import_flow_widgets.dart';
+import 'book_detail_screen.dart';
 
 part 'book_library_widgets.dart';
 
@@ -186,6 +187,19 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
   }
 
   void _openBookReader(LibraryBook book) {
+    Navigator.of(context).push(
+      ReadingPageRoute<void>(
+        builder: (_) => BookDetailScreen(
+          book: book,
+          libraryController: widget.controller,
+          cleanbookController: widget.cleanbookController,
+        ),
+      ),
+    );
+  }
+
+  // ignore: unused_element
+  void _openBookReaderDirect(LibraryBook book) {
     Navigator.of(context).push(
       ReadingPageRoute<void>(
         builder: (_) => AdvancedBookReaderScreen(

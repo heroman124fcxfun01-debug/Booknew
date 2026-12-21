@@ -50,8 +50,11 @@ class AdvancedBookReaderScreen extends StatefulWidget {
     required this.book,
     required this.libraryController,
     this.cleanbookController,
+    this.autoListen = false,
   });
 
+  /// Mở từ màn chi tiết bằng nút Nghe: vào xong là đọc thành tiếng ngay.
+  final bool autoListen;
   final LibraryBook book;
   final LibraryController libraryController;
   final CleanbookController? cleanbookController;
@@ -211,6 +214,13 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
 
     if (mounted) {
       setState(() => _loading = false);
+      if (widget.autoListen && isText && !_audioController.isPlaying) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _audioController.playFromParagraph(restore?.$1 ?? 0,
+              fromChar: restore?.$2 ?? 0);
+        });
+      }
     }
   }
 
