@@ -466,11 +466,11 @@ class _VinylSlotState extends State<_VinylSlot>
               opacity: t,
               child: Transform.scale(
                 scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
-                // Đĩa thu nhỏ (40px), tách lớp để không vẽ lại cả màn hình.
+                // Đĩa cao bằng 95% dock (47,5px), tách lớp để không vẽ lại cả màn hình.
                 child: RepaintBoundary(
                   child: SizedBox(
-                    width: 40,
-                    height: 40,
+                    width: 47.5,
+                    height: 47.5,
                     child: FittedBox(
                       child: VinylAudioDisc(
                         book: book,

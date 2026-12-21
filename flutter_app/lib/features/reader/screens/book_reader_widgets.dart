@@ -20,7 +20,7 @@ class _RoundHudButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: NeoDropletButton(
-          icon: icon, onTap: onTap, size: 42, iconColor: ink),
+          icon: icon, onTap: onTap, size: 46, iconColor: ink),
     );
   }
 }
@@ -48,7 +48,7 @@ class _PageScrubber extends StatefulWidget {
 }
 
 class _PageScrubberState extends State<_PageScrubber> {
-  static const double _thumb = 20;
+  static const double _thumb = 3;
 
   /// Giá trị đang kéo; null khi không giữ.
   int? _drag;
@@ -123,17 +123,20 @@ class _PageScrubberState extends State<_PageScrubber> {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                               ),
+                              // Con trỏ: một vạch đỏ thẳng đứng, mặc định ở đầu.
                               Positioned(
                                 left: span * frac,
                                 child: AnimatedScale(
-                                  scale: held ? 1.3 : 1,
+                                  scale: held ? 1.25 : 1,
                                   duration: const Duration(milliseconds: 160),
                                   curve: Curves.easeOutBack,
-                                  child: const SizedBox(
+                                  child: Container(
                                     width: _thumb,
-                                    height: _thumb,
-                                    child: NeoLiquidGlassDropletPill(
-                                        child: SizedBox.expand()),
+                                    height: 19,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE53935),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
                                   ),
                                 ),
                               ),
