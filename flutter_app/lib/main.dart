@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'core/theme/neo_style.dart';
+import 'core/widgets/book_intro.dart';
 import 'features/cleanbook/screens/cleanbook_home_screen.dart';
 import 'features/cleanbook/state/cleanbook_controller.dart';
 import 'features/library/models/library_models.dart';
@@ -166,7 +167,7 @@ class BooknewApp extends StatelessWidget {
         title: 'Booknew',
         debugShowCheckedModeBanner: false,
         builder: (context, child) {
-          final scaled = AppScale(child: child!);
+          final scaled = BookIntro(child: AppScale(child: child!));
           // E-ink: toàn app đen trắng (thang xám).
           if (appearance.style != NeoStyle.eink) return scaled;
           return ColorFiltered(

@@ -68,6 +68,43 @@ jobs:
           dart run flutter_launcher_icons
 
       # [KOTLIN-IOS] Mã Kotlin nằm hết ở android_native/, thêm tệp mới thì thêm lệnh cp.
+      - name: Màn khởi động Android (nền xanh, không icon) để nối vào hiệu ứng mở sách
+        run: |
+          RES=android/app/src/main/res
+          mkdir -p "$RES/values-v31" "$RES/values-night-v31" "$RES/drawable" "$RES/drawable-v21"
+          cat > "$RES/drawable/splash_blank.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#00000000" />
+              <size android:width="1dp" android:height="1dp" />
+          </shape>
+          XML
+          for f in drawable drawable-v21; do
+            cat > "$RES/$f/launch_background.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item><color android:color="#14293F" /></item>
+          </layer-list>
+          XML
+          done
+          for pair in "values-v31:Theme.Light.NoTitleBar" "values-night-v31:Theme.Black.NoTitleBar"; do
+            dir="${pair%%:*}"; parent="${pair##*:}"
+            cat > "$RES/$dir/styles.xml" <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/$parent">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+                  <item name="android:windowSplashScreenBackground">#14293F</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/$parent">
+                  <item name="android:windowBackground">?android:colorBackground</item>
+              </style>
+          </resources>
+          XML
+          done
+          echo "Đã ghi màn khởi động"
+
       - name: Chép mã Android riêng (giải mã MP3/M4A cho giọng mẫu)
         run: |
           DST=android/app/src/main/kotlin/com/booknew/booknew/MainActivity.kt
