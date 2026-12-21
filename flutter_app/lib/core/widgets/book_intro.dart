@@ -25,7 +25,7 @@ class _BookIntroState extends State<BookIntro>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2300));
+        vsync: this, duration: const Duration(milliseconds: 1400));
     if (!_done) {
       _controller.addStatusListener((status) {
         if (status == AnimationStatus.completed) _finish();
