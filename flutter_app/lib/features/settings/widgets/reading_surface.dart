@@ -7,6 +7,43 @@ import '../../../core/theme/app_theme.dart';
 class ReadingPageRoute<T> extends MaterialPageRoute<T> {
   ReadingPageRoute({required super.builder});
 
+  // Mở nhanh, đóng còn nhanh hơn một chút.
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 280);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+
+  /// Mở sách: bìa lật mở quanh gáy (mép trái) để lộ trang đọc; thoát thì
+  /// gập lại như đóng sách (cùng hiệu ứng chạy ngược).
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    final t = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return AnimatedBuilder(
+      animation: t,
+      child: child,
+      builder: (context, child) {
+        final v = t.value;
+        final m = Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..rotateY(-(1 - v) * 1.45);
+        return Opacity(
+          opacity: (v * 2.2).clamp(0.0, 1.0),
+          child: Transform(
+            alignment: Alignment.centerLeft,
+            transform: m,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget buildContent(BuildContext context) =>
       _ReadingSurface(builder: super.buildContent);
