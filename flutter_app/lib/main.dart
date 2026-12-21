@@ -499,18 +499,22 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
   // Tab chưa mở thì chưa dựng, mở app nhanh và nhẹ hơn.
   final Set<int> _visited = {};
 
+  // Kiểu Lumia "turnstile": trang cũ lật nghiêng quanh mép trái rồi biến mất,
+  // trang mới lật vào từ mép đó. Nửa đầu hiện trang cũ, nửa sau hiện trang mới.
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 340),
     value: 1,
   );
-  double _direction = 1;
+  late int _from = widget.index;
 
   @override
   void didUpdateWidget(_AnimatedTabStack old) {
     super.didUpdateWidget(old);
     if (old.index == widget.index) return;
-    _direction = widget.index > old.index ? 1 : -1;
+    // Đổi giữa chừng thì lật tiếp từ trang đang hiện.
+    _from = _anim.isCompleted || _anim.value >= 0.5 ? old.index : _from;
+    _visited.add(_from);
     _anim.forward(from: 0);
   }
 
@@ -523,27 +527,40 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
   @override
   Widget build(BuildContext context) {
     _visited.add(widget.index);
-    final curved = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.3, end: 1).animate(curved),
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: Offset(0.12 * _direction, 0),
-          end: Offset.zero,
-        ).animate(curved),
-        // Vẽ sẵn thành một lớp để chuyển tab chỉ việc trượt lớp đó.
-        child: RepaintBoundary(
-          child: IndexedStack(
-            index: widget.index,
-            children: [
-              for (var i = 0; i < widget.children.length; i++)
-                _visited.contains(i)
-                    ? widget.children[i]
-                    : const SizedBox.shrink(),
-            ],
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, child) {
+        final t = _anim.value;
+        final outgoing = t < 0.5;
+        final shown = outgoing ? _from : widget.index;
+        // 0 → 1 trong mỗi nửa; trang cũ lật ra nhanh dần, trang mới chậm dần.
+        final p = outgoing
+            ? Curves.easeIn.transform(t * 2)
+            : Curves.easeOut.transform((t - 0.5) * 2);
+        final angle = outgoing ? p * 1.25 : (1 - p) * -1.25;
+        final m = Matrix4.identity()
+          ..setEntry(3, 2, 0.0011)
+          ..rotateY(angle);
+        return Opacity(
+          opacity: (1 - (outgoing ? p : 1 - p) * 0.9).clamp(0.0, 1.0),
+          child: Transform(
+            alignment: Alignment.centerLeft,
+            transform: m,
+            // Vẽ sẵn thành một lớp để chuyển tab chỉ việc lật lớp đó.
+            child: RepaintBoundary(
+              child: IndexedStack(
+                index: shown,
+                children: [
+                  for (var i = 0; i < widget.children.length; i++)
+                    _visited.contains(i)
+                        ? widget.children[i]
+                        : const SizedBox.shrink(),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
