@@ -130,8 +130,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
                 children: [
-                  StaggerIn(
-                    index: 0,
+                  // Bìa bay lên giữa màn hình trước, thông tin hiện ra sau.
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 560),
+                    curve: Curves.easeOutBack,
+                    builder: (context, t, child) => Opacity(
+                      opacity: (t * 2.5).clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(0, (1 - t) * 220),
+                        child: Transform.scale(
+                            scale: 0.5 + 0.5 * t, child: child),
+                      ),
+                    ),
                     child: Center(
                       child: Container(
                         decoration: BoxDecoration(
@@ -158,7 +169,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   StaggerIn(
-                    index: 1,
+                    index: 0,
+                    delay: const Duration(milliseconds: 420),
                     child: Column(
                       children: [
                         Text(book.title,
@@ -181,7 +193,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   StaggerIn(
-                    index: 2,
+                    index: 0,
+                    delay: const Duration(milliseconds: 540),
                     child: card(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,7 +241,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   StaggerIn(
-                    index: 3,
+                    index: 0,
+                    delay: const Duration(milliseconds: 660),
                     child: card(
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,7 +282,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 ],
               ),
             ),
-            Padding(
+            StaggerIn(
+              index: 0,
+              delay: const Duration(milliseconds: 780),
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
               child: Row(
                 children: [
@@ -297,9 +314,27 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 ],
               ),
             ),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Trang giới thiệu hiện bằng mờ dần để bìa bay lên là điểm nhấn.
+class BookDetailRoute<T> extends PageRouteBuilder<T> {
+  BookDetailRoute({required WidgetBuilder builder})
+      : super(
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
+          opaque: true,
+          pageBuilder: (context, _, __) => Theme(
+            // Nền đặc để không lộ thư viện phía sau.
+            data: BooknewTheme.of(Theme.of(context).brightness, solid: true),
+            child: Builder(builder: builder),
+          ),
+          transitionsBuilder: (context, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+        );
 }

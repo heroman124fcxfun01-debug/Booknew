@@ -67,9 +67,15 @@ class CircleReveal extends CustomClipper<Path> {
 
 /// Từng dòng trượt từ dưới lên lần lượt, mờ → rõ.
 class StaggerIn extends StatefulWidget {
-  const StaggerIn({required this.index, required this.child});
+  const StaggerIn(
+      {required this.index,
+      required this.child,
+      this.delay = Duration.zero});
 
   final int index;
+
+  /// Chờ một lúc rồi mới bắt đầu (để hiện sau một hiệu ứng khác).
+  final Duration delay;
   final Widget child;
 
   @override
@@ -81,7 +87,19 @@ class StaggerInState extends State<StaggerIn>
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 460),
-  )..forward();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future<void>.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
 
   @override
   void dispose() {

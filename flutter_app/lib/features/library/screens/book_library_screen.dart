@@ -188,7 +188,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
   void _openBookReader(LibraryBook book) {
     Navigator.of(context).push(
-      ReadingPageRoute<void>(
+      BookDetailRoute<void>(
         builder: (_) => BookDetailScreen(
           book: book,
           libraryController: widget.controller,
