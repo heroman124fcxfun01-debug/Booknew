@@ -53,15 +53,19 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: neo.paperSurface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: neo.inkBorder, width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: neo.hardShadow,
-                      offset: const Offset(3.5, 3.5),
-                      blurRadius: 0,
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(neo.r(999)),
+                  border: neo.borderW <= 0
+                      ? null
+                      : Border.all(color: neo.inkBorder, width: neo.borderW),
+                  boxShadow: neo.isGoc
+                      ? [
+                          BoxShadow(
+                            color: neo.hardShadow,
+                            offset: const Offset(3.5, 3.5),
+                            blurRadius: 0,
+                          ),
+                        ]
+                      : neo.blockShadow,
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {

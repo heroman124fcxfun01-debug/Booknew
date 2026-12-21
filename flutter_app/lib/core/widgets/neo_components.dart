@@ -56,7 +56,8 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
     final bg = widget.containerColor ?? neo.paperSurface;
     final border = widget.borderColor ?? neo.inkBorder;
     final shadow = widget.shadowColor ?? neo.hardShadow;
-    final effectiveRadius = widget.isCircle || widget.isPill ? 999.0 : widget.cornerRadius;
+    final effectiveRadius =
+        neo.r(widget.isCircle || widget.isPill ? 999.0 : widget.cornerRadius);
     final active = widget.enabled && widget.onTap != null;
     final shift = (_pressed && active) ? widget.pressDepth : 0.0;
 
@@ -115,7 +116,11 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
                     borderRadius: widget.isCircle
                         ? null
                         : BorderRadius.circular(effectiveRadius),
-                    border: Border.all(color: border, width: widget.borderWidth),
+                    border: neo.borderW <= 0
+                        ? null
+                        : Border.all(
+                            color: border,
+                            width: neo.isGoc ? widget.borderWidth : neo.borderW),
                   ),
                   child: widget.child,
                 ),
@@ -157,16 +162,21 @@ class NeoCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: backgroundColor ?? neo.paperSurface,
-          borderRadius: BorderRadius.circular(cornerRadius),
-          border: Border.all(color: borderColor ?? neo.inkBorder, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: shadowColor ?? neo.hardShadow,
-              offset: Offset(shadowOffset, shadowOffset),
-              blurRadius: 0,
-              spreadRadius: 0,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(neo.r(cornerRadius)),
+          border: neo.borderW <= 0
+              ? null
+              : Border.all(
+                  color: borderColor ?? neo.inkBorder, width: neo.borderW),
+          boxShadow: neo.isGoc
+              ? [
+                  BoxShadow(
+                    color: shadowColor ?? neo.hardShadow,
+                    offset: Offset(shadowOffset, shadowOffset),
+                    blurRadius: 0,
+                    spreadRadius: 0,
+                  ),
+                ]
+              : neo.blockShadow,
         ),
         padding: padding,
         child: child,
@@ -588,15 +598,21 @@ Future<T?> showNeoFloatingDialog<T>({
                 child: Container(
                   decoration: BoxDecoration(
                     color: neo.solidPaper,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: neo.inkBorder, width: 1.8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: neo.inkBorder,
-                        offset: const Offset(5, 5),
-                        blurRadius: 0,
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(neo.r(18)),
+                    border: neo.borderW <= 0
+                        ? null
+                        : Border.all(
+                            color: neo.inkBorder,
+                            width: neo.isGoc ? 1.8 : neo.borderW),
+                    boxShadow: neo.isGoc
+                        ? [
+                            BoxShadow(
+                              color: neo.inkBorder,
+                              offset: const Offset(5, 5),
+                              blurRadius: 0,
+                            ),
+                          ]
+                        : neo.blockShadow,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: builder(ctx),

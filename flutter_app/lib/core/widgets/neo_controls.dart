@@ -13,17 +13,15 @@ BoxDecoration neoRaised(BuildContext context,
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
   return BoxDecoration(
     color: color ?? Theme.of(context).colorScheme.surface,
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: ink, width: 1.5),
-    boxShadow: enabled
-        ? [BoxShadow(color: neo.dropInk, offset: const Offset(2, 3))]
-        : null,
+    borderRadius: BorderRadius.circular(neo.r(radius)),
+    border: neo.borderW <= 0 ? null : Border.all(color: ink, width: neo.borderW),
+    boxShadow: enabled ? neo.blockShadow : null,
   );
 }
 
 /// Bóng cứng cho các ô tự vẽ.
 List<BoxShadow> neoDrop(BuildContext context) =>
-    [BoxShadow(color: context.neo.dropInk, offset: const Offset(2, 3))];
+    context.neo.blockShadow ?? const <BoxShadow>[];
 
 /// Nút tròn giọt nước.
 class NeoDropletButton extends StatelessWidget {
@@ -676,12 +674,18 @@ class NeoSegmentedCapsule extends StatelessWidget {
 BoxDecoration neoCapsuleDecoration(BuildContext context,
     {double shadow = 2, double border = 1.4}) {
   final neo = context.neo;
+  final width = neo.isGoc ? border : neo.borderW;
   return BoxDecoration(
     color: neo.paperSurface,
-    borderRadius: BorderRadius.circular(999),
-    border: Border.all(color: neo.inkBorder, width: border),
-    boxShadow: [
-      BoxShadow(color: neo.hardShadow, offset: Offset(shadow, shadow), blurRadius: 0),
-    ],
+    borderRadius: BorderRadius.circular(neo.r(999)),
+    border: width <= 0 ? null : Border.all(color: neo.inkBorder, width: width),
+    boxShadow: neo.isGoc
+        ? [
+            BoxShadow(
+                color: neo.hardShadow,
+                offset: Offset(shadow, shadow),
+                blurRadius: 0),
+          ]
+        : neo.blockShadow,
   );
 }

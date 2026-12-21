@@ -3,6 +3,7 @@ import '../../features/settings/data/app_appearance.dart';
 import '../../features/settings/widgets/app_background.dart';
 import 'app_colors.dart';
 import 'neo_shapes.dart';
+import 'neo_style.dart';
 
 /// Theme extension providing Swiss Neo-Brutalist 3D Paper & Bookbinder tokens.
 @immutable
@@ -17,8 +18,10 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
     required this.accentBlue,
     required this.subtleBorder,
     required this.dividerColor,
+    this.style = NeoStyle.goc,
   });
 
+  final NeoStyle style;
   final bool isDark;
   final Color inkBorder;
   final Color hardShadow;
@@ -58,8 +61,104 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
   Color get solidSecondary => secondaryPaper.withValues(alpha: 1);
 
   /// Màu bóng đổ: bảng càng trong thì bóng càng nhạt để không lộ qua mặt bảng.
-  Color get dropInk => inkBorder.withValues(
-      alpha: inkBorder.a * paperSurface.a * paperSurface.a * paperSurface.a);
+  Color get dropInk => style != NeoStyle.goc
+      ? Colors.transparent
+      : inkBorder.withValues(
+          alpha: inkBorder.a * paperSurface.a * paperSurface.a * paperSurface.a);
+
+  bool get isGoc => style == NeoStyle.goc;
+
+  /// Bán kính bo góc theo phong cách (hình viên thuốc: >= 100).
+  double r(double radius) {
+    switch (style) {
+      case NeoStyle.goc:
+        return radius;
+      case NeoStyle.ios:
+        return radius >= 100 ? radius : radius * 1.2;
+      case NeoStyle.eink:
+        return radius >= 100 ? 10 : radius * 0.3;
+      case NeoStyle.lumia:
+        return 0;
+    }
+  }
+
+  /// Độ dày viền theo phong cách.
+  double get borderW {
+    switch (style) {
+      case NeoStyle.goc:
+        return 1.5;
+      case NeoStyle.ios:
+        return 0.8;
+      case NeoStyle.eink:
+        return 2.2;
+      case NeoStyle.lumia:
+        return 0;
+    }
+  }
+
+  BorderSide get side => borderW <= 0
+      ? BorderSide.none
+      : BorderSide(color: inkBorder, width: borderW);
+
+  /// Bóng của khối nổi: cứng (gốc), mềm (iOS), không có (E-ink, Lumia).
+  List<BoxShadow>? get blockShadow {
+    switch (style) {
+      case NeoStyle.goc:
+        return [BoxShadow(color: dropInk, offset: const Offset(2, 3))];
+      case NeoStyle.ios:
+        return [
+          BoxShadow(
+              color: Color(isDark ? 0x66000000 : 0x1F000000),
+              blurRadius: 12,
+              offset: const Offset(0, 3)),
+        ];
+      case NeoStyle.eink:
+      case NeoStyle.lumia:
+        return null;
+    }
+  }
+
+  /// Đổi màu và nét theo phong cách. Gốc giữ nguyên.
+  NeoBrutalistTokens withStyle(NeoStyle s) {
+    switch (s) {
+      case NeoStyle.goc:
+        return this;
+      case NeoStyle.ios:
+        return copyWith(
+          style: s,
+          inkBorder: isDark ? const Color(0x33FFFFFF) : const Color(0x1F000000),
+          hardShadow: Colors.transparent,
+          paperSurface:
+              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+          secondaryPaper:
+              isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
+          accentBlue:
+              isDark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF),
+        );
+      case NeoStyle.eink:
+        return copyWith(
+          style: s,
+          inkBorder: isDark ? Colors.white : Colors.black,
+          hardShadow: Colors.transparent,
+          paperSurface: isDark ? Colors.black : Colors.white,
+          secondaryPaper:
+              isDark ? const Color(0xFF1C1C1C) : const Color(0xFFEDEDED),
+          accentBlue: isDark ? Colors.white : Colors.black,
+        );
+      case NeoStyle.lumia:
+        return copyWith(
+          style: s,
+          inkBorder: Colors.transparent,
+          hardShadow: Colors.transparent,
+          paperSurface:
+              isDark ? const Color(0xFF1F1F1F) : const Color(0xFFE6E6E6),
+          secondaryPaper:
+              isDark ? const Color(0xFF2E2E2E) : const Color(0xFFD2D2D2),
+          accentBlue:
+              isDark ? const Color(0xFF3AA0F0) : const Color(0xFF0078D7),
+        );
+    }
+  }
 
   /// Bản trong suốt của các bảng theo mức người dùng chọn.
   NeoBrutalistTokens translucent(double opacity) => opacity >= 1
@@ -83,8 +182,10 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
     Color? accentBlue,
     Color? subtleBorder,
     Color? dividerColor,
+    NeoStyle? style,
   }) {
     return NeoBrutalistTokens(
+      style: style ?? this.style,
       isDark: isDark ?? this.isDark,
       inkBorder: inkBorder ?? this.inkBorder,
       hardShadow: hardShadow ?? this.hardShadow,
@@ -101,6 +202,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
   NeoBrutalistTokens lerp(ThemeExtension<NeoBrutalistTokens>? other, double t) {
     if (other is! NeoBrutalistTokens) return this;
     return NeoBrutalistTokens(
+      style: t < 0.5 ? style : other.style,
       isDark: t < 0.5 ? isDark : other.isDark,
       inkBorder: Color.lerp(inkBorder, other.inkBorder, t)!,
       hardShadow: Color.lerp(hardShadow, other.hardShadow, t)!,
@@ -126,10 +228,11 @@ class BooknewTheme {
   static ThemeData _raised(ThemeData base, NeoBrutalistTokens neo) {
     final cs = base.colorScheme;
     final ink = neo.inkBorder;
-    final side = BorderSide(color: ink, width: 1.5);
+    final side = neo.side;
     NeoRaisedBorder shape(double radius) => NeoRaisedBorder(
-          shadow: ink,
-          radius: BorderRadius.circular(radius),
+          shadow: neo.isGoc ? ink : Colors.transparent,
+          radius: BorderRadius.circular(neo.r(radius)),
+          offset: neo.isGoc ? const Offset(2, 3) : Offset.zero,
           side: side,
         );
     ButtonStyle button({Color? fill, double radius = 999}) => ButtonStyle(
@@ -140,8 +243,17 @@ class BooknewTheme {
               fill == null ? null : WidgetStatePropertyAll(fill),
         );
     NeoInputBorder field(Color color, double width) => NeoInputBorder(
-          shadow: ink,
-          borderSide: BorderSide(color: color, width: width),
+          shadow: neo.isGoc ? ink : Colors.transparent,
+          radius: neo.r(12),
+          borderSide: neo.isGoc
+              ? BorderSide(color: color, width: width)
+              : (color == ink
+                  ? neo.side
+                  : BorderSide(
+                      color: color,
+                      width: width <= 1.5
+                          ? (neo.borderW > 1 ? neo.borderW : 1.0)
+                          : 2)),
         );
 
     return base.copyWith(
@@ -191,8 +303,8 @@ class BooknewTheme {
         modalElevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(22)),
-          side: BorderSide(color: ink, width: 1.8),
+              BorderRadius.vertical(top: Radius.circular(neo.r(22))),
+          side: neo.isGoc ? BorderSide(color: ink, width: 1.8) : neo.side,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -212,6 +324,47 @@ class BooknewTheme {
         side: side,
       ),
     );
+  }
+
+  /// Bảng màu theo phong cách (gốc giữ nguyên).
+  static ColorScheme _styled(ColorScheme cs, NeoBrutalistTokens t) {
+    switch (t.style) {
+      case NeoStyle.goc:
+        return cs;
+      case NeoStyle.ios:
+        return cs.copyWith(
+          primary: t.accentBlue,
+          surface: t.paperSurface,
+          surfaceContainerHighest: t.secondaryPaper,
+        );
+      case NeoStyle.eink:
+        return cs.copyWith(
+          primary: t.isDark ? Colors.white : Colors.black,
+          onPrimary: t.isDark ? Colors.black : Colors.white,
+          primaryContainer:
+              t.isDark ? const Color(0xFF333333) : const Color(0xFFDDDDDD),
+          onPrimaryContainer: t.isDark ? Colors.white : Colors.black,
+          secondary: t.isDark ? Colors.white : Colors.black,
+          onSecondary: t.isDark ? Colors.black : Colors.white,
+          tertiary: t.isDark ? const Color(0xFFBBBBBB) : const Color(0xFF555555),
+          onTertiary: t.isDark ? Colors.black : Colors.white,
+          surface: t.paperSurface,
+          onSurface: t.isDark ? Colors.white : Colors.black,
+          surfaceContainerHighest: t.secondaryPaper,
+          onSurfaceVariant:
+              t.isDark ? const Color(0xFFCCCCCC) : const Color(0xFF333333),
+        );
+      case NeoStyle.lumia:
+        return cs.copyWith(
+          primary: t.accentBlue,
+          onPrimary: Colors.white,
+          secondary: t.isDark ? const Color(0xFF16C79A) : const Color(0xFF00A87E),
+          tertiary: const Color(0xFFFFB900),
+          onTertiary: Colors.black,
+          surface: t.paperSurface,
+          surfaceContainerHighest: t.secondaryPaper,
+        );
+    }
   }
 
   static ColorScheme _translucent(ColorScheme scheme, double opacity) =>
@@ -249,13 +402,14 @@ class BooknewTheme {
         ? Colors.transparent
         : appearance.baseColor(brightness);
     final data = brightness == Brightness.dark
-        ? _buildDark(appearance.fontFamily, opacity, scaffold)
-        : _buildLight(appearance.fontFamily, opacity, scaffold);
+        ? _buildDark(appearance.fontFamily, opacity, scaffold, appearance.style)
+        : _buildLight(appearance.fontFamily, opacity, scaffold, appearance.style);
     _cache[slot] = (key, data);
     return data;
   }
 
-  static ThemeData _buildLight(String font, double opacity, Color scaffold) {
+  static ThemeData _buildLight(
+      String font, double opacity, Color scaffold, NeoStyle style) {
     const colors = ColorScheme.light(
       primary: BooknewColors.cobaltBlue,
       onPrimary: Colors.white,
@@ -281,16 +435,17 @@ class BooknewTheme {
       outlineVariant: BooknewColors.lightSeparator,
     );
 
-    final tokens = NeoBrutalistTokens.light.translucent(opacity);
+    final styled = NeoBrutalistTokens.light.withStyle(style);
+    final tokens = styled.translucent(opacity);
     final base = ThemeData(
       useMaterial3: true,
       fontFamily: font,
       brightness: Brightness.light,
-      colorScheme: _translucent(colors, opacity),
+      colorScheme: _translucent(_styled(colors, styled), opacity),
       scaffoldBackgroundColor: scaffold,
       extensions: [tokens],
       splashFactory: InkSparkle.splashFactory,
-      switchTheme: _neoSwitch(NeoBrutalistTokens.light.inkBorder),
+      switchTheme: _neoSwitch(styled.inkBorder),
       sliderTheme: const SliderThemeData(
         trackHeight: 8,
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),
@@ -299,7 +454,8 @@ class BooknewTheme {
     return _raised(base, tokens);
   }
 
-  static ThemeData _buildDark(String font, double opacity, Color scaffold) {
+  static ThemeData _buildDark(
+      String font, double opacity, Color scaffold, NeoStyle style) {
     const colors = ColorScheme.dark(
       primary: BooknewColors.darkBlue,
       onPrimary: Colors.white,
@@ -325,16 +481,17 @@ class BooknewTheme {
       outlineVariant: BooknewColors.darkSeparator,
     );
 
-    final tokens = NeoBrutalistTokens.dark.translucent(opacity);
+    final styled = NeoBrutalistTokens.dark.withStyle(style);
+    final tokens = styled.translucent(opacity);
     final base = ThemeData(
       useMaterial3: true,
       fontFamily: font,
       brightness: Brightness.dark,
-      colorScheme: _translucent(colors, opacity),
+      colorScheme: _translucent(_styled(colors, styled), opacity),
       scaffoldBackgroundColor: scaffold,
       extensions: [tokens],
       splashFactory: InkSparkle.splashFactory,
-      switchTheme: _neoSwitch(NeoBrutalistTokens.dark.inkBorder),
+      switchTheme: _neoSwitch(styled.inkBorder),
       sliderTheme: const SliderThemeData(
         trackHeight: 8,
         thumbShape: RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 4),

@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'core/theme/neo_style.dart';
 import 'features/cleanbook/screens/cleanbook_home_screen.dart';
 import 'features/cleanbook/state/cleanbook_controller.dart';
 import 'features/library/models/library_models.dart';
@@ -164,7 +165,20 @@ class BooknewApp extends StatelessWidget {
         navigatorKey: appNavigator,
         title: 'Booknew',
         debugShowCheckedModeBanner: false,
-        builder: (context, child) => AppScale(child: child!),
+        builder: (context, child) {
+          final scaled = AppScale(child: child!);
+          // E-ink: toàn app đen trắng (thang xám).
+          if (appearance.style != NeoStyle.eink) return scaled;
+          return ColorFiltered(
+            colorFilter: const ColorFilter.matrix(<double>[
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0, 0, 0, 1, 0,
+            ]),
+            child: scaled,
+          );
+        },
         theme: BooknewTheme.light(),
         darkTheme: BooknewTheme.dark(),
         themeMode:

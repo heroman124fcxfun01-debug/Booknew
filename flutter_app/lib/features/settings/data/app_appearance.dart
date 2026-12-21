@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/neo_style.dart';
 
 /// Ảnh nền có sẵn trong app (tự vẽ, xem tools/make_backgrounds.py).
 class AppBackgroundPreset {
@@ -92,13 +93,16 @@ class AppAppearance extends ChangeNotifier {
   double _uiScale = 1;
   double _textScale = 1;
   String _fontFamily = defaultFont;
+  NeoStyle _style = NeoStyle.goc;
 
   ui.Image? _backdrop;
   String? _directory;
   int _renderRun = 0;
 
   String get background => _background;
-  bool get hasImage => _background.isNotEmpty;
+  NeoStyle get style => _style;
+  // E-ink luôn nền phẳng, không dùng ảnh nền.
+  bool get hasImage => _background.isNotEmpty && _style != NeoStyle.eink;
   ui.Image? get backdrop => _backdrop;
   double get imageOpacity => _imageOpacity;
   double get imageBlur => _imageBlur;
@@ -107,13 +111,29 @@ class AppAppearance extends ChangeNotifier {
   double get textScale => _textScale;
   String get fontFamily => _fontFamily;
 
-  Color baseColor(Brightness brightness) => brightness == Brightness.dark
-      ? Color(_darkColor ?? BooknewColors.darkBackground.toARGB32())
-      : Color(_lightColor ?? BooknewColors.lightBackground.toARGB32());
+  /// Màu nền mặc định của từng phong cách (khi người dùng chưa chọn màu riêng).
+  Color _styleBackground(bool dark) {
+    switch (_style) {
+      case NeoStyle.goc:
+        return dark ? BooknewColors.darkBackground : BooknewColors.lightBackground;
+      case NeoStyle.ios:
+        return dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+      case NeoStyle.eink:
+        return dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+      case NeoStyle.lumia:
+        return dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+    }
+  }
+
+  Color baseColor(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final custom = dark ? _darkColor : _lightColor;
+    return custom != null ? Color(custom) : _styleBackground(dark);
+  }
 
   /// Đổi một trong các giá trị này thì phải dựng lại theme.
   String get themeKey =>
-      '$_fontFamily|$_panelOpacity|$_lightColor|$_darkColor|$hasImage';
+      '$_fontFamily|$_panelOpacity|$_lightColor|$_darkColor|$hasImage|${_style.name}';
 
   /// Tệp ảnh người dùng đã nhập (nếu đang dùng).
   String? get importedPath {
@@ -148,6 +168,7 @@ class AppAppearance extends ChangeNotifier {
     _textScale = read('textScale', 1, minTextScale, maxTextScale);
     final font = json['fontFamily'] as String?;
     if (fonts.any((f) => f.family == font)) _fontFamily = font!;
+    _style = NeoStyleInfo.fromId(json['style'] as String?);
   }
 
   Future<void> _save() async {
@@ -165,6 +186,7 @@ class AppAppearance extends ChangeNotifier {
             'uiScale': _uiScale,
             'textScale': _textScale,
             'fontFamily': _fontFamily,
+            'style': _style.name,
           }));
     } catch (_) {}
   }
@@ -248,6 +270,14 @@ class AppAppearance extends ChangeNotifier {
     _commit();
   }
 
+  Future<void> setStyle(NeoStyle value) async {
+    if (_style == value) return;
+    _style = value;
+    _commit();
+    // E-ink bỏ ảnh nền, đổi ra khỏi E-ink thì dựng lại ảnh.
+    await _render();
+  }
+
   void setFont(String family) {
     _fontFamily = family;
     _commit();
@@ -263,6 +293,7 @@ class AppAppearance extends ChangeNotifier {
     _uiScale = 1;
     _textScale = 1;
     _fontFamily = defaultFont;
+    _style = NeoStyle.goc;
     _commit();
     await _render();
   }

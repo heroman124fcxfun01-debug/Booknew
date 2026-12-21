@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/neo_style.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
+import '../data/app_appearance.dart';
 import 'appearance_sheet.dart';
 import 'reading_stats_dialog.dart';
 
@@ -41,6 +43,8 @@ void showLibraryInfoStatsDialog({
                       Navigator.of(ctx).pop();
                       showAppearanceSheet(context);
                     }),
+                    const SizedBox(height: 8),
+                    const _StyleCard(),
                     const SizedBox(height: 8),
                     _ReadingTimeCard(onTap: () {
                       Navigator.of(ctx).pop();
@@ -182,6 +186,68 @@ class _AppearanceCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Chọn phong cách giao diện: chỉ đổi hình thức, vị trí các nút giữ nguyên.
+class _StyleCard extends StatelessWidget {
+  const _StyleCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: AppAppearance.instance,
+      builder: (context, _) {
+        final current = AppAppearance.instance.style;
+        final cs = Theme.of(context).colorScheme;
+        return _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.style_rounded, size: 20),
+                  SizedBox(width: 10),
+                  Text('Phong cách giao diện',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(current.hint, style: const TextStyle(fontSize: 11)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final style in NeoStyle.values)
+                    NeoPressEffect(
+                      onTap: () => AppAppearance.instance.setStyle(style),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: neoRaised(context,
+                            radius: 999,
+                            color:
+                                style == current ? cs.primary : cs.surface),
+                        child: Text(
+                          style.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color:
+                                style == current ? cs.onPrimary : cs.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
