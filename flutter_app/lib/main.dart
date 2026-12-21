@@ -369,22 +369,22 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 final book = session.active
                     ? session.book
                     : _unfinishedBook(lib.books);
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                // Dock luôn nằm yên một chỗ; đĩa nhạc nhỏ nổi phía trên, góc phải.
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: FloatingBottomNavBar(
-                        selectedTab: _selectedTab,
-                        onSelectTab: (tab) {
-                          widget.studioController.stopAmbientPreview();
-                          setState(() => _selectedTab = tab);
-                        },
-                      ),
-                    ),
                     _VinylSlot(
                       book: book,
                       playing: session.active && session.controller!.isPlaying,
                       onTap: _openLibraryBookById,
+                    ),
+                    FloatingBottomNavBar(
+                      selectedTab: _selectedTab,
+                      onSelectTab: (tab) {
+                        widget.studioController.stopAmbientPreview();
+                        setState(() => _selectedTab = tab);
+                      },
                     ),
                   ],
                 );
@@ -398,7 +398,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
   }
 }
 
-/// Chỗ đĩa than cạnh dock: dock co dần và đĩa phóng ra, không bật ra đột ngột.
+/// Chỗ đĩa than phía trên dock: đĩa phóng ra dần, dock không bị đẩy đi.
 class _VinylSlot extends StatefulWidget {
   const _VinylSlot({
     required this.book,
@@ -451,24 +451,26 @@ class _VinylSlotState extends State<_VinylSlot>
         if (book == null || _anim.isDismissed) return const SizedBox.shrink();
         final t = _anim.value;
         return Align(
-          alignment: Alignment.bottomLeft,
-          widthFactor: Curves.easeInOutCubic.transform(t),
-          heightFactor: 1,
-          child: SafeArea(
-            top: false,
-            left: false,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 14, bottom: 13.5),
-              child: Opacity(
-                opacity: t,
-                child: Transform.scale(
-                  scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
-                  // Đĩa quay liên tục, tách lớp để không vẽ lại cả màn hình.
-                  child: RepaintBoundary(
-                    child: VinylAudioDisc(
-                      book: book,
-                      playing: widget.playing,
-                      onTap: () => widget.onTap(book.id),
+          alignment: Alignment.bottomRight,
+          widthFactor: 1,
+          heightFactor: Curves.easeInOutCubic.transform(t),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 26, bottom: 2),
+            child: Opacity(
+              opacity: t,
+              child: Transform.scale(
+                scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
+                // Đĩa thu nhỏ (40px), tách lớp để không vẽ lại cả màn hình.
+                child: RepaintBoundary(
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: FittedBox(
+                      child: VinylAudioDisc(
+                        book: book,
+                        playing: widget.playing,
+                        onTap: () => widget.onTap(book.id),
+                      ),
                     ),
                   ),
                 ),

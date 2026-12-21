@@ -121,25 +121,14 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                                 child: AnimatedScale(
                                   scale: _pressedTab == tab ? 0.94 : 1.0,
                                   duration: const Duration(milliseconds: 90),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      _buildIcon(tab, tint, selected),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        tab.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          height: 1.15,
-                                          fontWeight: selected
-                                              ? FontWeight.w800
-                                              : FontWeight.w600,
-                                          color: tint,
-                                        ),
-                                      ),
-                                    ],
+                                  // Chỉ hiện icon, không chữ (đọc màn hình vẫn nghe tên tab).
+                                  child: Semantics(
+                                    label: tab.label,
+                                    button: true,
+                                    selected: selected,
+                                    child: Center(
+                                      child: _buildIcon(tab, tint, selected),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -161,21 +150,21 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   Widget _buildIcon(AppMainTab tab, Color tint, bool selected) {
     switch (tab) {
       case AppMainTab.cleanbook:
-        return Icon(Icons.auto_awesome_rounded, size: 19, color: tint);
+        return Icon(Icons.auto_awesome_rounded, size: 25, color: tint);
       case AppMainTab.bookLibrary:
         return SizedBox(
-          width: 19,
-          height: 19,
+          width: 25,
+          height: 25,
           child: CustomPaint(
             painter: _StandingThreeBooksPainter(tint: tint, filled: selected),
           ),
         );
       case AppMainTab.studio:
-        return Icon(Icons.graphic_eq_rounded, size: 19, color: tint);
+        return Icon(Icons.headphones_rounded, size: 25, color: tint);
       case AppMainTab.macro:
-        return Icon(Icons.extension_rounded, size: 19, color: tint);
+        return Icon(Icons.menu_book_rounded, size: 25, color: tint);
       case AppMainTab.wde:
-        return Icon(Icons.public_rounded, size: 19, color: tint);
+        return Icon(Icons.shopping_basket_rounded, size: 25, color: tint);
     }
   }
 }
@@ -198,18 +187,23 @@ class _StandingThreeBooksPainter extends CustomPainter {
       ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
       ..strokeWidth = strokeW;
 
+    // Hai quyển đứng, quyển thứ ba nghiêng dựa vào quyển giữa.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.11, h * 0.18, w * 0.21, h * 0.68), corner),
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.08, h * 0.20, w * 0.20, h * 0.66), corner),
       paint,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.39, h * 0.12, w * 0.21, h * 0.74), corner),
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.34, h * 0.10, w * 0.20, h * 0.76), corner),
       paint,
     );
+    canvas.save();
+    canvas.translate(w * 0.72, h * 0.86);
+    canvas.rotate(-0.28);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.67, h * 0.22, w * 0.22, h * 0.64), corner),
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, -h * 0.66, w * 0.20, h * 0.66), corner),
       paint,
     );
+    canvas.restore();
 
     canvas.drawLine(
       Offset(w * 0.08, h * 0.91),
