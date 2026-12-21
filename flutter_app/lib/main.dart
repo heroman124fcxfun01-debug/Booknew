@@ -499,22 +499,29 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
   // Tab chưa mở thì chưa dựng, mở app nhanh và nhẹ hơn.
   final Set<int> _visited = {};
 
-  // Kiểu Lumia "turnstile": trang cũ lật nghiêng quanh mép trái rồi biến mất,
-  // trang mới lật vào từ mép đó. Nửa đầu hiện trang cũ, nửa sau hiện trang mới.
+  // Kiểu kéo rèm: sang mục bên phải thì trang mới kéo từ trên xuống, sang mục
+  // bên trái thì đẩy từ dưới lên; dừng lại có nảy nhẹ. Trang cũ mờ dần phía sau.
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
+    duration: const Duration(milliseconds: 420),
     value: 1,
   );
-  late int _from = widget.index;
+  int _from = 0;
+  double _dir = 1; // 1: kéo từ trên xuống, -1: đẩy từ dưới lên
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.index;
+  }
 
   @override
   void didUpdateWidget(_AnimatedTabStack old) {
     super.didUpdateWidget(old);
     if (old.index == widget.index) return;
-    // Đổi giữa chừng thì lật tiếp từ trang đang hiện.
-    _from = _anim.isCompleted || _anim.value >= 0.5 ? old.index : _from;
+    _from = old.index;
     _visited.add(_from);
+    _dir = widget.index > old.index ? 1 : -1;
     _anim.forward(from: 0);
   }
 
@@ -524,58 +531,69 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
     super.dispose();
   }
 
+  Widget _plain() => RepaintBoundary(
+        child: IndexedStack(
+          index: widget.index,
+          children: [
+            for (var i = 0; i < widget.children.length; i++)
+              _visited.contains(i) ? widget.children[i] : const SizedBox.shrink(),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     _visited.add(widget.index);
+    // Xong thì quay về cách dựng gọn, không giữ phép biến đổi nào.
+    if (_anim.isCompleted) return _plain();
+    final slide = CurvedAnimation(parent: _anim, curve: const _CurtainCurve());
+    final fadeOld = CurvedAnimation(
+        parent: _anim, curve: const Interval(0, 0.6, curve: Curves.easeIn));
+    final cur = widget.index;
+    // Trang mới nằm trên cùng; giữ nguyên key để trạng thái từng tab không mất.
+    final order = [
+      for (var i = 0; i < widget.children.length; i++)
+        if (i != cur) i,
+      cur,
+    ];
     return AnimatedBuilder(
       animation: _anim,
-      builder: (context, child) {
-        final t = _anim.value;
-        // Xong thì bỏ hẳn phép biến đổi: ma trận phối cảnh còn sót sẽ làm méo
-        // mọi hiệu ứng 3D bên trong (kệ sách 3D, thẻ bài).
-        if (_anim.isCompleted) {
-          return RepaintBoundary(
-            child: IndexedStack(
-              index: widget.index,
-              children: [
-                for (var i = 0; i < widget.children.length; i++)
-                  _visited.contains(i)
-                      ? widget.children[i]
-                      : const SizedBox.shrink(),
-              ],
-            ),
-          );
-        }
-        final outgoing = t < 0.5;
-        final shown = outgoing ? _from : widget.index;
-        // 0 → 1 trong mỗi nửa; trang cũ lật ra nhanh dần, trang mới chậm dần.
-        final p = outgoing
-            ? Curves.easeIn.transform(t * 2)
-            : Curves.easeOut.transform((t - 0.5) * 2);
-        final angle = outgoing ? p * 1.25 : (1 - p) * -1.25;
-        final m = Matrix4.identity()
-          ..setEntry(3, 2, 0.0011)
-          ..rotateY(angle);
-        return Opacity(
-          opacity: (1 - (outgoing ? p : 1 - p) * 0.9).clamp(0.0, 1.0),
-          child: Transform(
-            alignment: Alignment.centerLeft,
-            transform: m,
-            // Vẽ sẵn thành một lớp để chuyển tab chỉ việc lật lớp đó.
-            child: RepaintBoundary(
-              child: IndexedStack(
-                index: shown,
-                children: [
-                  for (var i = 0; i < widget.children.length; i++)
-                    _visited.contains(i)
-                        ? widget.children[i]
-                        : const SizedBox.shrink(),
-                ],
+      builder: (context, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final i in order)
+            KeyedSubtree(
+              key: ValueKey('tab$i'),
+              child: Offstage(
+                offstage: i != cur && i != _from,
+                child: !_visited.contains(i)
+                    ? const SizedBox.shrink()
+                    : i == cur
+                        ? FractionalTranslation(
+                            translation:
+                                Offset(0, -_dir * (1 - slide.value)),
+                            child: widget.children[i],
+                          )
+                        : Opacity(
+                            opacity: 1 - fadeOld.value,
+                            child: widget.children[i],
+                          ),
               ),
             ),
-          ),
-        );
-      },
+        ],
+      ),
     );
+  }
+}
+
+/// Đi tới nơi rồi nảy quá một chút (~4%) và về chỗ, như kéo rèm.
+class _CurtainCurve extends Curve {
+  const _CurtainCurve();
+
+  @override
+  double transformInternal(double t) {
+    const s = 0.55;
+    t -= 1.0;
+    return t * t * ((s + 1) * t + s) + 1.0;
   }
 }
