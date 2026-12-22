@@ -13,7 +13,18 @@ Future<void> showReaderAppearanceSheet({
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (ctx) {
+    builder: (ctx) => readerAppearanceBody(ctx,
+        settings: settings, onChanged: onChanged),
+  );
+}
+
+/// Nội dung cài đặt hiển thị (dùng riêng hoặc trong bảng cài đặt gộp).
+Widget readerAppearanceBody(
+  BuildContext ctx, {
+  required AdvancedReaderSettings settings,
+  required ValueChanged<AdvancedReaderSettings> onChanged,
+  double fraction = 0.5,
+}) {
       var local = settings;
       return StatefulBuilder(
         builder: (ctx, setS) {
@@ -35,9 +46,9 @@ Future<void> showReaderAppearanceSheet({
               );
 
           return DraggableScrollableSheet(
-            initialChildSize: 0.5,
-            minChildSize: 0.3,
-            maxChildSize: 0.5,
+            initialChildSize: fraction,
+            minChildSize: fraction * 0.6,
+            maxChildSize: fraction,
             expand: false,
             builder: (_, scrollCtrl) => Column(
               children: [
@@ -310,6 +321,4 @@ Future<void> showReaderAppearanceSheet({
           );
         },
       );
-    },
-  );
-}
+    }

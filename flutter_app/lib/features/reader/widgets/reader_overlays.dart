@@ -22,3 +22,4 @@ part 'reader_search_sheet.dart';
 part 'reader_toc_sheet.dart';
 part 'reader_appearance_sheet.dart';
 part 'reader_audio_sheet.dart';
+part 'reader_settings_sheet.dart';

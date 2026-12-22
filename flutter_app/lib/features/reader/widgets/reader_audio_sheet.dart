@@ -8,18 +8,35 @@ Future<void> showReaderAudioSettingsSheet({
   required List<LibraryChapterContent> chapters,
   required ValueChanged<AdvancedReaderSettings> onChanged,
 }) {
-  final wordCtrl = TextEditingController();
-  final spokenCtrl = TextEditingController();
-  bool isGlobalRule = true;
-  bool showAdvanced = false;
-
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (ctx) {
+    builder: (ctx) => readerAudioBody(ctx,
+        settings: settings,
+        audioController: audioController,
+        chapters: chapters,
+        onChanged: onChanged),
+  );
+}
+
+/// Nội dung cài đặt nghe sách (dùng riêng hoặc trong bảng cài đặt gộp).
+Widget readerAudioBody(
+  BuildContext ctx, {
+  required AdvancedReaderSettings settings,
+  required ReaderAudioController audioController,
+  required List<LibraryChapterContent> chapters,
+  required ValueChanged<AdvancedReaderSettings> onChanged,
+  double fraction = 0.5,
+}) {
+  final wordCtrl = TextEditingController();
+  final spokenCtrl = TextEditingController();
+  bool isGlobalRule = true;
+  bool showAdvanced = false;
+
+
       var local = settings;
       return StatefulBuilder(
         builder: (ctx, setS) {
@@ -40,9 +57,9 @@ Future<void> showReaderAudioSettingsSheet({
               padding: EdgeInsets.only(
                   bottom: MediaQuery.of(ctx).viewInsets.bottom),
               child: DraggableScrollableSheet(
-              initialChildSize: 0.5,
-              minChildSize: 0.3,
-              maxChildSize: 0.5,
+              initialChildSize: fraction,
+              minChildSize: fraction * 0.6,
+              maxChildSize: fraction,
               expand: false,
               builder: (_, scrollCtrl) => Column(
                 children: [
@@ -263,9 +280,7 @@ Future<void> showReaderAudioSettingsSheet({
           );
         },
       );
-    },
-  );
-}
+    }
 
 /// Một danh sách duy nhất: nhạc nền có sẵn rồi tới nhạc tự nhập.
 class _AmbientPicker extends StatelessWidget {

@@ -1297,24 +1297,15 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                         },
                       ),
                     (
-                      Icons.record_voice_over_rounded,
-                      'Giọng đọc & âm thanh',
-                      () => showReaderAudioSettingsSheet(
+                      Icons.menu_book_rounded,
+                      'Cài đặt đọc sách',
+                      () => showReaderSettingsSheet(
                             context: context,
                             settings: _settings,
                             audioController: _audioController,
                             chapters: _chapters,
                             onChanged: _updateSettings,
                           ).then((_) => _loadVoiceName()),
-                    ),
-                    (
-                      Icons.visibility_rounded,
-                      'Giao diện đọc',
-                      () => showReaderAppearanceSheet(
-                            context: context,
-                            settings: _settings,
-                            onChanged: _updateSettings,
-                          ),
                     ),
                     (
                       Icons.menu_rounded,
