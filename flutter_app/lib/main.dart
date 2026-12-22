@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import 'features/cleanbook/state/cleanbook_controller.dart';
 import 'features/library/models/library_models.dart';
 import 'features/library/screens/book_library_screen.dart';
 import 'features/library/state/library_controller.dart';
+import 'features/library/widgets/library_book_cover.dart';
 import 'features/reader/screens/book_reader_screen.dart';
 import 'features/extensions/screens/ext_hub_screen.dart';
 import 'core/services/reading_stats.dart';
@@ -261,8 +261,6 @@ class BooknewHomeShell extends StatefulWidget {
 class _BooknewHomeShellState extends State<BooknewHomeShell> {
   AppMainTab _selectedTab = AppMainTab.bookLibrary;
 
-  bool _playerHidden = false;
-
   void _openLibraryBookById(String? bookId, {bool listen = false}) {
     setState(() => _selectedTab = AppMainTab.bookLibrary);
     if (bookId == null) return;
@@ -379,42 +377,40 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                   heightFactor: 1,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 362),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _VinylSlot(
-                          book: book,
-                          playing:
-                              session.active && session.controller!.isPlaying,
-                          hidden: _playerHidden,
-                          onHide: () => setState(() => _playerHidden = true),
-                          onShow: () => setState(() => _playerHidden = false),
-                          onTap: _openLibraryBookById,
-                          onToggle: () {
-                            if (session.active) {
-                              session.controller!.togglePlayPause();
-                            } else if (book != null) {
-                              _openLibraryBookById(book.id);
-                            }
-                          },
-                          onRead: () {
-                            if (book != null) _openLibraryBookById(book.id);
-                          },
-                          onListen: () {
-                            if (session.active) {
-                              session.controller!.togglePlayPause();
-                            } else if (book != null) {
-                              _openLibraryBookById(book.id, listen: true);
-                            }
-                          },
+                        // Dock nằm giữa; có sách thì co sang trái nhường chỗ
+                        // cho hình tròn bìa sách ở bên phải.
+                        Expanded(
+                          child: FloatingBottomNavBar(
+                            selectedTab: _selectedTab,
+                            onSelectTab: (tab) {
+                              widget.studioController.stopAmbientPreview();
+                              setState(() => _selectedTab = tab);
+                            },
+                          ),
                         ),
-                        FloatingBottomNavBar(
-                          selectedTab: _selectedTab,
-                          onSelectTab: (tab) {
-                            widget.studioController.stopAmbientPreview();
-                            setState(() => _selectedTab = tab);
-                          },
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.centerRight,
+                          child: book == null
+                              ? const SizedBox(width: 0, height: 0)
+                              : _BookDisc(
+                                  book: book,
+                                  playing: session.active &&
+                                      session.controller!.isPlaying,
+                                  onOpen: () => _openLibraryBookById(book.id),
+                                  onListen: () {
+                                    if (session.active) {
+                                      session.controller!.togglePlayPause();
+                                    } else {
+                                      _openLibraryBookById(book.id,
+                                          listen: true);
+                                    }
+                                  },
+                                ),
                         ),
                       ],
                     ),
@@ -430,182 +426,88 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
   }
 }
 
-/// Chỗ đĩa than phía trên dock: đĩa phóng ra dần, dock không bị đẩy đi.
-class _VinylSlot extends StatefulWidget {
-  const _VinylSlot({
+/// Hình tròn bìa sách bên phải dock, cao bằng dock; góc có biểu tượng tai
+/// nghe (bấm để nghe / dừng). Bấm vào hình tròn để mở sách.
+class _BookDisc extends StatelessWidget {
+  const _BookDisc({
     required this.book,
     required this.playing,
-    required this.onTap,
-    required this.onToggle,
-    required this.hidden,
-    required this.onHide,
-    required this.onShow,
-    required this.onRead,
+    required this.onOpen,
     required this.onListen,
   });
 
-  final LibraryBook? book;
+  final LibraryBook book;
   final bool playing;
-  final bool hidden;
-  final ValueChanged<String> onTap;
-  final VoidCallback onToggle;
-  final VoidCallback onHide;
-  final VoidCallback onShow;
-  final VoidCallback onRead;
+  final VoidCallback onOpen;
   final VoidCallback onListen;
 
   @override
-  State<_VinylSlot> createState() => _VinylSlotState();
-}
-
-class _VinylSlotState extends State<_VinylSlot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-    reverseDuration: const Duration(milliseconds: 180),
-    value: widget.book == null ? 0 : 1,
-  );
-  // Giữ cuốn cuối để đĩa còn hình trong lúc thu vào.
-  late LibraryBook? _book = widget.book;
-
-  @override
-  void didUpdateWidget(_VinylSlot old) {
-    super.didUpdateWidget(old);
-    if (widget.book != null) {
-      _book = widget.book;
-      _anim.forward();
-    } else {
-      _anim.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, _) {
-        final book = _book;
-        if (book == null || _anim.isDismissed) return const SizedBox.shrink();
-        final t = _anim.value;
-        return Align(
-          alignment: Alignment.bottomCenter,
-          heightFactor: Curves.easeInOutCubic.transform(t),
-          child: Opacity(
-            opacity: t,
-            child: Transform.translate(
-              offset: Offset(0, (1 - t) * 10),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 0),
-                child: Center(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    switchInCurve: Curves.easeOutBack,
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: ScaleTransition(scale: anim, child: child),
+    final scheme = Theme.of(context).colorScheme;
+    // Cùng khung đệm với dock để hai bên thẳng hàng.
+    return SafeArea(
+      top: false,
+      left: false,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 16, bottom: 11.5),
+        child: SizedBox(
+          width: 50 + 6,
+          height: 50 + 6,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                top: 6,
+                child: GestureDetector(
+                  onTap: onOpen,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    width: 50,
+                    height: 50,
+                    decoration: neoRaised(context, radius: 99),
+                    child: ClipOval(
+                      child: LibraryBookCoverThumbnail(
+                        title: book.title,
+                        author: book.author,
+                        coverPath: book.coverPath,
+                        coverTemplateKey: book.coverTemplateKey,
+                        coverAccentArgb: book.coverAccentArgb,
+                        width: 50,
+                        height: 50,
+                        cornerRadius: 0,
+                      ),
                     ),
-                    child: widget.hidden
-                        ? _showArrow(context)
-                        : _pill(context, book),
                   ),
                 ),
               ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// Mũi tên nhỏ giữa dock: bấm để viên thuốc hiện lại.
-  Widget _showArrow(BuildContext context) {
-    return GestureDetector(
-      key: const ValueKey('show'),
-      onTap: widget.onShow,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 38,
-        height: 20,
-        margin: const EdgeInsets.only(bottom: 2),
-        decoration: neoRaised(context, radius: 99),
-        child: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
-      ),
-    );
-  }
-
-  Widget _pill(BuildContext context, LibraryBook book) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget small(String label, VoidCallback onTap) => GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            height: 19,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.onSurface,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.surface)),
-          ),
-        );
-    return Container(
-      key: const ValueKey('pill'),
-      height: 25,
-      constraints: const BoxConstraints(maxWidth: 250),
-      padding: const EdgeInsets.only(left: 3, right: 4),
-      decoration: neoRaised(context, radius: 99),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Mũi tên nhỏ ngoài cùng bên trái: ẩn viên thuốc đi.
-          GestureDetector(
-            onTap: widget.onHide,
-            behavior: HitTestBehavior.opaque,
-            child: const SizedBox(
-              width: 22,
-              height: 25,
-              child: Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-            ),
-          ),
-          Flexible(
-            child: GestureDetector(
-              onTap: () => widget.onTap(book.id),
-              behavior: HitTestBehavior.opaque,
-              child: _MarqueeText(
-                text: book.title,
-                running: widget.playing,
-                style: const TextStyle(
-                    fontSize: 11, height: 1.1, fontWeight: FontWeight.w800),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: GestureDetector(
+                  onTap: onListen,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.surface, width: 1.6),
+                    ),
+                    child: Icon(
+                      playing
+                          ? Icons.pause_rounded
+                          : Icons.headphones_rounded,
+                      size: 13,
+                      color: scheme.surface,
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 7),
-          if (widget.playing)
-            // Đang nghe: sóng chạy, bấm để dừng.
-            GestureDetector(
-              onTap: widget.onToggle,
-              behavior: HitTestBehavior.opaque,
-              child: const _MiniWave(playing: true),
-            )
-          else ...[
-            small('Đọc', widget.onRead),
-            const SizedBox(width: 4),
-            small('Nghe', widget.onListen),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -716,180 +618,4 @@ class _CurtainCurve extends Curve {
     t -= 1.0;
     return t * t * ((s + 1) * t + s) + 1.0;
   }
-}
-
-
-/// Chữ dài chạy ngang trong khung ngắn (chỉ chạy khi đang phát); đứng yên thì
-/// hiện phần đầu tên, cắt gọn khoảng 3-4 chữ.
-class _MarqueeText extends StatefulWidget {
-  const _MarqueeText(
-      {required this.text, required this.running, required this.style});
-
-  final String text;
-  final bool running;
-  final TextStyle style;
-
-  @override
-  State<_MarqueeText> createState() => _MarqueeTextState();
-}
-
-class _MarqueeTextState extends State<_MarqueeText>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(seconds: 8));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.running) _c.repeat();
-  }
-
-  @override
-  void didUpdateWidget(_MarqueeText old) {
-    super.didUpdateWidget(old);
-    if (widget.running && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!widget.running && _c.isAnimating) {
-      _c.stop();
-      _c.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: widget.text, style: widget.style),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final full = painter.width;
-    return LayoutBuilder(
-      builder: (context, box) {
-        // Khung rộng tối đa ~110px (khoảng 3-4 chữ).
-        final w = math.min(full, math.min(110.0, box.maxWidth));
-        if (!widget.running || full <= w + 1) {
-          return SizedBox(
-            width: w,
-            child: Text(widget.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: widget.style),
-          );
-        }
-        final gap = 28.0;
-        return SizedBox(
-          width: w,
-          child: ClipRect(
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) => OverflowBox(
-                alignment: Alignment.centerLeft,
-                maxWidth: double.infinity,
-                child: Transform.translate(
-                  offset: Offset(-(full + gap) * _c.value, 0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(widget.text, maxLines: 1, style: widget.style),
-                      SizedBox(width: gap),
-                      Text(widget.text, maxLines: 1, style: widget.style),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Đường thẳng nhỏ với vài vạch sóng nhạc nhún phía trên.
-class _MiniWave extends StatefulWidget {
-  const _MiniWave({required this.playing});
-
-  final bool playing;
-
-  @override
-  State<_MiniWave> createState() => _MiniWaveState();
-}
-
-class _MiniWaveState extends State<_MiniWave>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1100));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.playing) _c.repeat();
-  }
-
-  @override
-  void didUpdateWidget(_MiniWave old) {
-    super.didUpdateWidget(old);
-    if (widget.playing && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!widget.playing && _c.isAnimating) {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => CustomPaint(
-          size: const Size(40, 17),
-          painter: _MiniWavePainter(_c.value, widget.playing, color),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniWavePainter extends CustomPainter {
-  _MiniWavePainter(this.t, this.playing, this.color);
-
-  final double t;
-  final bool playing;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final base = size.height - 1.5;
-    final paint = Paint()
-      ..color = color
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2;
-    const bars = 7;
-    final step = size.width / bars;
-    for (var i = 0; i < bars; i++) {
-      final phase = t * 2 * math.pi + i * 0.9;
-      final h = playing
-          ? 3 + (size.height - 6) * (0.5 + 0.5 * math.sin(phase)).abs()
-          : 3.0;
-      final x = step * (i + 0.5);
-      canvas.drawLine(Offset(x, base - 3), Offset(x, base - 3 - h + 3), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MiniWavePainter old) =>
-      old.t != t || old.playing != playing || old.color != color;
 }
