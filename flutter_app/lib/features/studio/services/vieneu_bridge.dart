@@ -736,12 +736,25 @@ class VieNeuBridge {
 
     Timer? ticker;
     var stopped = false;
+    // Tầng phát đứng (máy ngắt âm thanh, mất focus...) thì lệnh ghi bị chặn
+    // mãi và nút vẫn báo đang phát: có dữ liệu chờ mà đầu phát đứng im lâu
+    // thì báo lỗi để app tự đọc lại.
+    final stall = Completer<void>();
+    var lastHead = -1;
+    var lastMoved = DateTime.now();
     Future<void> poll() async {
       if (asking || playing.isEmpty) return;
       asking = true;
       try {
         final head = await position();
         if (generation != _generation) return;
+        if (head != lastHead || written - head < 2400) {
+          lastHead = head;
+          lastMoved = DateTime.now();
+        } else if (!stall.isCompleted &&
+            DateTime.now().difference(lastMoved).inSeconds >= 6) {
+          stall.complete();
+        }
         while (playing.length > 1 && head >= playing[1].from) {
           playing.removeAt(0);
         }
@@ -791,9 +804,10 @@ class VieNeuBridge {
         await _changed();
       }
       while (generation == _generation) {
+        if (stall.isCompleted) break;
         if (ready.isEmpty) {
           if (finished()) break;
-          await _changed();
+          await Future.any([_changed(), stall.future]);
           continue;
         }
         final clip = ready.removeFirst();
@@ -816,12 +830,20 @@ class VieNeuBridge {
             inFlight.isNotEmpty &&
             generation == _generation) {
           final oldest = inFlight.removeFirst();
-          await oldest.done;
+          await Future.any([oldest.done, stall.future]);
+          if (stall.isCompleted) break;
           inFlightSeconds -= oldest.seconds;
         }
+        if (stall.isCompleted) break;
+      }
+      if (stall.isCompleted) {
+        throw TimeoutException('Âm thanh bị đứng');
       }
       for (final w in inFlight) {
-        await w.done;
+        await Future.any([w.done, stall.future]);
+        if (stall.isCompleted) {
+          throw TimeoutException('Âm thanh bị đứng');
+        }
       }
       // Đợi phát nốt đuôi âm thanh.
       var last = -1;

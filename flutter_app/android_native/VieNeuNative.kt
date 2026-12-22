@@ -559,8 +559,14 @@ class VieNeuNative(dir: String, threads: Int = 2) {
                 old.flush()
             } catch (_: Throwable) {
             }
-            // Đợi lệnh ghi đang dở thoát ra rồi mới giải phóng.
-            writer.execute { old.release() }
+            // Giải phóng ở luồng riêng: lệnh ghi đang bị chặn (tầng phát đứng) sẽ
+            // thoát ra, không kẹt hàng đợi ghi.
+            Thread {
+                try {
+                    old.release()
+                } catch (_: Throwable) {
+                }
+            }.start()
         }
         //endregion [KOTLIN-IOS-4]
     }
