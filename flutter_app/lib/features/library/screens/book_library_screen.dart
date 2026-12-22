@@ -186,6 +186,8 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
         normalizeVietnameseQuery(book.sourceType).contains(normalizedQuery);
   }
 
+  LibraryBookCallbacks? _lastCallbacks;
+
   void _openBookReader(LibraryBook book) {
     Navigator.of(context).push(
       BookDetailRoute<void>(
@@ -193,6 +195,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           book: book,
           libraryController: widget.controller,
           cleanbookController: widget.cleanbookController,
+          callbacks: _lastCallbacks,
         ),
       ),
     );
@@ -384,6 +387,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               isInsideCollection ? 'Gỡ khỏi bộ sưu tập' : 'Xóa khỏi thư viện',
         );
 
+        _lastCallbacks = callbacks;
         return Stack(
           children: [
             SafeArea(

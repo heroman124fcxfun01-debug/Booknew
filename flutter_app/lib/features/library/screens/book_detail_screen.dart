@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/entrance_animations.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
@@ -10,38 +9,51 @@ import '../../settings/widgets/reading_surface.dart';
 import '../models/library_models.dart';
 import '../state/library_controller.dart';
 import '../widgets/library_book_cover.dart';
+import '../widgets/library_view_modes.dart';
 
-/// Trang giới thiệu sách: bấm một cuốn trong thư viện thì hiện ra đây trước,
-/// có bìa, thể loại, tiến độ, vài dòng đầu sách và nút Đọc / Nghe.
+/// Hộp giới thiệu sách (popup nửa màn hình, vẫn thấy app phía sau): bấm một
+/// cuốn trong thư viện thì hiện ra đây, có tiến độ, vài dòng đầu sách và nút
+/// Đọc / Nghe (ngay hoặc tiếp).
 class BookDetailScreen extends StatefulWidget {
   const BookDetailScreen({
     super.key,
     required this.book,
     required this.libraryController,
     this.cleanbookController,
+    this.callbacks,
   });
 
   final LibraryBook book;
   final LibraryController libraryController;
   final CleanbookController? cleanbookController;
 
+  /// Có thì hiện nút ba chấm (cài đặt riêng từng cuốn) cạnh tên sách.
+  final LibraryBookCallbacks? callbacks;
+
   @override
   State<BookDetailScreen> createState() => _BookDetailScreenState();
 }
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
+  /// Tốc độ nghe ước lượng (ký tự mỗi giây) để tính thời gian dự kiến.
+  static const double _charsPerSecond = 14;
+
   String? _excerpt;
   int _chapters = 0;
+  int _totalChars = 0;
+  int _heardChars = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadExcerpt();
+    _load();
   }
 
-  Future<void> _loadExcerpt() async {
-    String text = '';
+  Future<void> _load() async {
+    var text = '';
     var total = widget.book.chapterCount;
+    var totalChars = 0;
+    var heardChars = 0;
     try {
       if (!widget.book.isComic && !widget.book.isNativePdf) {
         final chapters =
@@ -54,11 +66,21 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             if (t.isEmpty) continue;
             if (buf.isNotEmpty) buf.write(' ');
             buf.write(t);
-            if (buf.length >= 420) break;
+            if (buf.length >= 560) break;
           }
           text = buf.toString();
-          if (text.length > 420) {
-            text = '${text.substring(0, 420).trimRight()}…';
+          if (text.length > 560) {
+            text = '${text.substring(0, 560).trimRight()}…';
+          }
+          final at = widget.book.lastChapterIndex;
+          final para = widget.book.lastParagraphIndex;
+          for (var i = 0; i < chapters.length; i++) {
+            final paras = chapters[i].paragraphs;
+            for (var j = 0; j < paras.length; j++) {
+              final n = paras[j].length;
+              totalChars += n;
+              if (i < at || (i == at && j < para)) heardChars += n;
+            }
           }
         }
       }
@@ -67,6 +89,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     setState(() {
       _excerpt = text;
       _chapters = total;
+      _totalChars = totalChars;
+      _heardChars = heardChars;
     });
   }
 
@@ -75,8 +99,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       widget.book.lastChapterIndex > 0 ||
       widget.book.lastParagraphIndex > 0;
 
+  static String _duration(double seconds) {
+    final minutes = (seconds / 60).round();
+    if (minutes < 60) return '$minutes phút';
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    return m == 0 ? '$h giờ' : '$h giờ $m phút';
+  }
+
   void _open({required bool listen}) {
-    Navigator.of(context).push(
+    // Đóng hộp rồi mở sách, để thoát sách là về thẳng thư viện.
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(
       ReadingPageRoute<void>(
         builder: (_) => AdvancedBookReaderScreen(
           book: widget.book,
@@ -99,242 +134,210 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       if (book.author.trim().isNotEmpty) book.author.trim(),
       if (genre.isNotEmpty) genre,
     ].join(' · ');
-    final pct = book.progressPercent;
     final total = _chapters > 0 ? _chapters : book.chapterCount;
-    final chapterNow = (book.lastChapterIndex + 1).clamp(1, total > 0 ? total : 1);
+    final chapterNow =
+        (book.lastChapterIndex + 1).clamp(1, total > 0 ? total : 1);
+    final pct = book.progressPercent;
+    final muted = cs.onSurfaceVariant;
 
-    Widget card(Widget child) => Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: neoRaised(context, radius: 18),
-          child: child,
-        );
+    final listenLine = (canListen && _totalChars > 0)
+        ? 'Đã nghe ${_duration(_heardChars / _charsPerSecond)}'
+            ' / dự kiến ${_duration(_totalChars / _charsPerSecond)}'
+        : null;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: NeoDropletButton(
-                  icon: Icons.arrow_back_ios_new_rounded,
-                  size: 44,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+    return Material(
+      type: MaterialType.transparency,
+      // Chạm ra ngoài hộp thì đóng.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              decoration: neoRaised(context, radius: 18),
+              child: GestureDetector(
+                onTap: () {},
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Bìa bay lên giữa màn hình trước, thông tin hiện ra sau.
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 560),
-                    curve: Curves.easeOutBack,
-                    builder: (context, t, child) => Opacity(
-                      opacity: (t * 2.5).clamp(0.0, 1.0),
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - t) * 220),
-                        child: Transform.scale(
-                            scale: 0.5 + 0.5 * t, child: child),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LibraryBookCoverThumbnail(
+                        title: book.title,
+                        author: book.author,
+                        coverPath: book.coverPath,
+                        coverTemplateKey: book.coverTemplateKey,
+                        coverAccentArgb: book.coverAccentArgb,
+                        width: 48,
+                        height: 68,
+                        cornerRadius: 4,
                       ),
-                    ),
-                    child: Center(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: const [
-                            BoxShadow(
-                                color: Color(0x40000000),
-                                blurRadius: 18,
-                                offset: Offset(0, 8)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(book.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 16.5,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w900)),
+                            if (meta.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(meta,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: muted)),
+                            ],
                           ],
                         ),
-                        child: LibraryBookCoverThumbnail(
-                          title: book.title,
-                          author: book.author,
-                          coverPath: book.coverPath,
-                          coverTemplateKey: book.coverTemplateKey,
-                          coverAccentArgb: book.coverAccentArgb,
-                          width: 170,
-                          height: 244,
-                          cornerRadius: 10,
+                      ),
+                      if (widget.callbacks != null)
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => showLibraryBookActionSheet(
+                              context, book, widget.callbacks!),
+                          child: const Padding(
+                            padding: EdgeInsets.fromLTRB(8, 0, 0, 8),
+                            child: Icon(Icons.more_vert_rounded, size: 22),
+                          ),
                         ),
-                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  // Tiến độ: một thanh dài mảnh, số chương hai đầu (không khung).
+                  Row(
+                    children: [
+                      Text(
+                          _started
+                              ? 'Chương $chapterNow'
+                              : 'Chưa đọc',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: muted)),
+                      const Spacer(),
+                      Text(
+                          total > 0
+                              ? (_started ? '$pct% · $total chương' : '$total chương')
+                              : '',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRect(
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      value: _started ? pct / 100 : 0,
+                      backgroundColor: cs.onSurface.withValues(alpha: 0.14),
+                      color: neo.accentBlue,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  StaggerIn(
-                    index: 0,
-                    delay: const Duration(milliseconds: 420),
-                    child: Column(
-                      children: [
-                        Text(book.title,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 21, fontWeight: FontWeight.w900)),
-                        if (meta.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(meta,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: cs.onSurfaceVariant)),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  StaggerIn(
-                    index: 0,
-                    delay: const Duration(milliseconds: 540),
-                    child: card(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('TIẾN ĐỘ ĐỌC',
-                              style: TextStyle(
-                                  fontSize: 10.5,
-                                  letterSpacing: 1.1,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onSurfaceVariant)),
-                          const SizedBox(height: 4),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(_started ? '$pct%' : 'Chưa đọc',
-                                  style: const TextStyle(
-                                      fontSize: 26, fontWeight: FontWeight.w900)),
-                              const Spacer(),
-                              if (total > 0)
-                                Text(
-                                    _started
-                                        ? 'Chương $chapterNow / $total'
-                                        : '$total chương',
-                                    style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: cs.onSurfaceVariant)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: LinearProgressIndicator(
-                              minHeight: 6,
-                              value: _started ? pct / 100 : 0,
-                              backgroundColor:
-                                  cs.onSurface.withValues(alpha: 0.12),
-                              color: BooknewColors.cobaltBlue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  StaggerIn(
-                    index: 0,
-                    delay: const Duration(milliseconds: 660),
-                    child: card(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('NỘI DUNG',
-                              style: TextStyle(
-                                  fontSize: 10.5,
-                                  letterSpacing: 1.1,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onSurfaceVariant)),
-                          const SizedBox(height: 6),
-                          if (genre.isNotEmpty)
-                            Text('Thể loại: $genre',
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w800)),
-                          if (genre.isNotEmpty) const SizedBox(height: 4),
-                          Text(
-                            _excerpt == null
-                                ? 'Đang đọc vài dòng đầu…'
-                                : _excerpt!.isEmpty
-                                    ? (book.isComic
-                                        ? 'Truyện tranh, mở ra để xem.'
-                                        : 'Chưa có đoạn văn nào để giới thiệu.')
-                                    : _excerpt!,
-                            style: TextStyle(
-                                fontSize: 13,
-                                height: 1.5,
-                                fontStyle: FontStyle.italic,
-                                color: neo.isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF3F3A34)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            StaggerIn(
-              index: 0,
-              delay: const Duration(milliseconds: 780),
-              child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: NeoPrimaryButton(
-                      text: _started ? 'Đọc tiếp' : 'Đọc ngay',
-                      height: 48,
-                      leadingIcon: const Icon(Icons.menu_book_rounded,
-                          size: 18, color: Colors.white),
-                      onTap: () => _open(listen: false),
-                    ),
-                  ),
-                  if (canListen) ...[
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: NeoPrimaryButton(
-                        text: _started ? 'Nghe tiếp' : 'Nghe ngay',
-                        height: 48,
-                        color: BooknewColors.coralRed,
-                        leadingIcon: const Icon(Icons.headphones_rounded,
-                            size: 18, color: Colors.white),
-                        onTap: () => _open(listen: true),
-                      ),
-                    ),
+                  if (listenLine != null) ...[
+                    const SizedBox(height: 5),
+                    Text(listenLine,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: muted)),
                   ],
+                  const SizedBox(height: 12),
+                  Text(
+                    _excerpt == null
+                        ? 'Đang đọc vài dòng đầu…'
+                        : _excerpt!.isEmpty
+                            ? (book.isComic
+                                ? 'Truyện tranh, mở ra để xem.'
+                                : 'Chưa có đoạn văn nào để giới thiệu.')
+                            : _excerpt!,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        fontStyle: FontStyle.italic,
+                        color:
+                            neo.isDark ? Colors.white70 : const Color(0xFF3F3A34)),
+                  ),
+                  const SizedBox(height: 16),
+                  // Hai nút xếp dọc, giữa hộp.
+                  Center(
+                    child: SizedBox(
+                      width: 220,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          NeoPrimaryButton(
+                            text: _started ? 'Đọc tiếp' : 'Đọc ngay',
+                            height: 44,
+                            leadingIcon: const Icon(Icons.menu_book_rounded,
+                                size: 18, color: Colors.white),
+                            onTap: () => _open(listen: false),
+                          ),
+                          if (canListen) ...[
+                            const SizedBox(height: 9),
+                            NeoPrimaryButton(
+                              text: _started ? 'Nghe tiếp' : 'Nghe ngay',
+                              height: 44,
+                              color: BooknewColors.coralRed,
+                              leadingIcon: const Icon(Icons.headphones_rounded,
+                                  size: 18, color: Colors.white),
+                              onTap: () => _open(listen: true),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
+              ),
             ),
-            ),
-          ],
+          ),
+        ),
         ),
       ),
     );
   }
 }
 
-/// Trang giới thiệu hiện bằng mờ dần để bìa bay lên là điểm nhấn.
+/// Hộp nổi lên giữa màn hình, nền sau mờ tối nhẹ vẫn thấy giao diện app.
 class BookDetailRoute<T> extends PageRouteBuilder<T> {
   BookDetailRoute({required WidgetBuilder builder})
       : super(
-          transitionDuration: const Duration(milliseconds: 220),
-          reverseTransitionDuration: const Duration(milliseconds: 200),
-          opaque: true,
-          pageBuilder: (context, _, __) => Theme(
-            // Nền đặc để không lộ thư viện phía sau.
-            data: BooknewTheme.of(Theme.of(context).brightness, solid: true),
-            child: Builder(builder: builder),
-          ),
-          transitionsBuilder: (context, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
+          opaque: false,
+          barrierDismissible: true,
+          barrierColor: const Color(0x73000000),
+          barrierLabel: 'Đóng',
+          transitionDuration: const Duration(milliseconds: 240),
+          reverseTransitionDuration: const Duration(milliseconds: 180),
+          pageBuilder: (context, _, __) => builder(context),
+          transitionsBuilder: (context, animation, _, child) {
+            final t = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutBack,
+                reverseCurve: Curves.easeIn);
+            return FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.88, end: 1).animate(t),
+                child: child,
+              ),
+            );
+          },
         );
 }

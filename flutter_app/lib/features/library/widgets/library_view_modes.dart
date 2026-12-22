@@ -116,6 +116,11 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
   }
 }
 
+/// Menu thao tác của một cuốn (dùng lại ở trang giới thiệu sách).
+void showLibraryBookActionSheet(BuildContext context, LibraryBook book,
+        LibraryBookCallbacks callbacks) =>
+    _showBookActionSheet(context, book, callbacks);
+
 void _showBookActionSheet(
   BuildContext context,
   LibraryBook book,
