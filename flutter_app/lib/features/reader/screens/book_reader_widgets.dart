@@ -120,30 +120,15 @@ class _PageScrubberState extends State<_PageScrubber> {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                               ),
-                              Container(
-                                height: 4,
+                              // Chỉ một đường xanh chạy tới vị trí hiện tại; giữ
+                              // lâu để kéo thì dày lên một chút.
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                height: held ? 6 : 4,
                                 width: _thumb / 2 + span * frac,
                                 decoration: BoxDecoration(
-                                  color: BooknewColors.cobaltBlue
-                                      .withValues(alpha: 0.75),
+                                  color: BooknewColors.cobaltBlue,
                                   borderRadius: BorderRadius.circular(99),
-                                ),
-                              ),
-                              // Con trỏ: một vạch đỏ thẳng đứng, mặc định ở đầu.
-                              Positioned(
-                                left: span * frac,
-                                child: AnimatedScale(
-                                  scale: held ? 1.25 : 1,
-                                  duration: const Duration(milliseconds: 160),
-                                  curve: Curves.easeOutBack,
-                                  child: Container(
-                                    width: _thumb,
-                                    height: 19,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE53935),
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                  ),
                                 ),
                               ),
                             ],
