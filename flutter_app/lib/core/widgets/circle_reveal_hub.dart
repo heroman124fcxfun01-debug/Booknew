@@ -75,8 +75,8 @@ class _CircleRevealHubState extends State<CircleRevealHub>
       onTap: () => _toggle(i),
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(context.neo.r(99)),
@@ -89,11 +89,14 @@ class _CircleRevealHubState extends State<CircleRevealHub>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.swap_horiz_rounded, size: 17),
+            const Icon(Icons.swap_horiz_rounded, size: 20),
             const SizedBox(width: 6),
             Text(label,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                    color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
       ),
