@@ -538,8 +538,7 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
   // Tab chưa mở thì chưa dựng, mở app nhanh và nhẹ hơn.
   final Set<int> _visited = {};
 
-  // Kiểu kéo rèm: sang mục bên phải thì trang mới kéo từ trên xuống, sang mục
-  // bên trái thì đẩy từ dưới lên; dừng lại có nảy nhẹ. Trang cũ mờ dần phía sau.
+  // Kiểu kéo rèm: mọi mục đều kéo trang mới từ trên xuống; tới nơi nảy nhẹ lên. Trang cũ mờ dần phía sau.
   late final AnimationController _anim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
@@ -560,7 +559,7 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
     if (old.index == widget.index) return;
     _from = old.index;
     _visited.add(_from);
-    _dir = widget.index > old.index ? 1 : -1;
+    _dir = 1; // luôn kéo từ trên xuống, dù sang mục trái hay phải
     _anim.forward(from: 0);
   }
 
