@@ -39,6 +39,15 @@ class _CircleRevealHubState extends State<CircleRevealHub>
   Offset _center = Offset.zero;
 
   @override
+  void initState() {
+    super.initState();
+    // Dựng sẵn trang thứ hai lúc rảnh để lần chuyển đầu không bị khựng.
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted && !_secondBuilt) setState(() => _secondBuilt = true);
+    });
+  }
+
+  @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
@@ -116,35 +125,37 @@ class _CircleRevealHubState extends State<CircleRevealHub>
         child: i == 0 ? widget.first(_switch(0)) : widget.second(_switch(1)),
       );
     }
-    if (i == _incoming) {
-      // Trang mới phóng nhẹ từ chỗ nút vừa bấm và hiện dần sau khi trang cũ
-      // đã mờ đi, nên chữ hai trang không chồng lên nhau.
-      final align = Alignment(
+    // Khung bọc luôn cố định (kể cả khi không chạy hiệu ứng) để trang không
+    // bị dựng lại giữa chừng, nếu không ảnh bìa và danh sách sẽ nháy.
+    final isIn = i == _incoming;
+    final isOut = i == _shown && _incoming != null;
+    final Animation<double> opacity;
+    final Animation<double> scale;
+    var align = Alignment.center;
+    if (isIn) {
+      align = Alignment(
         size.width <= 0 ? 0 : (_center.dx / size.width) * 2 - 1,
         size.height <= 0 ? 0 : (_center.dy / size.height) * 2 - 1,
       );
-      final fadeIn = CurvedAnimation(
+      opacity = CurvedAnimation(
           parent: _ctrl,
           curve: const Interval(0.4, 1.0, curve: Curves.easeOut));
-      final grow = CurvedAnimation(
+      scale = Tween<double>(begin: 0.9, end: 1.0).animate(CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic));
-      child = FadeTransition(
-        opacity: fadeIn,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.9, end: 1.0).animate(grow),
-          alignment: align,
-          child: child,
-        ),
-      );
-    } else if (i == _shown && _incoming != null) {
-      child = FadeTransition(
-        opacity: Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(
-            parent: _ctrl,
-            curve: const Interval(0.0, 0.45, curve: Curves.easeIn))),
-        child: child,
-      );
+          curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic)));
+    } else if (isOut) {
+      opacity = Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(
+          parent: _ctrl,
+          curve: const Interval(0.0, 0.45, curve: Curves.easeIn)));
+      scale = const AlwaysStoppedAnimation<double>(1.0);
+    } else {
+      opacity = const AlwaysStoppedAnimation<double>(1.0);
+      scale = const AlwaysStoppedAnimation<double>(1.0);
     }
+    child = FadeTransition(
+      opacity: opacity,
+      child: ScaleTransition(scale: scale, alignment: align, child: child),
+    );
     return Positioned.fill(
       key: ValueKey(i),
       child: Offstage(
