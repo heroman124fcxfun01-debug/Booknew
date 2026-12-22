@@ -261,7 +261,9 @@ class BooknewHomeShell extends StatefulWidget {
 class _BooknewHomeShellState extends State<BooknewHomeShell> {
   AppMainTab _selectedTab = AppMainTab.bookLibrary;
 
-  void _openLibraryBookById(String? bookId) {
+  bool _playerHidden = false;
+
+  void _openLibraryBookById(String? bookId, {bool listen = false}) {
     setState(() => _selectedTab = AppMainTab.bookLibrary);
     if (bookId == null) return;
     LibraryBook? found;
@@ -281,6 +283,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
             book: targetBook,
             libraryController: widget.libraryController,
             cleanbookController: widget.cleanbookController,
+            autoListen: listen,
           ),
         ),
       );
@@ -384,12 +387,25 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                           book: book,
                           playing:
                               session.active && session.controller!.isPlaying,
+                          hidden: _playerHidden,
+                          onHide: () => setState(() => _playerHidden = true),
+                          onShow: () => setState(() => _playerHidden = false),
                           onTap: _openLibraryBookById,
                           onToggle: () {
                             if (session.active) {
                               session.controller!.togglePlayPause();
                             } else if (book != null) {
                               _openLibraryBookById(book.id);
+                            }
+                          },
+                          onRead: () {
+                            if (book != null) _openLibraryBookById(book.id);
+                          },
+                          onListen: () {
+                            if (session.active) {
+                              session.controller!.togglePlayPause();
+                            } else if (book != null) {
+                              _openLibraryBookById(book.id, listen: true);
                             }
                           },
                         ),
@@ -421,12 +437,22 @@ class _VinylSlot extends StatefulWidget {
     required this.playing,
     required this.onTap,
     required this.onToggle,
+    required this.hidden,
+    required this.onHide,
+    required this.onShow,
+    required this.onRead,
+    required this.onListen,
   });
 
   final LibraryBook? book;
   final bool playing;
+  final bool hidden;
   final ValueChanged<String> onTap;
   final VoidCallback onToggle;
+  final VoidCallback onHide;
+  final VoidCallback onShow;
+  final VoidCallback onRead;
+  final VoidCallback onListen;
 
   @override
   State<_VinylSlot> createState() => _VinylSlotState();
@@ -475,42 +501,19 @@ class _VinylSlotState extends State<_VinylSlot>
             opacity: t,
             child: Transform.translate(
               offset: Offset(0, (1 - t) * 10),
-              // Viên thuốc nhỏ, cao bằng nửa thanh dock (25 / 50).
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.only(bottom: 0),
                 child: Center(
-                  child: GestureDetector(
-                    onTap: () => widget.onTap(book.id),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      height: 25,
-                      constraints: const BoxConstraints(maxWidth: 210),
-                      padding: const EdgeInsets.only(left: 11, right: 8),
-                      decoration: neoRaised(context, radius: 99),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Tên sách chạy chữ vòng quanh viên thuốc.
-                          Flexible(
-                            child: _MarqueeText(
-                              text: book.title,
-                              running: widget.playing,
-                              style: const TextStyle(
-                                  fontSize: 11,
-                                  height: 1.1,
-                                  fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Đường thẳng có sóng nhạc phía trên; bấm để phát/dừng.
-                          GestureDetector(
-                            onTap: widget.onToggle,
-                            behavior: HitTestBehavior.opaque,
-                            child: _MiniWave(playing: widget.playing),
-                          ),
-                        ],
-                      ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: ScaleTransition(scale: anim, child: child),
                     ),
+                    child: widget.hidden
+                        ? _showArrow(context)
+                        : _pill(context, book),
                   ),
                 ),
               ),
@@ -518,6 +521,92 @@ class _VinylSlotState extends State<_VinylSlot>
           ),
         );
       },
+    );
+  }
+
+  /// Mũi tên nhỏ giữa dock: bấm để viên thuốc hiện lại.
+  Widget _showArrow(BuildContext context) {
+    return GestureDetector(
+      key: const ValueKey('show'),
+      onTap: widget.onShow,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 38,
+        height: 20,
+        margin: const EdgeInsets.only(bottom: 2),
+        decoration: neoRaised(context, radius: 99),
+        child: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
+      ),
+    );
+  }
+
+  Widget _pill(BuildContext context, LibraryBook book) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget small(String label, VoidCallback onTap) => GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 19,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.onSurface,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.surface)),
+          ),
+        );
+    return Container(
+      key: const ValueKey('pill'),
+      height: 25,
+      constraints: const BoxConstraints(maxWidth: 250),
+      padding: const EdgeInsets.only(left: 3, right: 4),
+      decoration: neoRaised(context, radius: 99),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Mũi tên nhỏ ngoài cùng bên trái: ẩn viên thuốc đi.
+          GestureDetector(
+            onTap: widget.onHide,
+            behavior: HitTestBehavior.opaque,
+            child: const SizedBox(
+              width: 22,
+              height: 25,
+              child: Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+            ),
+          ),
+          Flexible(
+            child: GestureDetector(
+              onTap: () => widget.onTap(book.id),
+              behavior: HitTestBehavior.opaque,
+              child: _MarqueeText(
+                text: book.title,
+                running: widget.playing,
+                style: const TextStyle(
+                    fontSize: 11, height: 1.1, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(width: 7),
+          if (widget.playing)
+            // Đang nghe: sóng chạy, bấm để dừng.
+            GestureDetector(
+              onTap: widget.onToggle,
+              behavior: HitTestBehavior.opaque,
+              child: const _MiniWave(playing: true),
+            )
+          else ...[
+            small('Đọc', widget.onRead),
+            const SizedBox(width: 4),
+            small('Nghe', widget.onListen),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -795,7 +884,6 @@ class _MiniWavePainter extends CustomPainter {
       ..color = color
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2;
-    canvas.drawLine(Offset(0, base), Offset(size.width, base), paint);
     const bars = 7;
     final step = size.width / bars;
     for (var i = 0; i < bars; i++) {
