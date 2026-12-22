@@ -16,6 +16,12 @@ class BookOpenRoute<T> extends ReadingPageRoute<T> {
   @override
   Duration get transitionDuration => const Duration(milliseconds: 1300);
 
+  /// Trang phía sau đứng yên (mặc định Flutter đẩy nó trượt sang trái).
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      (context, animation, secondaryAnimation, allowSnapshotting, child) =>
+          child;
+
   static const double _w = 190;
   static const double _h = 270;
 
