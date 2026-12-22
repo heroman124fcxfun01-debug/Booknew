@@ -1280,7 +1280,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
         paged ? _pages.length - 1 : (_chapters.length - 1).clamp(1, 9999).toInt();
     final value = (paged ? _pageIndex : _chapterIndex).clamp(0, maxValue);
 
-    // Thứ tự từ sát bánh răng lên: nghe, giọng, giao diện, mục lục, tìm, sửa.
+    // Thứ tự từ sát bánh răng lên: nghe, cài đặt, mục lục, sửa.
     final tools = <(IconData, String, VoidCallback)>[
                     if (!(_audioController.isPlaying ||
                         _audioController.isPaused))
@@ -1331,17 +1331,6 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                             },
                           ),
                     ),
-                    (
-                      Icons.search_rounded,
-                      'Tìm trong sách',
-                      () => showReaderSearchSheet(
-                            context: context,
-                            chapters: _chapters,
-                            currentChapterIndex: _chapterIndex,
-                            onJumpTo: (ci, pi) =>
-                                _goToChapter(ci, paragraphIndex: pi),
-                          ),
-                    ),
                     if (widget.cleanbookController != null)
                       (
                         Icons.edit_note_rounded,
@@ -1380,6 +1369,21 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                     : 0;
                 _toggleBookmarkAt(pIdx);
               }),
+            ),
+            // Tìm trong sách: ngay dưới nút đánh dấu trang.
+            Positioned(
+              right: 0,
+              top: 56,
+              child: button(
+                Icons.search_rounded,
+                'Tìm trong sách',
+                () => showReaderSearchSheet(
+                  context: context,
+                  chapters: _chapters,
+                  currentChapterIndex: _chapterIndex,
+                  onJumpTo: (ci, pi) => _goToChapter(ci, paragraphIndex: pi),
+                ),
+              ),
             ),
             Positioned(
               left: 0,
