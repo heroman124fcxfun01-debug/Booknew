@@ -369,6 +369,9 @@ class StudioController extends ChangeNotifier {
   }
 
   Future<void> stopPreview() async {
+    // Không có nghe thử nào đang chạy thì đừng đụng tới giọng: lệnh dừng của
+    // VieNeu cũng cắt luôn phần đọc sách đang nghe ở nền.
+    if (_activePreviewTag == null) return;
     _activePreviewTag = null;
     try {
       await _tts.stop();

@@ -658,26 +658,17 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
     super.dispose();
   }
 
-  Widget _plain() => RepaintBoundary(
-        child: IndexedStack(
-          index: widget.index,
-          children: [
-            for (var i = 0; i < widget.children.length; i++)
-              _visited.contains(i) ? widget.children[i] : const SizedBox.shrink(),
-          ],
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     _visited.add(widget.index);
-    // Xong thì quay về cách dựng gọn, không giữ phép biến đổi nào.
-    if (_anim.isCompleted) return _plain();
+    final cur = widget.index;
+    // Luôn cùng một cấu trúc cây (Stack + KeyedSubtree + Offstage + Opacity +
+    // FractionalTranslation) kể cả khi đứng yên: đổi cấu trúc sẽ dựng lại các
+    // màn hình, hủy trạng thái của chúng (và cắt giọng đang nghe ở nền).
     final slide = CurvedAnimation(parent: _anim, curve: const _CurtainCurve());
     final fadeOld = CurvedAnimation(
         parent: _anim, curve: const Interval(0, 0.6, curve: Curves.easeIn));
-    final cur = widget.index;
-    // Trang mới nằm trên cùng; giữ nguyên key để trạng thái từng tab không mất.
+    // Trang mới nằm trên cùng.
     final order = [
       for (var i = 0; i < widget.children.length; i++)
         if (i != cur) i,
@@ -685,30 +676,32 @@ class _AnimatedTabStackState extends State<_AnimatedTabStack>
     ];
     return AnimatedBuilder(
       animation: _anim,
-      builder: (context, _) => Stack(
+      builder: (context, _) {
+        final done = _anim.isCompleted;
+        return Stack(
         fit: StackFit.expand,
         children: [
           for (final i in order)
             KeyedSubtree(
               key: ValueKey('tab$i'),
               child: Offstage(
-                offstage: i != cur && i != _from,
+                offstage: i != cur && (done || i != _from),
                 child: !_visited.contains(i)
                     ? const SizedBox.shrink()
-                    : i == cur
-                        ? FractionalTranslation(
-                            translation:
-                                Offset(0, -_dir * (1 - slide.value)),
-                            child: widget.children[i],
-                          )
-                        : Opacity(
-                            opacity: 1 - fadeOld.value,
-                            child: widget.children[i],
-                          ),
+                    : Opacity(
+                        opacity: i == cur || done ? 1 : 1 - fadeOld.value,
+                        child: FractionalTranslation(
+                          translation: i == cur && !done
+                              ? Offset(0, -_dir * (1 - slide.value))
+                              : Offset.zero,
+                          child: widget.children[i],
+                        ),
+                      ),
               ),
             ),
         ],
-      ),
+      );
+      },
     );
   }
 }
