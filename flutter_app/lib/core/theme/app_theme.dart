@@ -335,7 +335,11 @@ class BooknewTheme {
         return cs.copyWith(
           primary: t.accentBlue,
           surface: t.paperSurface,
-          surfaceContainerHighest: t.secondaryPaper,
+          // Thanh chọn nằm trên nền xám nhóm: đậm hơn nền một nấc mới thấy.
+          surfaceContainerHighest:
+              t.isDark ? const Color(0xFF1C1C1E) : const Color(0xFFE3E3E8),
+          onSurfaceVariant:
+              t.isDark ? const Color(0xFF98989D) : const Color(0xFF8E8E93),
         );
       case NeoStyle.eink:
         return cs.copyWith(
@@ -398,9 +402,15 @@ class BooknewTheme {
 
     final opacity = solid ? 1.0 : appearance.panelOpacity;
     // Có ảnh nền thì trang để trong, nền do AppBackground vẽ phía sau.
+    // iOS mới: nền xám nhóm (sáng) / đen (tối), thẻ trắng nổi lên trên.
+    final iosBase = appearance.style == NeoStyle.ios && !solid
+        ? (brightness == Brightness.dark
+            ? const Color(0xFF000000)
+            : const Color(0xFFF2F2F7))
+        : null;
     final scaffold = appearance.hasImage && !solid
         ? Colors.transparent
-        : appearance.baseColor(brightness);
+        : (iosBase ?? appearance.baseColor(brightness));
     final data = brightness == Brightness.dark
         ? _buildDark(appearance.fontFamily, opacity, scaffold, appearance.style)
         : _buildLight(appearance.fontFamily, opacity, scaffold, appearance.style);

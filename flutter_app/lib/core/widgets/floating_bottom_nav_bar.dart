@@ -1,4 +1,6 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
+import '../theme/neo_style.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'neo_liquid_droplet.dart';
@@ -36,6 +38,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final tabs = AppMainTab.values;
+    final glass = neo.style == NeoStyle.ios;
 
     return SafeArea(
       top: false,
@@ -49,12 +52,23 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
               child: Container(
                 height: 50,
                 padding: const EdgeInsets.all(3.5),
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: neo.paperSurface,
+                  // iOS mới (Liquid Glass): kính mờ trong, viền sáng mảnh.
+                  color: glass
+                      ? neo.paperSurface
+                          .withValues(alpha: neo.isDark ? 0.55 : 0.62)
+                      : neo.paperSurface,
                   borderRadius: BorderRadius.circular(neo.r(999)),
-                  border: neo.borderW <= 0
-                      ? null
-                      : Border.all(color: neo.inkBorder, width: neo.borderW),
+                  border: glass
+                      ? Border.all(
+                          color: Colors.white
+                              .withValues(alpha: neo.isDark ? 0.16 : 0.85),
+                          width: 0.9)
+                      : neo.borderW <= 0
+                          ? null
+                          : Border.all(
+                              color: neo.inkBorder, width: neo.borderW),
                   boxShadow: neo.isGoc
                       ? [
                           BoxShadow(
@@ -65,7 +79,9 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                         ]
                       : neo.blockShadow,
                 ),
-                child: LayoutBuilder(
+                child: _MaybeBlur(
+                  on: glass,
+                  child: LayoutBuilder(
                   builder: (context, constraints) {
                     final segmentWidth = constraints.maxWidth / tabs.length;
                     final isPressed = _pressedTab != null;
@@ -136,6 +152,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                       ],
                     );
                   },
+                ),
                 ),
               ),
             ),
@@ -212,4 +229,18 @@ class _StandingThreeBooksPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _StandingThreeBooksPainter old) =>
       old.tint != tint || old.filled != filled;
+}
+
+/// Làm mờ phần phía sau (kính) khi bật.
+class _MaybeBlur extends StatelessWidget {
+  const _MaybeBlur({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => on
+      ? BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: child)
+      : child;
 }

@@ -23,7 +23,7 @@ extension NeoStyleInfo on NeoStyle {
       case NeoStyle.goc:
         return 'Kiểu gốc: viền mực, bóng cứng';
       case NeoStyle.ios:
-        return 'Bo tròn, viền mảnh, bóng mềm';
+        return 'Kính mờ như iOS mới, nền xám nhóm, bo tròn';
       case NeoStyle.eink:
         return 'Đen trắng, viền đậm, hợp máy đọc sách';
       case NeoStyle.lumia:
