@@ -25,7 +25,6 @@ import 'features/settings/widgets/reading_surface.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_bottom_nav_bar.dart';
 import 'core/widgets/neo_controls.dart';
-import 'core/widgets/vinyl_disc.dart';
 import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
 import 'features/wde/models/wde_models.dart';
