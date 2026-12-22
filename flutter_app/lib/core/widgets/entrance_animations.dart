@@ -17,7 +17,7 @@ class BodyEntranceState extends State<BodyEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: widget.burst ? 260 : 240),
+    duration: Duration(milliseconds: widget.burst ? 460 : 240),
   )..forward();
 
   @override
@@ -29,21 +29,39 @@ class BodyEntranceState extends State<BodyEntrance>
   @override
   Widget build(BuildContext context) {
     if (widget.burst) {
-      final t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+      // Mở nhóm/bộ sưu tập: nội dung được kéo xuống từ trên như kéo rèm,
+      // tới nơi nảy nhẹ lên một chút.
+      final t = CurvedAnimation(parent: _c, curve: const CurtainCurve());
       return AnimatedBuilder(
-        animation: t,
+        animation: _c,
         child: RepaintBoundary(child: widget.child),
-        builder: (context, child) => t.isCompleted
+        builder: (context, child) => _c.isCompleted
             ? child!
-            : ClipPath(
-                clipper: CircleReveal(t.value),
+            : ClipRect(
                 child: Opacity(
-                    opacity: (t.value * 2).clamp(0.0, 1.0), child: child),
+                  opacity: (_c.value * 4).clamp(0.0, 1.0),
+                  child: FractionalTranslation(
+                    translation: Offset(0, -(1 - t.value)),
+                    child: child,
+                  ),
+                ),
               ),
       );
     }
     final t = CurvedAnimation(parent: _c, curve: Curves.easeOut);
     return FadeTransition(opacity: t, child: widget.child);
+  }
+}
+
+/// Đi tới nơi rồi nảy quá một chút (~4%) và về chỗ, như kéo rèm.
+class CurtainCurve extends Curve {
+  const CurtainCurve();
+
+  @override
+  double transformInternal(double t) {
+    const s = 0.55;
+    t -= 1.0;
+    return t * t * ((s + 1) * t + s) + 1.0;
   }
 }
 
