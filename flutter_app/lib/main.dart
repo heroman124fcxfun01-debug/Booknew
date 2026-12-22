@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -468,77 +469,48 @@ class _VinylSlotState extends State<_VinylSlot>
         final book = _book;
         if (book == null || _anim.isDismissed) return const SizedBox.shrink();
         final t = _anim.value;
-        final cs = Theme.of(context).colorScheme;
         return Align(
           alignment: Alignment.bottomCenter,
           heightFactor: Curves.easeInOutCubic.transform(t),
           child: Opacity(
             opacity: t,
             child: Transform.translate(
-              offset: Offset(0, (1 - t) * 14),
+              offset: Offset(0, (1 - t) * 10),
+              // Viên thuốc nhỏ, cao bằng nửa thanh dock (25 / 50).
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(26, 0, 26, 2),
-                child: GestureDetector(
-                  onTap: () => widget.onTap(book.id),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.fromLTRB(5, 0, 6, 0),
-                    decoration: neoRaised(context, radius: 99),
-                    child: Row(
-                      children: [
-                        // Đĩa nhỏ xoay khi đang phát.
-                        RepaintBoundary(
-                          child: SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: FittedBox(
-                              child: VinylAudioDisc(
-                                book: book,
-                                playing: widget.playing,
-                                onTap: () => widget.onTap(book.id),
-                              ),
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () => widget.onTap(book.id),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      height: 25,
+                      constraints: const BoxConstraints(maxWidth: 210),
+                      padding: const EdgeInsets.only(left: 11, right: 8),
+                      decoration: neoRaised(context, radius: 99),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Tên sách chạy chữ vòng quanh viên thuốc.
+                          Flexible(
+                            child: _MarqueeText(
+                              text: book.title,
+                              running: widget.playing,
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(book.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 12.5,
-                                      height: 1.15,
-                                      fontWeight: FontWeight.w800)),
-                              if (book.author.trim().isNotEmpty)
-                                Text(book.author,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 10.5,
-                                        height: 1.2,
-                                        color: cs.onSurfaceVariant)),
-                            ],
+                          const SizedBox(width: 8),
+                          // Đường thẳng có sóng nhạc phía trên; bấm để phát/dừng.
+                          GestureDetector(
+                            onTap: widget.onToggle,
+                            behavior: HitTestBehavior.opaque,
+                            child: _MiniWave(playing: widget.playing),
                           ),
-                        ),
-                        GestureDetector(
-                          onTap: widget.onToggle,
-                          behavior: HitTestBehavior.opaque,
-                          child: Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: Icon(
-                              widget.playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              size: 28,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -664,4 +636,181 @@ class _CurtainCurve extends Curve {
     t -= 1.0;
     return t * t * ((s + 1) * t + s) + 1.0;
   }
+}
+
+
+/// Chữ dài chạy ngang trong khung ngắn (chỉ chạy khi đang phát); đứng yên thì
+/// hiện phần đầu tên, cắt gọn khoảng 3-4 chữ.
+class _MarqueeText extends StatefulWidget {
+  const _MarqueeText(
+      {required this.text, required this.running, required this.style});
+
+  final String text;
+  final bool running;
+  final TextStyle style;
+
+  @override
+  State<_MarqueeText> createState() => _MarqueeTextState();
+}
+
+class _MarqueeTextState extends State<_MarqueeText>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(seconds: 8));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_MarqueeText old) {
+    super.didUpdateWidget(old);
+    if (widget.running && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.running && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: widget.style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final full = painter.width;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Khung rộng tối đa ~110px (khoảng 3-4 chữ).
+        final w = math.min(full, math.min(110.0, box.maxWidth));
+        if (!widget.running || full <= w + 1) {
+          return SizedBox(
+            width: w,
+            child: Text(widget.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: widget.style),
+          );
+        }
+        final gap = 28.0;
+        return SizedBox(
+          width: w,
+          child: ClipRect(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) => OverflowBox(
+                alignment: Alignment.centerLeft,
+                maxWidth: double.infinity,
+                child: Transform.translate(
+                  offset: Offset(-(full + gap) * _c.value, 0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.text, maxLines: 1, style: widget.style),
+                      SizedBox(width: gap),
+                      Text(widget.text, maxLines: 1, style: widget.style),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Đường thẳng nhỏ với vài vạch sóng nhạc nhún phía trên.
+class _MiniWave extends StatefulWidget {
+  const _MiniWave({required this.playing});
+
+  final bool playing;
+
+  @override
+  State<_MiniWave> createState() => _MiniWaveState();
+}
+
+class _MiniWaveState extends State<_MiniWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_MiniWave old) {
+    super.didUpdateWidget(old);
+    if (widget.playing && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.playing && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => CustomPaint(
+          size: const Size(40, 17),
+          painter: _MiniWavePainter(_c.value, widget.playing, color),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniWavePainter extends CustomPainter {
+  _MiniWavePainter(this.t, this.playing, this.color);
+
+  final double t;
+  final bool playing;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = size.height - 1.5;
+    final paint = Paint()
+      ..color = color
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2;
+    canvas.drawLine(Offset(0, base), Offset(size.width, base), paint);
+    const bars = 7;
+    final step = size.width / bars;
+    for (var i = 0; i < bars; i++) {
+      final phase = t * 2 * math.pi + i * 0.9;
+      final h = playing
+          ? 3 + (size.height - 6) * (0.5 + 0.5 * math.sin(phase)).abs()
+          : 3.0;
+      final x = step * (i + 0.5);
+      canvas.drawLine(Offset(x, base - 3), Offset(x, base - 3 - h + 3), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MiniWavePainter old) =>
+      old.t != t || old.playing != playing || old.color != color;
 }
