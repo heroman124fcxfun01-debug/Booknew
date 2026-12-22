@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
@@ -133,9 +134,9 @@ class _GeneralSettings extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
-          child: Container(
+          child: NeoCard(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            decoration: neoRaised(context, radius: 18),
+            cornerRadius: 18,
             child: Row(
               children: [
                 Icon(icon, size: 22),
