@@ -626,8 +626,11 @@ class VieNeuBridge {
                 if (generation != _generation || closed) return;
                 final name = unit.voice ?? narrator;
                 final voice = voices[name] ??= await _voice(name);
+                // Một câu tạo quá 45 giây là bị treo: báo lỗi để app tự đọc lại,
+                // không để nút vẫn "đang phát" mà im lặng.
                 final file =
-                    await _renderAll(unit.say, voice, generation, index++);
+                    await _renderAll(unit.say, voice, generation, index++)
+                        .timeout(const Duration(seconds: 45));
                 if (file != null) {
                   final seconds = (await file.length() - 44) / 96000;
                   ready.add(_Clip(chapter, p, unit, file, seconds));

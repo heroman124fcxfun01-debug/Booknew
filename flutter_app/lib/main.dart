@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -369,30 +370,49 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 final book = session.active
                     ? session.book
                     : _unfinishedBook(lib.books);
-                // Dock luôn nằm yên một chỗ; đĩa nhạc nhỏ nổi phía trên, góc phải.
-                return Center(
-                  heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 362),
-                    child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _VinylSlot(
-                      book: book,
-                      playing: session.active && session.controller!.isPlaying,
-                      onTap: _openLibraryBookById,
-                    ),
-                    FloatingBottomNavBar(
-                      selectedTab: _selectedTab,
-                      onSelectTab: (tab) {
-                        widget.studioController.stopAmbientPreview();
-                        setState(() => _selectedTab = tab);
-                      },
-                    ),
-                  ],
-                    ),
-                  ),
+                // Dock luôn nằm yên giữa màn hình; đĩa nhạc nằm cùng hàng, sát
+                // đáy ở bên phải dock (chừa chỗ đối xứng hai bên nên dock không dịch).
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    final dockWidth =
+                        math.min(330.0, box.maxWidth - 132).clamp(220.0, 330.0);
+                    return Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Center(
+                          heightFactor: 1,
+                          child: SizedBox(
+                            width: dockWidth + 32,
+                            child: FloatingBottomNavBar(
+                              selectedTab: _selectedTab,
+                              onSelectTab: (tab) {
+                                widget.studioController.stopAmbientPreview();
+                                setState(() => _selectedTab = tab);
+                              },
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 12,
+                          bottom: 0,
+                          child: SafeArea(
+                            top: false,
+                            left: false,
+                            right: false,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 9.25),
+                              child: _VinylSlot(
+                                book: book,
+                                playing: session.active &&
+                                    session.controller!.isPlaying,
+                                onTap: _openLibraryBookById,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             ),
@@ -456,28 +476,20 @@ class _VinylSlotState extends State<_VinylSlot>
         final book = _book;
         if (book == null || _anim.isDismissed) return const SizedBox.shrink();
         final t = _anim.value;
-        return Align(
-          alignment: Alignment.bottomRight,
-          widthFactor: 1,
-          heightFactor: Curves.easeInOutCubic.transform(t),
-          child: Padding(
-            padding: const EdgeInsets.only(right: 24, bottom: 2),
-            child: Opacity(
-              opacity: t,
-              child: Transform.scale(
-                scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
-                // Đĩa cao bằng 95% dock (47,5px), tách lớp để không vẽ lại cả màn hình.
-                child: RepaintBoundary(
-                  child: SizedBox(
-                    width: 47.5,
-                    height: 47.5,
-                    child: FittedBox(
-                      child: VinylAudioDisc(
-                        book: book,
-                        playing: widget.playing,
-                        onTap: () => widget.onTap(book.id),
-                      ),
-                    ),
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(
+            scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
+            // Đĩa cao bằng 95% dock (47,5px), tách lớp để không vẽ lại cả màn hình.
+            child: RepaintBoundary(
+              child: SizedBox(
+                width: 47.5,
+                height: 47.5,
+                child: FittedBox(
+                  child: VinylAudioDisc(
+                    book: book,
+                    playing: widget.playing,
+                    onTap: () => widget.onTap(book.id),
                   ),
                 ),
               ),

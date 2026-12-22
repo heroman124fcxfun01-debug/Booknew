@@ -148,6 +148,7 @@ class ReaderAudioController extends ChangeNotifier {
         _wordEnd = e['end'] as int;
         notifyListeners();
       case 'paragraph':
+        _stallRetries = 0;
         _wordStart = -1;
         _wordEnd = -1;
         if (e['index'] != _activeParagraphIndex) _startChar = 0;
@@ -161,12 +162,25 @@ class ReaderAudioController extends ChangeNotifier {
           stop();
         }
       case 'error':
+        final message = (e['message'] as String?) ?? 'Lỗi giọng VieNeu';
+        // Giọng bị treo giữa chừng: tự đọc lại từ chỗ đang đọc (tối đa 2 lần liền).
+        if (message.contains('TimeoutException') && _stallRetries < 2) {
+          _stallRetries++;
+          final at = _activeParagraphIndex < 0 ? 0 : _activeParagraphIndex;
+          unawaited(playFromParagraph(at,
+              fromChar: _wordStart >= 0 ? _wordStart : _startChar));
+          return;
+        }
         _isPlaying = false;
         _ambientPlayer.pause().ignore();
-        onError?.call((e['message'] as String?) ?? 'Lỗi giọng VieNeu');
+        onError?.call(message.contains('TimeoutException')
+            ? 'Giọng AI bị treo, hãy bấm phát lại (máy đang quá tải hoặc bị hạn chế pin)'
+            : message);
         notifyListeners();
     }
   }
+
+  int _stallRetries = 0;
 
   Future<void> _speakWithVieNeu(int index) async {
     try {
