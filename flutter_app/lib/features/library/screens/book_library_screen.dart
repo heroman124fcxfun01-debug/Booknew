@@ -21,7 +21,7 @@ import '../../settings/widgets/library_info_dialog.dart';
 import '../../settings/widgets/reading_surface.dart';
 import '../data/book_converter.dart';
 import '../widgets/import_flow_widgets.dart';
-import 'book_detail_screen.dart';
+import '../widgets/book_open_route.dart';
 
 part 'book_library_widgets.dart';
 
@@ -186,16 +186,15 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
         normalizeVietnameseQuery(book.sourceType).contains(normalizedQuery);
   }
 
-  LibraryBookCallbacks? _lastCallbacks;
 
   void _openBookReader(LibraryBook book) {
     Navigator.of(context).push(
-      BookDetailRoute<void>(
-        builder: (_) => BookDetailScreen(
+      BookOpenRoute<void>(
+        book: book,
+        builder: (_) => AdvancedBookReaderScreen(
           book: book,
           libraryController: widget.controller,
           cleanbookController: widget.cleanbookController,
-          callbacks: _lastCallbacks,
         ),
       ),
     );
@@ -387,7 +386,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               isInsideCollection ? 'Gỡ khỏi bộ sưu tập' : 'Xóa khỏi thư viện',
         );
 
-        _lastCallbacks = callbacks;
         return Stack(
           children: [
             SafeArea(
