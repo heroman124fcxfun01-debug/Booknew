@@ -1,99 +1,57 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/neo_controls.dart';
 
-/// Mục Cộng đồng: phía trên là thư viện cộng đồng và web, lướt xuống hết cỡ
-/// thì sang Cleanbook nằm ngay dưới; kéo xuống ở đầu Cleanbook để quay lại.
+/// Mục Cộng đồng: mặc định hiện Cleanbook; nút hai chiều bên phải tiêu đề
+/// chuyển sang Cộng đồng và quay lại. Cả hai giữ nguyên trạng thái.
 class CommunityHubScreen extends StatefulWidget {
   const CommunityHubScreen({
     super.key,
-    required this.top,
-    required this.bottom,
+    required this.main,
+    required this.other,
   });
 
-  final Widget top;
-  final Widget bottom;
+  /// Cleanbook (hiện trước) và Cộng đồng; nhận nút chuyển mục.
+  final Widget Function(Widget modeSwitch) main;
+  final Widget Function(Widget modeSwitch) other;
 
   @override
   State<CommunityHubScreen> createState() => _CommunityHubScreenState();
 }
 
 class _CommunityHubScreenState extends State<CommunityHubScreen> {
-  final PageController _page = PageController();
-  int _current = 0;
-  bool _moving = false;
+  int _index = 0;
+  bool _otherVisited = false;
 
-  @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
-  }
-
-  Future<void> _goTo(int i) async {
-    if (_moving || i == _current) return;
-    _moving = true;
-    setState(() => _current = i);
-    await _page.animateToPage(i,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic);
-    // Chờ một nhịp để cú vuốt vừa rồi không kích hoạt lần nữa.
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    _moving = false;
-  }
-
-  bool _onOverscroll(OverscrollNotification n, int page) {
-    // Vuốt tiếp khi đã hết danh sách: đi xuống ở trang trên, lên ở trang dưới.
-    if (n.metrics.axis != Axis.vertical) return false;
-    if (page == 0 && n.overscroll > 8) {
-      _goTo(1);
-    } else if (page == 1 && n.overscroll < -8) {
-      _goTo(0);
-    }
-    return false;
-  }
+  Widget _switch(BuildContext context, String label) => GestureDetector(
+        onTap: () => setState(() => _index = _index == 0 ? 1 : 0),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: neoRaised(context, radius: 99),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.swap_horiz_rounded, size: 17),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget dot(bool on) => AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 5,
-          height: on ? 16 : 5,
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          decoration: BoxDecoration(
-            color: scheme.onSurface.withValues(alpha: on ? 0.55 : 0.2),
-            borderRadius: BorderRadius.circular(99),
-          ),
-        );
-    return Stack(
+    if (_index == 1) _otherVisited = true;
+    return IndexedStack(
+      index: _index,
       children: [
-        PageView(
-          controller: _page,
-          scrollDirection: Axis.vertical,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            NotificationListener<OverscrollNotification>(
-              onNotification: (n) => _onOverscroll(n, 0),
-              child: widget.top,
-            ),
-            NotificationListener<OverscrollNotification>(
-              onNotification: (n) => _onOverscroll(n, 1),
-              child: widget.bottom,
-            ),
-          ],
-        ),
-        // Hai chấm báo đang ở trang nào của mục này.
-        Positioned(
-          right: 4,
-          top: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [dot(_current == 0), dot(_current == 1)],
-              ),
-            ),
-          ),
-        ),
+        widget.main(_switch(context, 'Cộng đồng')),
+        _otherVisited
+            ? widget.other(_switch(context, 'Cleanbook'))
+            : const SizedBox.shrink(),
       ],
     );
   }

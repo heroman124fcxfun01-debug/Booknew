@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/neo_controls.dart';
-import '../../../core/widgets/hub_pill.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
 import '../../library/state/library_controller.dart';
@@ -30,38 +29,85 @@ class SettingsHubScreen extends StatefulWidget {
 }
 
 class _SettingsHubScreenState extends State<SettingsHubScreen> {
-  int _index = 0;
-  bool _studioVisited = false;
+  bool _generalOpen = true;
+  bool _studioOpen = true;
 
-  @override
-  Widget build(BuildContext context) {
-    if (_index == 1) _studioVisited = true;
+  Widget _section(String title, IconData icon, bool open, VoidCallback toggle,
+      Widget body) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HubPill(
-          labels: const ['Cài đặt chung', 'Studio'],
-          index: _index,
-          onChanged: (i) => setState(() => _index = i),
-        ),
-        Expanded(
-          // Viên thuốc đã chừa tai thỏ: phần dưới không chừa thêm lần nữa.
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: IndexedStack(
-            index: _index,
-            children: [
-              _GeneralSettings(
-                library: widget.library,
-                cleanbook: widget.cleanbook,
-                cloudSync: widget.cloudSync,
-              ),
-              _studioVisited ? widget.studio : const SizedBox.shrink(),
-            ],
+        GestureDetector(
+          onTap: toggle,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 22),
+                const SizedBox(width: 10),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3)),
+                const Spacer(),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: neoRaised(context, radius: 99),
+                  child: AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 22),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+        // Thu gọn thì giữ nguyên trạng thái bên trong, chỉ ẩn đi.
+        AnimatedSize(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Offstage(
+            offstage: !open,
+            child: TickerMode(enabled: open, child: body),
+          ),
+        ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 120),
+        children: [
+          _section(
+            'Cài đặt chung',
+            Icons.settings_rounded,
+            _generalOpen,
+            () => setState(() => _generalOpen = !_generalOpen),
+            _GeneralSettings(
+              library: widget.library,
+              cleanbook: widget.cleanbook,
+              cloudSync: widget.cloudSync,
+            ),
+          ),
+          _section(
+            'Studio',
+            Icons.graphic_eq_rounded,
+            _studioOpen,
+            () => setState(() => _studioOpen = !_studioOpen),
+            widget.studio,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -116,8 +162,9 @@ class _GeneralSettings extends StatelessWidget {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 120),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(
       children: [
         Center(
           child: ConstrainedBox(
@@ -195,6 +242,7 @@ class _GeneralSettings extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }

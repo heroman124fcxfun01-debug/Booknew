@@ -18,9 +18,13 @@ class StudioScreen extends StatefulWidget {
   const StudioScreen({
     super.key,
     required this.controller,
+    this.embedded = false,
   });
 
   final StudioController controller;
+
+  /// Nằm trong trang Cài đặt: không tự cuộn, không có tiêu đề riêng.
+  final bool embedded;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -109,16 +113,22 @@ class _StudioScreenState extends State<StudioScreen> {
         final cs = Theme.of(context).colorScheme;
         final isVieNeu = s.ttsEngine == ReaderTtsEngine.vieNeuTurbo;
 
+        final emb = widget.embedded;
         return SafeArea(
+          top: !emb,
           bottom: false,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 114),
+                shrinkWrap: emb,
+                physics: emb ? const NeverScrollableScrollPhysics() : null,
+                padding: emb
+                    ? const EdgeInsets.fromLTRB(16, 4, 16, 0)
+                    : const EdgeInsets.fromLTRB(16, 12, 16, 114),
                 children: [
                   // 1. Header
-                  Row(
+                  if (!emb) Row(
                     children: [
                       const Text(
                         'Studio',
@@ -136,7 +146,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  if (!emb) const SizedBox(height: 12),
 
                   // 2. Công tắc chọn bộ đọc (một viên thuốc hai nửa)
                   NeoDropletSegmented<bool>(

@@ -20,10 +20,12 @@ class WdeScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenLibraryBook,
+    this.modeSwitch,
   });
 
   final WdeController controller;
   final void Function(String? libraryBookId) onOpenLibraryBook;
+  final Widget? modeSwitch;
 
   @override
   State<WdeScreen> createState() => _WdeScreenState();
@@ -390,6 +392,8 @@ class _WdeScreenState extends State<WdeScreen> {
                         onTap: _showWdeGuideDialog,
                         child: const Icon(Icons.priority_high_rounded, size: 16),
                       ),
+                      const Spacer(),
+                      if (widget.modeSwitch != null) widget.modeSwitch!,
                     ],
                   ),
                   const SizedBox(height: 14),

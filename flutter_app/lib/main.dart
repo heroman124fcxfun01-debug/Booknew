@@ -342,13 +342,15 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                     library: lib, embedded: true, modeSwitch: modeSwitch),
               ),
 
-              // Cộng đồng và web; lướt xuống là Cleanbook.
+              // Cleanbook (hiện trước) và Cộng đồng.
               CommunityHubScreen(
-                top: WdeScreen(
+                other: (modeSwitch) => WdeScreen(
                   controller: widget.wdeController,
                   onOpenLibraryBook: _openLibraryBookById,
+                  modeSwitch: modeSwitch,
                 ),
-                bottom: CleanbookHomeScreen(
+                main: (modeSwitch) => CleanbookHomeScreen(
+                  modeSwitch: modeSwitch,
                   controller: cleanbook,
                   isDarkMode: lib.isDarkMode,
                   onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
@@ -363,7 +365,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 library: lib,
                 cleanbook: cleanbook,
                 cloudSync: widget.cloudSyncController,
-                studio: StudioScreen(controller: widget.studioController),
+                studio: StudioScreen(controller: widget.studioController, embedded: true),
               ),
             ],
           ),

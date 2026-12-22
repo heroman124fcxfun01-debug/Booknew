@@ -29,7 +29,10 @@ class CleanbookHomeScreen extends StatefulWidget {
     required this.onToggleDarkMode,
     required this.onOpenLibraryTab,
     required this.onOpenLibraryBook,
+    this.modeSwitch,
   });
+
+  final Widget? modeSwitch;
 
   final CleanbookController controller;
   final bool isDarkMode;
@@ -340,15 +343,16 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   ],
                                 ),
                               ),
-                              NeoCircleIconButton(
-                                onTap: widget.onToggleDarkMode,
-                                child: Icon(
-                                  widget.isDarkMode
-                                      ? Icons.light_mode_rounded
-                                      : Icons.dark_mode_rounded,
-                                  size: 17,
-                                ),
-                              ),
+                              widget.modeSwitch ??
+                                  NeoCircleIconButton(
+                                    onTap: widget.onToggleDarkMode,
+                                    child: Icon(
+                                      widget.isDarkMode
+                                          ? Icons.light_mode_rounded
+                                          : Icons.dark_mode_rounded,
+                                      size: 17,
+                                    ),
+                                  ),
                             ],
                           ),
                         ),
