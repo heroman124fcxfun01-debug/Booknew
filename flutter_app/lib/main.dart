@@ -332,12 +332,14 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
             children: [
               // Thư viện: chính + mở rộng, chuyển bằng viên thuốc phía trên.
               LibraryHubScreen(
-                main: BookLibraryScreen(
+                main: (modeSwitch) => BookLibraryScreen(
                   controller: lib,
                   cleanbookController: cleanbook,
                   cloudSyncController: widget.cloudSyncController,
+                  modeSwitch: modeSwitch,
                 ),
-                extended: ExtHubScreen(library: lib, embedded: true),
+                extended: (modeSwitch) => ExtHubScreen(
+                    library: lib, embedded: true, modeSwitch: modeSwitch),
               ),
 
               // Cộng đồng và web; lướt xuống là Cleanbook.

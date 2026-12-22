@@ -20,11 +20,18 @@ import '../widgets/ext_widgets.dart';
 
 /// "Thư viện mở rộng": nguồn đã cài, hai kho tiện ích và tủ truyện.
 class ExtHubScreen extends StatefulWidget {
-  const ExtHubScreen({super.key, required this.library, this.embedded = false});
+  const ExtHubScreen(
+      {super.key,
+      required this.library,
+      this.embedded = false,
+      this.modeSwitch});
 
   final LibraryController library;
   /// true: là một tab trên thanh dock (không nút quay lại, chừa chỗ cho dock).
   final bool embedded;
+
+  /// Nút chuyển về thư viện sách, đặt bên phải dòng tiêu đề.
+  final Widget? modeSwitch;
 
   @override
   State<ExtHubScreen> createState() => _ExtHubScreenState();
@@ -1157,6 +1164,8 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                           child: const Icon(Icons.priority_high_rounded,
                               size: 14),
                         ),
+                        const Spacer(),
+                        if (widget.modeSwitch != null) widget.modeSwitch!,
                       ],
                     ),
                     const SizedBox(height: 2),

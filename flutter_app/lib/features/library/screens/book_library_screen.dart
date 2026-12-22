@@ -39,11 +39,15 @@ class BookLibraryScreen extends StatefulWidget {
     required this.controller,
     this.cleanbookController,
     this.cloudSyncController,
+    this.modeSwitch,
   });
 
   final LibraryController controller;
   final CleanbookController? cleanbookController;
   final CloudSyncController? cloudSyncController;
+
+  /// Nút chuyển sang thư viện mở rộng, đặt bên phải dòng tiêu đề.
+  final Widget? modeSwitch;
 
   @override
   State<BookLibraryScreen> createState() => _BookLibraryScreenState();
@@ -427,6 +431,9 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                               });
                             },
                             showTuneButton: _filterMode != LibraryFilterMode.audiobooks,
+                            trailing: isInsideDrillDown
+                                ? null
+                                : _buildQuickPill(context, c),
                           ),
                           const SizedBox(height: 8),
                         ],
@@ -536,26 +543,10 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
   // HEADERS
   // ---------------------------------------------------------------------------
 
-  Widget _buildMainHeader(BuildContext context, LibraryController c) {
+  /// Các nút nhanh (chọn nhiều, thêm sách, tùy chọn) nằm cạnh thanh tìm kiếm.
+  Widget _buildQuickPill(BuildContext context, LibraryController c) {
     final neo = context.neo;
-    final cs = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Text(
-              'Thư viện sách',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const Spacer(),
-            // 4-icon Neo-Brutalist Quick Action Pill
-            Container(
+    return Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
@@ -619,7 +610,28 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                   ),
                 ],
               ),
+            );
+  }
+
+  Widget _buildMainHeader(BuildContext context, LibraryController c) {
+    final neo = context.neo;
+    final cs = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Thư viện sách',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.3,
+              ),
             ),
+            const Spacer(),
+            if (widget.modeSwitch != null) widget.modeSwitch!,
           ],
         ),
         const SizedBox(height: 2),
@@ -819,6 +831,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
     required VoidCallback onPrevMatch,
     required VoidCallback onNextMatch,
     required bool showTuneButton,
+    Widget? trailing,
     String hintText = 'Tìm sách, tác giả, thể loại…',
   }) {
     final neo = context.neo;
@@ -913,6 +926,10 @@ filled: false,
             ),
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing,
+        ],
         if (showTuneButton) ...[
           const SizedBox(width: 8),
           NeoCircleIconButton(
