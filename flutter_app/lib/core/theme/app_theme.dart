@@ -74,7 +74,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
       case NeoStyle.goc:
         return radius;
       case NeoStyle.ios:
-        return radius >= 100 ? radius : radius * 1.2;
+        return radius >= 100 ? radius : radius * 1.4;
       case NeoStyle.eink:
         return radius >= 100 ? 10 : radius * 0.3;
       case NeoStyle.lumia:
@@ -88,7 +88,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
       case NeoStyle.goc:
         return 1.5;
       case NeoStyle.ios:
-        return 0.8;
+        return 0.0;
       case NeoStyle.eink:
         return 2.2;
       case NeoStyle.lumia:
@@ -108,9 +108,9 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
       case NeoStyle.ios:
         return [
           BoxShadow(
-              color: Color(isDark ? 0x66000000 : 0x1F000000),
-              blurRadius: 12,
-              offset: const Offset(0, 3)),
+              color: Color(isDark ? 0x55000000 : 0x14000000),
+              blurRadius: 22,
+              offset: const Offset(0, 6)),
         ];
       case NeoStyle.eink:
       case NeoStyle.lumia:
@@ -126,7 +126,7 @@ class NeoBrutalistTokens extends ThemeExtension<NeoBrutalistTokens> {
       case NeoStyle.ios:
         return copyWith(
           style: s,
-          inkBorder: isDark ? const Color(0x33FFFFFF) : const Color(0x1F000000),
+          inkBorder: isDark ? const Color(0x1AFFFFFF) : const Color(0x0F000000),
           hardShadow: Colors.transparent,
           paperSurface:
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),

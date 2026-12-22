@@ -254,7 +254,7 @@ class _LibraryListView extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(boxShadow: neoDrop(context),
                             color: neo.secondaryPaper,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(neo.r(999)),
                             border: Border.all(color: neo.inkBorder, width: 1),
                           ),
                           child: Text(
@@ -293,7 +293,7 @@ class _LibraryListView extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(context.neo.r(999)),
                       child: LinearProgressIndicator(
                         value: pct / 100.0,
                         minHeight: 4,
@@ -378,7 +378,7 @@ class _LibraryCoverGridView extends StatelessWidget {
               color: isHighlighted
                   ? BooknewColors.amberGoldSoft
                   : (isSelected ? BooknewColors.coralRedSoft : neo.paperSurface),
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(neo.r(13)),
               border: Border.all(
                 color: isHighlighted
                     ? BooknewColors.amberGold

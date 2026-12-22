@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../theme/neo_style.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -31,7 +32,14 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.neo.isDark;
+    final neo = context.neo;
+    final isDark = neo.isDark;
+    // Lumia: vuông vức; E-ink: bo ít; iOS/gốc: viên thuốc.
+    final styled = switch (neo.style) {
+      NeoStyle.lumia => 0.0,
+      NeoStyle.eink => 10.0,
+      _ => radius,
+    };
     return Transform(
       alignment: Alignment.center,
       transform: Matrix4.diagonal3Values(stretchX, squishY, 1.0),
@@ -40,7 +48,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
           isDark: isDark,
           borderWidth: math.max(borderWidth, 1.55),
           shadowOffset: shadowOffset,
-          corner: radius,
+          corner: styled,
           fill: fill,
         ),
         child: child,

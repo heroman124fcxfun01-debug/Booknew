@@ -579,7 +579,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
                 color: neo.paperSurface,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(neo.r(999)),
                 border: Border.all(color: neo.inkBorder, width: 1.5),
                 boxShadow: [
                   BoxShadow(
@@ -863,7 +863,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               color: neo.paperSurface,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(neo.r(999)),
               border: Border.all(color: neo.inkBorder, width: 1.5),
               boxShadow: [
                 BoxShadow(
@@ -901,7 +901,7 @@ filled: false,
                       color: matchCount > 0
                           ? BooknewColors.amberGoldSoft
                           : BooknewColors.coralRedSoft,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(context.neo.r(999)),
                     ),
                     child: Text(
                       matchCount > 0
@@ -1052,7 +1052,7 @@ filled: false,
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(boxShadow: neoDrop(context),
                         color: BooknewColors.coralRed,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(neo.r(999)),
                         border: Border.all(color: neo.inkBorder, width: 1.2),
                       ),
                       child: Text(
@@ -1588,7 +1588,7 @@ filled: false,
                               height: 56,
                               decoration: BoxDecoration(boxShadow: neoDrop(context),
                                 color: context.neo.secondaryPaper,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(context.neo.r(8)),
                                 border: Border.all(
                                     color: context.neo.inkBorder, width: 1.2),
                               ),

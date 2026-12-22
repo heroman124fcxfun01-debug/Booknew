@@ -308,7 +308,7 @@ class NeoPaperStackContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
-    final radius = BorderRadius.circular(cornerRadius);
+    final radius = BorderRadius.circular(neo.r(cornerRadius));
     return Padding(
       padding: const EdgeInsets.only(right: 6, bottom: 6),
       child: Stack(

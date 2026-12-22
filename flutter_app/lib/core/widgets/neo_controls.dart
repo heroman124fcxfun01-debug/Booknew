@@ -87,7 +87,7 @@ class NeoDropletSwitch extends StatelessWidget {
           color: value
               ? BooknewColors.cobaltBlue
               : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(context.neo.r(99)),
           border: Border.all(
               color: context.neo.inkBorder.withValues(alpha: 0.35)),
         ),
@@ -545,7 +545,7 @@ class NeoTile extends StatelessWidget {
         decoration: neoRaised(context, radius: 14),
         child: Material(
           type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(context.neo.r(14)),
           clipBehavior: Clip.antiAlias,
           child: child,
         ),
