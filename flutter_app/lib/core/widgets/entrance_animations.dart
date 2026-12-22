@@ -17,7 +17,7 @@ class BodyEntranceState extends State<BodyEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: widget.burst ? 460 : 240),
+    duration: Duration(milliseconds: widget.burst ? 300 : 180),
   )..forward();
 
   @override
@@ -30,7 +30,7 @@ class BodyEntranceState extends State<BodyEntrance>
   Widget build(BuildContext context) {
     if (widget.burst) {
       // Mở nhóm/bộ sưu tập: nội dung được kéo xuống từ trên như kéo rèm,
-      // tới nơi nảy nhẹ lên một chút.
+      // tới nơi dừng êm.
       final t = CurvedAnimation(parent: _c, curve: const CurtainCurve());
       return AnimatedBuilder(
         animation: _c,
@@ -53,15 +53,14 @@ class BodyEntranceState extends State<BodyEntrance>
   }
 }
 
-/// Đi tới nơi rồi nảy quá một chút (~4%) và về chỗ, như kéo rèm.
+/// Đi tới nơi rồi dừng, không nảy.
 class CurtainCurve extends Curve {
   const CurtainCurve();
 
   @override
   double transformInternal(double t) {
-    const s = 0.55;
-    t -= 1.0;
-    return t * t * ((s + 1) * t + s) + 1.0;
+    // Không còn nảy: chạy tới nơi rồi dừng, êm và nhanh.
+    return Curves.easeOutCubic.transform(t);
   }
 }
 
@@ -104,7 +103,7 @@ class StaggerInState extends State<StaggerIn>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
+    duration: const Duration(milliseconds: 240),
   );
 
   @override
@@ -127,11 +126,11 @@ class StaggerInState extends State<StaggerIn>
 
   @override
   Widget build(BuildContext context) {
-    final begin = math.min(widget.index, 8) * 0.07;
+    final begin = math.min(widget.index, 4) * 0.05;
     final t = CurvedAnimation(
       parent: _c,
-      curve: Interval(begin, math.min(1.0, begin + 0.5),
-          curve: Curves.easeOutCubic),
+      curve: Interval(begin, math.min(1.0, begin + 0.7),
+          curve: Curves.easeOut),
     );
     return AnimatedBuilder(
       animation: t,
@@ -139,7 +138,7 @@ class StaggerInState extends State<StaggerIn>
       builder: (context, child) => Opacity(
         opacity: t.value,
         child: Transform.translate(
-          offset: Offset(0, (1 - t.value) * 36),
+          offset: Offset(0, (1 - t.value) * 10),
           child: child,
         ),
       ),
