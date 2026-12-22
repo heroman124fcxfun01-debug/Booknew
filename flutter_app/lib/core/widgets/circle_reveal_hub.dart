@@ -122,7 +122,11 @@ class _CircleRevealHubState extends State<CircleRevealHub>
     if (i == 1 && !_secondBuilt) {
       child = const SizedBox.shrink();
     } else {
-      child = i == 0 ? widget.first(_switch(0)) : widget.second(_switch(1));
+      // Mỗi trang là một lớp riêng đã vẽ sẵn: lúc nở tròn chỉ việc cắt lớp
+      // ấy theo hình tròn, không phải vẽ lại cả trang ở từng khung hình.
+      child = RepaintBoundary(
+        child: i == 0 ? widget.first(_switch(0)) : widget.second(_switch(1)),
+      );
     }
     if (i == _incoming) {
       child = AnimatedBuilder(
