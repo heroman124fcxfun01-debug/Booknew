@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -376,8 +377,8 @@ class VieNeuBridge {
       {bool keep = false}) async {
     // [keep]: câu tạo sẵn ngắn, để chạy xong kể cả khi có lệnh dừng.
     bool cancelled() => !keep && generation != _generation;
-    final waves = <Float32List>[];
-    var total = 0;
+    final raw = <Float32List>[];
+    final punct = <bool>[];
     var i = 0;
     for (final chunk in splitIntoChunks(_normalizer!.normalize(text),
         compounds: _compounds ?? const {})) {
@@ -386,24 +387,34 @@ class VieNeuBridge {
       final wave = await _engine!.synthesize(phonemes, voice,
           seed: 42 + index + i++, cancelled: cancelled, cancellable: !keep);
       if (wave.isEmpty) continue;
-      final trimmed = trimSilence(wave);
+      raw.add(wave);
       // Câu có dấu phẩy, dấu chấm bên trong thì giữ nguyên nhịp nghỉ.
-      final punctuated = RegExp(r'[,.;:!?…\-]\s').hasMatch(chunk.trim());
-      waves.add(punctuated ? trimmed : tightenPauses(trimmed));
-      total += waves.last.length;
+      punct.add(RegExp(r'[,.;:!?…\-]\s').hasMatch(chunk.trim()));
     }
-    if (waves.isEmpty || cancelled()) return null;
-    final all = Float32List(total);
-    var at = 0;
-    for (final w in waves) {
-      all.setAll(at, w);
-      at += w.length;
-    }
+    if (raw.isEmpty || cancelled()) return null;
     final end = text.trimRight();
     final pause = RegExp(r'[.!?…]["”’»)]*$').hasMatch(end) ? 220 : 90;
+    // Cắt lặng, ghép, mã hóa WAV là việc nặng: làm ở luồng riêng để giao
+    // diện (animation) và giọng đọc không tranh nhau một luồng.
+    final bytes = await Isolate.run(() {
+      final waves = <Float32List>[];
+      var total = 0;
+      for (var k = 0; k < raw.length; k++) {
+        final trimmed = trimSilence(raw[k]);
+        waves.add(punct[k] ? trimmed : tightenPauses(trimmed));
+        total += waves.last.length;
+      }
+      final all = Float32List(total);
+      var at = 0;
+      for (final w in waves) {
+        all.setAll(at, w);
+        at += w.length;
+      }
+      return encodeWav(all, pauseMs: pause);
+    });
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/vieneu_${generation}_$index.wav');
-    return file.writeAsBytes(encodeWav(all, pauseMs: pause));
+    return file.writeAsBytes(bytes);
   }
 
   static Set<String>? _compounds;
