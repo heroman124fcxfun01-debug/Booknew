@@ -4,8 +4,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
 /// Hai trang xen kẽ, đổi bằng nút ⇄ ở dòng tiêu đề. Trang mới nở ra từ chính
-/// nút vừa bấm: lúc đầu chậm đến cỡ 1/4 bề ngang màn hình, sau đó phóng nhanh
-/// tràn toàn màn hình. Cả hai trang luôn được giữ nguyên trạng thái.
+/// nút vừa bấm: trang cũ mờ đi, trang mới phóng nhẹ và hiện dần (nhanh, nhẹ).
+/// Cả hai trang luôn được giữ nguyên trạng thái.
 class CircleRevealHub extends StatefulWidget {
   const CircleRevealHub({
     super.key,
@@ -30,7 +30,7 @@ class CircleRevealHub extends StatefulWidget {
 class _CircleRevealHubState extends State<CircleRevealHub>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1000));
+      vsync: this, duration: const Duration(milliseconds: 380));
   final GlobalKey _stackKey = GlobalKey();
   final List<GlobalKey> _btnKeys = [GlobalKey(), GlobalKey()];
   int _shown = 0;
@@ -104,22 +104,6 @@ class _CircleRevealHubState extends State<CircleRevealHub>
     );
   }
 
-  double _radius(double t, Size size) {
-    final far = [
-      _center.distance,
-      (_center - Offset(size.width, 0)).distance,
-      (_center - Offset(0, size.height)).distance,
-      (_center - Offset(size.width, size.height)).distance,
-    ].reduce(math.max);
-    final quarter = math.min(size.width / 4, far);
-    const split = 0.55;
-    if (t < split) {
-      return quarter * Curves.easeInOutSine.transform(t / split);
-    }
-    final u = (t - split) / (1 - split);
-    return quarter + (far - quarter) * Curves.easeInCubic.transform(u);
-  }
-
   Widget _page(int i, Size size) {
     final visible = i == _shown || i == _incoming;
     Widget child;
@@ -133,12 +117,31 @@ class _CircleRevealHubState extends State<CircleRevealHub>
       );
     }
     if (i == _incoming) {
-      child = AnimatedBuilder(
-        animation: _ctrl,
-        builder: (context, c) => ClipPath(
-          clipper: _CircleClipper(_center, _radius(_ctrl.value, size)),
-          child: c,
+      // Trang mới phóng nhẹ từ chỗ nút vừa bấm và hiện dần sau khi trang cũ
+      // đã mờ đi, nên chữ hai trang không chồng lên nhau.
+      final align = Alignment(
+        size.width <= 0 ? 0 : (_center.dx / size.width) * 2 - 1,
+        size.height <= 0 ? 0 : (_center.dy / size.height) * 2 - 1,
+      );
+      final fadeIn = CurvedAnimation(
+          parent: _ctrl,
+          curve: const Interval(0.4, 1.0, curve: Curves.easeOut));
+      final grow = CurvedAnimation(
+          parent: _ctrl,
+          curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic));
+      child = FadeTransition(
+        opacity: fadeIn,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.9, end: 1.0).animate(grow),
+          alignment: align,
+          child: child,
         ),
+      );
+    } else if (i == _shown && _incoming != null) {
+      child = FadeTransition(
+        opacity: Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(
+            parent: _ctrl,
+            curve: const Interval(0.0, 0.45, curve: Curves.easeIn))),
         child: child,
       );
     }
@@ -168,18 +171,4 @@ class _CircleRevealHubState extends State<CircleRevealHub>
       },
     );
   }
-}
-
-class _CircleClipper extends CustomClipper<Path> {
-  _CircleClipper(this.center, this.radius);
-  final Offset center;
-  final double radius;
-
-  @override
-  Path getClip(Size size) =>
-      Path()..addOval(Rect.fromCircle(center: center, radius: radius));
-
-  @override
-  bool shouldReclip(_CircleClipper old) =>
-      old.radius != radius || old.center != center;
 }
