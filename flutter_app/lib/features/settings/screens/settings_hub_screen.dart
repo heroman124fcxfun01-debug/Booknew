@@ -4,7 +4,7 @@ import '../../../core/widgets/hub_pill.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
 import '../../library/state/library_controller.dart';
-import '../../library/widgets/library_sheets.dart';
+import '../../library/widgets/library_dialogs.dart';
 import '../../sync/screens/sync_settings_screen.dart';
 import '../../sync/state/cloud_sync_controller.dart';
 import '../widgets/library_info_dialog.dart';

@@ -25,6 +25,7 @@ Widget readerAppearanceBody(
   required ValueChanged<AdvancedReaderSettings> onChanged,
   double fraction = 0.5,
 }) {
+  final context = ctx;
       var local = settings;
       return StatefulBuilder(
         builder: (ctx, setS) {

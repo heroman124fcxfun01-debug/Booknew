@@ -31,6 +31,7 @@ Widget readerAudioBody(
   required ValueChanged<AdvancedReaderSettings> onChanged,
   double fraction = 0.5,
 }) {
+  final context = ctx;
   final wordCtrl = TextEditingController();
   final spokenCtrl = TextEditingController();
   bool isGlobalRule = true;
