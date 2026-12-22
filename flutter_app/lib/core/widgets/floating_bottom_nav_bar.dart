@@ -6,8 +6,8 @@ import '../theme/app_theme.dart';
 import 'neo_liquid_droplet.dart';
 
 enum AppMainTab {
-  bookLibrary('Thư viện'),
   community('Cộng đồng và Cleanbook'),
+  bookLibrary('Thư viện'),
   settings('Cài đặt');
 
   const AppMainTab(this.label);

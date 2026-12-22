@@ -330,18 +330,6 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
           _AnimatedTabStack(
             index: _selectedTab.index,
             children: [
-              // Thư viện: chính + mở rộng, chuyển bằng viên thuốc phía trên.
-              LibraryHubScreen(
-                main: (modeSwitch) => BookLibraryScreen(
-                  controller: lib,
-                  cleanbookController: cleanbook,
-                  cloudSyncController: widget.cloudSyncController,
-                  modeSwitch: modeSwitch,
-                ),
-                extended: (modeSwitch) => ExtHubScreen(
-                    library: lib, embedded: true, modeSwitch: modeSwitch),
-              ),
-
               // Cleanbook (hiện trước) và Cộng đồng.
               CommunityHubScreen(
                 other: (modeSwitch) => WdeScreen(
@@ -358,6 +346,18 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                       setState(() => _selectedTab = AppMainTab.bookLibrary),
                   onOpenLibraryBook: _openLibraryBookById,
                 ),
+              ),
+
+              // Thư viện: chính + mở rộng, chuyển bằng viên thuốc phía trên.
+              LibraryHubScreen(
+                main: (modeSwitch) => BookLibraryScreen(
+                  controller: lib,
+                  cleanbookController: cleanbook,
+                  cloudSyncController: widget.cloudSyncController,
+                  modeSwitch: modeSwitch,
+                ),
+                extended: (modeSwitch) => ExtHubScreen(
+                    library: lib, embedded: true, modeSwitch: modeSwitch),
               ),
 
               // Cài đặt: chung + Studio.
