@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'neo_controls.dart';
+import '../theme/app_theme.dart';
 
 /// Hai trang xen kẽ, đổi bằng nút ⇄ ở dòng tiêu đề. Trang mới nở ra từ chính
 /// nút vừa bấm: lúc đầu chậm đến cỡ 1/4 bề ngang màn hình, sau đó phóng nhanh
@@ -77,7 +77,15 @@ class _CircleRevealHubState extends State<CircleRevealHub>
       child: Container(
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: neoRaised(context, radius: 99),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(context.neo.r(99)),
+          border: context.neo.borderW <= 0
+              ? null
+              : Border.all(
+                  color: context.neo.inkBorder, width: context.neo.borderW),
+          boxShadow: context.neo.blockShadow,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
