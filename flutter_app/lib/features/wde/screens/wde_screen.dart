@@ -31,6 +31,7 @@ class WdeScreen extends StatefulWidget {
 
 class _WdeScreenState extends State<WdeScreen> {
   final TextEditingController _urlCtrl = TextEditingController();
+  final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _fromChapCtrl = TextEditingController(text: '1');
   final TextEditingController _toChapCtrl = TextEditingController(text: '50');
   bool _showCommunityView = false;
@@ -46,6 +47,7 @@ class _WdeScreenState extends State<WdeScreen> {
   void dispose() {
     widget.controller.removeListener(_onControllerEvent);
     _urlCtrl.dispose();
+    _searchCtrl.dispose();
     _fromChapCtrl.dispose();
     _toChapCtrl.dispose();
     super.dispose();
@@ -141,6 +143,61 @@ class _WdeScreenState extends State<WdeScreen> {
           );
   }
 
+  /// Tìm trên web: gõ địa chỉ thì mở thẳng, gõ chữ thì tìm bằng Google.
+  void _searchWeb(WdeController c, String input) {
+    final text = input.trim();
+    if (text.isEmpty) return;
+    var url = text;
+    if (!url.startsWith('http')) {
+      url = url.contains('.') && !url.contains(' ')
+          ? 'https://$url'
+          : 'https://www.google.com/search?q=${Uri.encodeQueryComponent(url)}';
+    }
+    _searchCtrl.clear();
+    _openBrowser(c, url: url);
+  }
+
+  Widget _buildWebSearchBar(BuildContext context, WdeController c) {
+    final neo = context.neo;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+      decoration: BoxDecoration(
+        color: neo.secondaryPaper,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: neo.inkBorder, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.public_rounded,
+              size: 17, color: BooknewColors.cobaltBlue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchCtrl,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) => _searchWeb(c, v),
+              style: const TextStyle(fontSize: 12.5),
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                hintText: 'Tìm kiếm hoặc nhập địa chỉ web…',
+              ),
+            ),
+          ),
+          NeoCircleIconButton(
+            size: 30,
+            onTap: () => _searchWeb(c, _searchCtrl.text),
+            child: const Icon(Icons.search_rounded, size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openBrowser(WdeController c, {String? url}) {
     final tab = c.tabs.firstWhere((t) => t.id == c.activeTabId,
         orElse: () => c.tabs.first);
@@ -152,7 +209,7 @@ class _WdeScreenState extends State<WdeScreen> {
     ));
   }
 
-  /// Thẻ "Trình duyệt Web gốc" như bản cũ.
+  /// Thẻ trình duyệt thu gọn: thanh tìm web, dán link truyện, các tab.
   Widget _buildBrowserCard(BuildContext context, WdeController c, ColorScheme cs) {
     final neo = context.neo;
     Widget chip(String text, VoidCallback onTap,
@@ -195,52 +252,7 @@ class _WdeScreenState extends State<WdeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: neoRaised(context,
-                    radius: 99,
-                    color: BooknewColors.cobaltBlue.withValues(alpha: 0.14)),
-                child: const Icon(Icons.public_rounded,
-                    size: 19, color: BooknewColors.cobaltBlue),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text('Trình duyệt Web gốc',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () => _openBrowser(c),
-            child: Container(
-              height: 58,
-              decoration: neoRaised(context,
-                  radius: 99, color: BooknewColors.cobaltBlue),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.open_in_browser_rounded, color: Colors.white, size: 20),
-                  SizedBox(width: 10),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('Duyệt web',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800)),
-                      Text('(công cụ nút home ảo)',
-                          style: TextStyle(color: Color(0xFF7A1212), fontSize: 11)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _buildWebSearchBar(context, c),
           const SizedBox(height: 10),
           _buildHtmlLinkBar(context, c),
           const SizedBox(height: 12),
@@ -281,16 +293,6 @@ class _WdeScreenState extends State<WdeScreen> {
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              chip('Google', () => _openBrowser(c, url: 'https://www.google.com')),
-              for (final site in kWdeQuickNovelSites)
-                chip(site.label, () => _openBrowser(c, url: site.url)),
-            ],
           ),
         ],
       ),

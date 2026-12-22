@@ -4,11 +4,9 @@ import '../theme/app_theme.dart';
 import 'neo_liquid_droplet.dart';
 
 enum AppMainTab {
-  cleanbook('Cleanbook'),
-  studio('Studio'),
-  bookLibrary('Library'),
-  macro('Macro'),
-  wde('WDE');
+  bookLibrary('Thư viện'),
+  community('Cộng đồng và Cleanbook'),
+  settings('Cài đặt');
 
   const AppMainTab(this.label);
   final String label;
@@ -149,8 +147,6 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
 
   Widget _buildIcon(AppMainTab tab, Color tint, bool selected) {
     switch (tab) {
-      case AppMainTab.cleanbook:
-        return Icon(Icons.auto_awesome_rounded, size: 22, color: tint);
       case AppMainTab.bookLibrary:
         return SizedBox(
           width: 22,
@@ -159,12 +155,10 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             painter: _StandingThreeBooksPainter(tint: tint, filled: selected),
           ),
         );
-      case AppMainTab.studio:
-        return Icon(Icons.headphones_rounded, size: 22, color: tint);
-      case AppMainTab.macro:
-        return Icon(Icons.menu_book_rounded, size: 22, color: tint);
-      case AppMainTab.wde:
+      case AppMainTab.community:
         return Icon(Icons.shopping_basket_rounded, size: 22, color: tint);
+      case AppMainTab.settings:
+        return Icon(Icons.settings_rounded, size: 22, color: tint);
     }
   }
 }

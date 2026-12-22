@@ -8,7 +8,6 @@ import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_liquid_droplet.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../reader/screens/book_reader_screen.dart';
-import '../../sync/screens/sync_settings_screen.dart';
 import '../../sync/state/cloud_sync_controller.dart';
 import '../models/library_models.dart';
 import '../state/library_controller.dart';
@@ -17,7 +16,6 @@ import '../widgets/library_audiobooks_section.dart';
 import '../widgets/library_book_cover.dart';
 import '../widgets/library_dialogs.dart';
 import '../widgets/library_view_modes.dart';
-import '../../settings/widgets/library_info_dialog.dart';
 import '../../settings/widgets/reading_surface.dart';
 import '../data/book_converter.dart';
 import '../widgets/import_flow_widgets.dart';
@@ -278,16 +276,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           },
         );
       },
-    );
-  }
-
-  void _openCloudSyncScreen() {
-    final syncCtrl = widget.cloudSyncController;
-    if (syncCtrl == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SyncSettingsScreen(controller: syncCtrl),
-      ),
     );
   }
 
@@ -565,15 +553,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                 letterSpacing: -0.3,
               ),
             ),
-            const SizedBox(width: 6),
-            NeoCircleIconButton(
-              onTap: () => showLibraryInfoStatsDialog(
-                context: context,
-                controller: c,
-              ),
-              size: 26,
-              child: const Icon(Icons.priority_high_rounded, size: 14),
-            ),
             const Spacer(),
             // 4-icon Neo-Brutalist Quick Action Pill
             Container(
@@ -608,12 +587,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     },
                   ),
                   _QuickPillIconBtn(
-                    icon: Icons.cloud_sync_rounded,
-                    tooltip: 'Đồng bộ đám mây',
-                    iconColor: BooknewColors.cloudAccent,
-                    onTap: _openCloudSyncScreen,
-                  ),
-                  _QuickPillIconBtn(
                     icon: Icons.add_rounded,
                     tooltip: 'Nhập sách mới',
                     iconColor: BooknewColors.cobaltBlue,
@@ -623,12 +596,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     icon: Icons.link_rounded,
                     tooltip: 'Tùy chọn thư viện',
                     onTap: () => showNeoMenu(context, [
-                      NeoMenuItem('Cài đặt đọc sách', Icons.settings_rounded,
-                          () => showReaderGeneralSettingsSheet(
-                                context: context,
-                                controller: c,
-                              ),
-                          color: BooknewColors.cobaltBlue),
                       NeoMenuItem(
                           'Tạo bộ sưu tập',
                           Icons.create_new_folder_rounded,

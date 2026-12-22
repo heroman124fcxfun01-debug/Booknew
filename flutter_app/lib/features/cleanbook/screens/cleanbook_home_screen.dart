@@ -349,15 +349,6 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   size: 17,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              NeoCircleIconButton(
-                                onTap: () => showCleanbookSettingsDialog(
-                                  context: context,
-                                  controller: c,
-                                ),
-                                child: const Icon(Icons.settings_rounded,
-                                    size: 18),
-                              ),
                             ],
                           ),
                         ),

@@ -8,6 +8,10 @@ import 'features/cleanbook/screens/cleanbook_home_screen.dart';
 import 'features/cleanbook/state/cleanbook_controller.dart';
 import 'features/library/models/library_models.dart';
 import 'features/library/screens/book_library_screen.dart';
+import 'features/library/screens/library_hub_screen.dart';
+import 'features/settings/screens/settings_hub_screen.dart';
+import 'features/wde/screens/community_hub_screen.dart';
+
 import 'features/library/state/library_controller.dart';
 import 'features/library/widgets/library_book_cover.dart';
 import 'features/reader/screens/book_reader_screen.dart';
@@ -326,33 +330,38 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
           _AnimatedTabStack(
             index: _selectedTab.index,
             children: [
-              // Tab 1: Complete Cleanbook Module
-              CleanbookHomeScreen(
-                controller: cleanbook,
-                isDarkMode: lib.isDarkMode,
-                onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
-                onOpenLibraryTab: () =>
-                    setState(() => _selectedTab = AppMainTab.bookLibrary),
-                onOpenLibraryBook: _openLibraryBookById,
+              // Thư viện: chính + mở rộng, chuyển bằng viên thuốc phía trên.
+              LibraryHubScreen(
+                main: BookLibraryScreen(
+                  controller: lib,
+                  cleanbookController: cleanbook,
+                  cloudSyncController: widget.cloudSyncController,
+                ),
+                extended: ExtHubScreen(library: lib, embedded: true),
               ),
 
-              // Tab 3: Complete Voice Studio Module
-              StudioScreen(controller: widget.studioController),
-
-              // Tab 2: Complete Book Library + Advanced Reader + Cloud Sync
-              BookLibraryScreen(
-                controller: lib,
-                cleanbookController: cleanbook,
-                cloudSyncController: widget.cloudSyncController,
+              // Cộng đồng và web; lướt xuống là Cleanbook.
+              CommunityHubScreen(
+                top: WdeScreen(
+                  controller: widget.wdeController,
+                  onOpenLibraryBook: _openLibraryBookById,
+                ),
+                bottom: CleanbookHomeScreen(
+                  controller: cleanbook,
+                  isDarkMode: lib.isDarkMode,
+                  onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
+                  onOpenLibraryTab: () =>
+                      setState(() => _selectedTab = AppMainTab.bookLibrary),
+                  onOpenLibraryBook: _openLibraryBookById,
+                ),
               ),
 
-              // Macro: Thư viện mở rộng (nguồn truyện, kho tiện ích, tủ truyện)
-              ExtHubScreen(library: lib, embedded: true),
-
-              // Tab 4: Complete WDE & Community Library Module
-              WdeScreen(
-                controller: widget.wdeController,
-                onOpenLibraryBook: _openLibraryBookById,
+              // Cài đặt: chung + Studio.
+              SettingsHubScreen(
+                library: lib,
+                cleanbook: cleanbook,
+                cloudSync: widget.cloudSyncController,
+                studio: StudioScreen(controller: widget.studioController),
               ),
             ],
           ),
