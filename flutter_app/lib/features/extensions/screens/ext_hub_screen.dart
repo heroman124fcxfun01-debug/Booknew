@@ -9,6 +9,7 @@ import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
 import '../../library/state/library_controller.dart';
+import '../../library/widgets/book_open_route.dart';
 import '../../library/widgets/library_dialogs.dart';
 import '../../library/widgets/library_view_modes.dart';
 import 'ext_browse_screen.dart';
@@ -771,7 +772,8 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   }
 
   void _openDetail(ExtInfo ext, ExtItem i) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(BookOpenRoute<void>(
+        cover: (w, h) => ExtImage(i.cover, referer: ext.source),
         builder: (_) => ExtDetailScreen(ext: ext, item: i, library: widget.library)));
   }
 

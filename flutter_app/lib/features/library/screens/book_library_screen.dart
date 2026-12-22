@@ -190,7 +190,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
   void _openBookReader(LibraryBook book) {
     Navigator.of(context).push(
       BookOpenRoute<void>(
-        book: book,
+        cover: BookOpenRoute.coverOf(book),
         builder: (_) => AdvancedBookReaderScreen(
           book: book,
           libraryController: widget.controller,

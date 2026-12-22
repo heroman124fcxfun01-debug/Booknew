@@ -7,6 +7,7 @@ import '../../../core/widgets/fast_scrollbar.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../library/state/library_controller.dart';
+import '../../library/widgets/book_open_route.dart';
 import '../../wde/widgets/wde_browser_widgets.dart';
 import '../widgets/ext_job_dialog.dart';
 import 'ext_reader_screen.dart';
@@ -236,7 +237,9 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
                         return StaggerIn(
                           index: i % 12,
                           child: GestureDetector(
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          onTap: () => Navigator.of(context).push(BookOpenRoute<void>(
+                              cover: (w, h) => ExtImage(item.cover,
+                                  referer: widget.ext.source),
                               builder: (_) => ExtDetailScreen(
                                   ext: widget.ext, item: item, library: widget.library))),
                           child: Column(

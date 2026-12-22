@@ -3,15 +3,29 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../settings/widgets/reading_surface.dart';
-import '../models/library_models.dart';
 import 'library_book_cover.dart';
+import '../models/library_models.dart';
 
 /// Mở sách: bìa sách lắc lư bay ra giữa màn hình, mở bìa ra, rồi phóng to dần
 /// vào giao diện đọc. Thoát thì giữ kiểu kéo rèm của [ReadingPageRoute].
 class BookOpenRoute<T> extends ReadingPageRoute<T> {
-  BookOpenRoute({required super.builder, required this.book});
+  BookOpenRoute({required super.builder, required this.cover});
 
-  final LibraryBook book;
+  /// Bìa sách vẽ theo cỡ (rộng, cao) cho hiệu ứng bay.
+  final Widget Function(double width, double height) cover;
+
+  /// Bìa của sách trong thư viện chính.
+  static Widget Function(double, double) coverOf(LibraryBook book) =>
+      (w, h) => LibraryBookCoverThumbnail(
+            title: book.title,
+            author: book.author,
+            coverPath: book.coverPath,
+            coverTemplateKey: book.coverTemplateKey,
+            coverAccentArgb: book.coverAccentArgb,
+            width: w,
+            height: h,
+            cornerRadius: 6,
+          );
 
   @override
   Duration get transitionDuration => const Duration(milliseconds: 1300);
@@ -57,15 +71,9 @@ class BookOpenRoute<T> extends ReadingPageRoute<T> {
         final readerOpacity = seg(0.78, 0.98, Curves.easeIn);
         final dim = 0.5 * seg(0, 0.25) * (1 - seg(0.8, 1));
 
-        final cover = LibraryBookCoverThumbnail(
-          title: book.title,
-          author: book.author,
-          coverPath: book.coverPath,
-          coverTemplateKey: book.coverTemplateKey,
-          coverAccentArgb: book.coverAccentArgb,
-          width: _w,
-          height: _h,
-          cornerRadius: 6,
+        final coverWidget = ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(width: _w, height: _h, child: cover(_w, _h)),
         );
         final page = Container(
           width: _w,
@@ -129,7 +137,7 @@ class BookOpenRoute<T> extends ReadingPageRoute<T> {
                                   transform: Matrix4.identity()
                                     ..setEntry(3, 2, 0.0011)
                                     ..rotateY(-open),
-                                  child: open > math.pi / 2 ? back : cover,
+                                  child: open > math.pi / 2 ? back : coverWidget,
                                 ),
                               ],
                             ),
