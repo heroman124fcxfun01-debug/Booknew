@@ -140,9 +140,9 @@ class _GeneralSettings extends StatelessWidget {
                   ),
                   tile(
                     Icons.palette_rounded,
-                    'Giao diện, hướng dẫn và điều khoản',
-                    'Phong cách, màu, cỡ chữ, hướng dẫn sử dụng',
-                    onTap: () => showLibraryInfoStatsDialog(
+                    'Giao diện ứng dụng',
+                    'Nền sáng tối, phong cách giao diện',
+                    onTap: () => showAppInterfaceDialog(
                         context: context, controller: library),
                   ),
                   tile(
@@ -175,6 +175,19 @@ class _GeneralSettings extends StatelessWidget {
                             SyncSettingsScreen(controller: cloudSync),
                       ),
                     ),
+                  ),
+                  tile(
+                    Icons.help_outline_rounded,
+                    'Hướng dẫn',
+                    'Cách dùng thư viện, đọc sách và Cleanbook',
+                    onTap: () => showGuideDialog(
+                        context: context, controller: library),
+                  ),
+                  tile(
+                    Icons.privacy_tip_rounded,
+                    'Pháp lý và quyền riêng tư',
+                    'Chính sách, điều khoản sử dụng',
+                    onTap: () => showLegalDialog(context: context),
                   ),
                 ],
               ),

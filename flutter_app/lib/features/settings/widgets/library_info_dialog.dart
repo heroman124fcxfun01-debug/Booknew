@@ -73,6 +73,108 @@ void showLibraryInfoStatsDialog({
   );
 }
 
+/// Hộp thoại một mục riêng của Cài đặt chung.
+void _showPanel({
+  required BuildContext context,
+  required String title,
+  required String subtitle,
+  required LibraryController? controller,
+  required List<Widget> Function(BuildContext ctx) children,
+}) {
+  Widget body(BuildContext ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF71717A))),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(right: 4, bottom: 4),
+                children: children(ctx),
+              ),
+            ),
+            const SizedBox(height: 10),
+            NeoPrimaryButton(
+              text: 'Đóng',
+              height: 40,
+              onTap: () => Navigator.of(ctx).pop(),
+            ),
+          ],
+        ),
+      );
+  showNeoFloatingDialog(
+    context: context,
+    builder: (ctx) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height - 64),
+      child: controller == null
+          ? body(ctx)
+          : AnimatedBuilder(
+              animation: controller, builder: (ctx, _) => body(ctx)),
+    ),
+  );
+}
+
+/// Giao diện ứng dụng: nền sáng/tối, phong cách giao diện, nền và cỡ chữ.
+void showAppInterfaceDialog({
+  required BuildContext context,
+  required LibraryController controller,
+}) {
+  _showPanel(
+    context: context,
+    title: 'Giao diện ứng dụng',
+    subtitle: 'Nền sáng tối và phong cách giao diện',
+    controller: controller,
+    children: (ctx) => [
+      _ThemeCard(controller: controller),
+      const SizedBox(height: 8),
+      const _StyleCard(),
+      const SizedBox(height: 8),
+      _AppearanceCard(onTap: () {
+        Navigator.of(ctx).pop();
+        showAppearanceSheet(context);
+      }),
+    ],
+  );
+}
+
+/// Hướng dẫn sử dụng thư viện và Cleanbook.
+void showGuideDialog({
+  required BuildContext context,
+  required LibraryController controller,
+}) {
+  _showPanel(
+    context: context,
+    title: 'Hướng dẫn',
+    subtitle: 'Phiên bản $_appVersion · Đọc sách ngoại tuyến',
+    controller: controller,
+    children: (ctx) => [
+      _LibraryGuide(controller: controller),
+      const SizedBox(height: 8),
+      const _CleanbookGuide(),
+    ],
+  );
+}
+
+/// Pháp lý và quyền riêng tư: chính sách, điều khoản...
+void showLegalDialog({required BuildContext context}) {
+  _showPanel(
+    context: context,
+    title: 'Pháp lý và quyền riêng tư',
+    subtitle: 'Chính sách quyền riêng tư, điều khoản sử dụng',
+    controller: null,
+    children: (ctx) => [const _LegalSections()],
+  );
+}
+
 class _Header extends StatelessWidget {
   const _Header();
 
