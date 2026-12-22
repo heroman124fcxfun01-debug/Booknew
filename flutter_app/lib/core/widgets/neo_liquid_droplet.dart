@@ -151,38 +151,71 @@ class _LiquidDropletPainter extends CustomPainter {
       );
     }
     if (solid == null) {
-      // Kính kiểu iOS: nền xám trong, ánh sáng dịu từ trên xuống, viền sáng
-      // mảnh chạy chéo (sáng ở góc trên-trái, mờ ở góc dưới-phải).
+      // Kính trong: thân gần như trong suốt, bóng trong ở cạnh dưới-phải,
+      // vệt sáng cong ở nửa trên, viền sáng mảnh hai tông.
+      final dk = isDark;
       canvas.drawRRect(
         rrect,
         Paint()
-          ..color =
-              isDark ? const Color(0x1FFFFFFF) : const Color(0x14000000),
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: dk ? 0.20 : 0.42),
+              Colors.white.withValues(alpha: dk ? 0.06 : 0.12),
+            ],
+          ).createShader(rect),
+      );
+      // Bóng trong: tối dần vào phía cạnh dưới để thân nhìn dày như thủy tinh.
+      canvas.save();
+      canvas.clipRRect(rrect);
+      canvas.drawRRect(
+        rrect.deflate(1.2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.transparent,
+              Colors.black.withValues(alpha: dk ? 0.35 : 0.16),
+            ],
+            stops: const [0.45, 1.0],
+          ).createShader(rect),
+      );
+      canvas.restore();
+      // Vệt sáng cong phía trên.
+      final glintH = h * 0.46;
+      final glint = RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.08, h * 0.07, w * 0.84, glintH),
+        Radius.circular(math.min(cr, glintH / 2)),
       );
       canvas.drawRRect(
-        rrect,
+        glint,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.white.withValues(alpha: isDark ? 0.20 : 0.70),
-              Colors.white.withValues(alpha: isDark ? 0.03 : 0.10),
+              Colors.white.withValues(alpha: dk ? 0.32 : 0.75),
+              Colors.white.withValues(alpha: 0),
             ],
-          ).createShader(rect),
+          ).createShader(glint.outerRect),
       );
       canvas.drawRRect(
-        rrect.deflate(0.6),
+        rrect.deflate(0.7),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
+          ..strokeWidth = 1.4
           ..shader = LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: isDark ? 0.55 : 0.95),
-              Colors.white.withValues(alpha: isDark ? 0.08 : 0.20),
-              Colors.white.withValues(alpha: isDark ? 0.30 : 0.60),
+              Colors.white.withValues(alpha: dk ? 0.7 : 1.0),
+              Colors.white.withValues(alpha: dk ? 0.10 : 0.25),
+              Colors.white.withValues(alpha: dk ? 0.4 : 0.8),
             ],
             stops: const [0.0, 0.55, 1.0],
           ).createShader(rect),
