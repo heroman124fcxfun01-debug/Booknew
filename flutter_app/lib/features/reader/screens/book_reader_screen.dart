@@ -1156,6 +1156,10 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   /// Chiều cao viên thuốc nghe cộng khoảng hở phía dưới.
   static const double _listenBarSpace = 74;
 
+  /// Màu nút trong màn đọc: cùng tông nền trang nhưng đậm hơn một chút.
+  Color get _deepPage => Color.lerp(
+      _settings.resolvedBackground.withAlpha(255), Colors.black, 0.09)!;
+
   Widget _buildListenBar(BuildContext context, Color ink) {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
@@ -1163,16 +1167,22 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
         : SystemVoices.shortName(_settings.ttsVoiceProfile);
     final sleep = audio.remainingSleepSeconds;
 
+    final deep = _deepPage;
     Widget round(IconData icon, VoidCallback onTap) => NeoBlockButton(
-        icon: icon, height: 38, onTap: onTap, foreground: ink);
+        icon: icon,
+        height: 38,
+        onTap: onTap,
+        foreground: ink,
+        fill: deep,
+        edge: ink);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 6, 9, 8),
       // Trong suốt, cùng màu nền trang đọc.
       decoration: BoxDecoration(
-        color: _settings.resolvedBackground.withValues(alpha: 0.55),
+        color: deep,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: ink.withValues(alpha: 0.18), width: 1),
+        border: Border.all(color: ink, width: 1.4),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -1186,7 +1196,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                   ? Icons.pause_rounded
                   : Icons.play_arrow_rounded,
               height: 44,
-              fill: BooknewColors.cobaltBlue,
+              fill: deep,
+              edge: ink,
+              foreground: BooknewColors.cobaltBlue,
               onTap: audio.togglePlayPause,
             ),
             const SizedBox(width: 6),
@@ -1195,6 +1207,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
             NeoBlockButton(
               text: '${(_settings.ttsSpeechRate * 2).toStringAsFixed(2)}x',
               height: 38,
+              fill: deep,
+              edge: ink,
+              foreground: ink,
               onTap: () => showNeoMenu(context, [
                 for (final rate in voiceRates(
                     vieNeu:
@@ -1216,6 +1231,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
               child: NeoBlockButton(
                 text: voice.split(' (').first,
                 height: 38,
+                fill: deep,
+                edge: ink,
+                foreground: ink,
                 onTap: _pickVoice,
               ),
             ),
@@ -1224,6 +1242,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
               icon: Icons.timer_rounded,
               text: sleep > 0 ? '${(sleep / 60).ceil()}p' : null,
               height: 38,
+              fill: deep,
+              edge: ink,
+              foreground: ink,
               onTap: () => showNeoMenu(context, [
                 for (final minutes in const [0, 15, 30, 60, 90])
                   NeoMenuItem(
@@ -1243,7 +1264,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   Widget _buildFloatingHud(
       BuildContext context, Color hudSurface, Color hudInk) {
     // Nút nổi che kín chữ: tô đặc đúng màu nền trang sách.
-    final pageFill = _settings.resolvedBackground.withAlpha(255);
+    final pageFill = _deepPage;
     Widget button(IconData icon, String tip, VoidCallback? onTap,
             {Color? color, Color? background}) =>
         _RoundHudButton(

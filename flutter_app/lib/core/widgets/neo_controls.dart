@@ -32,8 +32,10 @@ class NeoDropletButton extends StatelessWidget {
     this.size = 46,
     this.iconColor,
     this.fill,
+    this.edge,
   });
 
+  final Color? edge;
   final Color? fill;
   final IconData icon;
   final VoidCallback? onTap;
@@ -50,6 +52,7 @@ class NeoDropletButton extends StatelessWidget {
         height: size,
         child: NeoLiquidGlassDropletPill(
           fill: fill,
+          edge: edge,
           child: Center(
             child: Icon(icon,
                 size: size * 0.46,
@@ -424,8 +427,11 @@ class NeoBlockButton extends StatelessWidget {
     this.height = 48,
     this.radius = 99,
     this.enabled = true,
+    this.edge,
   });
 
+  /// Có màu viền thì nút phẳng: không bóng, chỉ nền đặc và viền đó.
+  final Color? edge;
   final VoidCallback onTap;
   final String? text;
   final IconData? icon;
@@ -452,8 +458,15 @@ class NeoBlockButton extends StatelessWidget {
           constraints: BoxConstraints(minWidth: height),
           padding: EdgeInsets.symmetric(
               horizontal: text == null ? 0 : (height < 36 ? 10 : 14)),
-          decoration: neoRaised(context,
-              color: fill, radius: radius, enabled: enabled),
+          decoration: edge != null
+              ? BoxDecoration(
+                  color: fill ?? Theme.of(context).colorScheme.surface,
+                  borderRadius:
+                      BorderRadius.circular(context.neo.r(radius)),
+                  border: Border.all(color: edge!, width: 1.4),
+                )
+              : neoRaised(context,
+                  color: fill, radius: radius, enabled: enabled),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

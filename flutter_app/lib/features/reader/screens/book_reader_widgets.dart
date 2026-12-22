@@ -22,7 +22,7 @@ class _RoundHudButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: NeoDropletButton(
-          icon: icon, onTap: onTap, size: 46, iconColor: ink, fill: fill),
+          icon: icon, onTap: onTap, size: 46, iconColor: ink, fill: fill, edge: ink),
     );
   }
 }
@@ -78,6 +78,7 @@ class _PageScrubberState extends State<_PageScrubber> {
           height: 27,
           child: NeoLiquidGlassDropletPill(
             fill: widget.fill,
+            edge: widget.ink,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(

@@ -15,6 +15,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
     this.squishY = 1.0,
     this.radius,
     this.fill,
+    this.edge,
     this.child,
   });
 
@@ -28,6 +29,9 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
 
   /// Màu nền đặc: có thì nút che kín chữ phía sau thay vì trong suốt.
   final Color? fill;
+
+  /// Cùng với [fill]: nút phẳng, nền đặc và viền màu này (không bóng, không ánh sáng).
+  final Color? edge;
   final Widget? child;
 
   @override
@@ -50,6 +54,7 @@ class NeoLiquidGlassDropletPill extends StatelessWidget {
           shadowOffset: shadowOffset,
           corner: styled,
           fill: fill,
+          edge: edge,
         ),
         child: child,
       ),
@@ -64,8 +69,10 @@ class _LiquidDropletPainter extends CustomPainter {
     required this.shadowOffset,
     this.corner,
     this.fill,
+    this.edge,
   });
 
+  final Color? edge;
   final Color? fill;
   final double? corner;
   final bool isDark;
@@ -74,6 +81,23 @@ class _LiquidDropletPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final flatEdge = edge;
+    final flatFill = fill;
+    if (flatEdge != null && flatFill != null) {
+      final cr0 = math.min(corner ?? double.infinity,
+          math.min(size.width, size.height) / 2.0);
+      final rr = RRect.fromRectAndRadius(
+          Offset.zero & size, Radius.circular(cr0));
+      canvas.drawRRect(rr, Paint()..color = flatFill);
+      canvas.drawRRect(
+        rr.deflate(0.7),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = flatEdge,
+      );
+      return;
+    }
     final w = size.width;
     final h = size.height;
     if (w <= 1 || h <= 1) return;
@@ -180,6 +204,7 @@ class _LiquidDropletPainter extends CustomPainter {
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.shadowOffset != shadowOffset ||
       oldDelegate.corner != corner ||
-        oldDelegate.fill != fill;
+        oldDelegate.fill != fill ||
+        oldDelegate.edge != edge;
   }
 }
