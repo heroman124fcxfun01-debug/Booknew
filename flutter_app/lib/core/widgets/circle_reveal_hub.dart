@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
 /// Hai trang xen kẽ, đổi bằng nút ⇄ ở dòng tiêu đề. Trang mới nở ra từ chính
@@ -80,10 +81,10 @@ class _CircleRevealHubState extends State<CircleRevealHub>
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(context.neo.r(99)),
-          border: context.neo.borderW <= 0
-              ? null
-              : Border.all(
-                  color: context.neo.inkBorder, width: context.neo.borderW),
+          // Viền màu xanh nổi bật để người dùng chú ý bấm.
+          border: Border.all(
+              color: BooknewColors.cobaltBlue,
+              width: math.max(context.neo.borderW, 1.8)),
           boxShadow: context.neo.blockShadow,
         ),
         child: Row(
