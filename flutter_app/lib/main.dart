@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +23,7 @@ import 'features/settings/widgets/app_scale.dart';
 import 'features/settings/widgets/reading_surface.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/floating_bottom_nav_bar.dart';
+import 'core/widgets/neo_controls.dart';
 import 'core/widgets/vinyl_disc.dart';
 import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
@@ -370,49 +370,39 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                 final book = session.active
                     ? session.book
                     : _unfinishedBook(lib.books);
-                // Dock luôn nằm yên giữa màn hình; đĩa nhạc nằm cùng hàng, sát
-                // đáy ở bên phải dock (chừa chỗ đối xứng hai bên nên dock không dịch).
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    final dockWidth =
-                        math.min(330.0, box.maxWidth - 132).clamp(220.0, 330.0);
-                    return Stack(
-                      alignment: Alignment.bottomCenter,
+                // Dock luôn nằm yên giữa màn hình; phía trên có thanh phát nhỏ
+                // (đĩa xoay, tên sách, nút phát/dừng) khi có sách đang nghe/đọc dở.
+                return Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 362),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          heightFactor: 1,
-                          child: SizedBox(
-                            width: dockWidth + 32,
-                            child: FloatingBottomNavBar(
-                              selectedTab: _selectedTab,
-                              onSelectTab: (tab) {
-                                widget.studioController.stopAmbientPreview();
-                                setState(() => _selectedTab = tab);
-                              },
-                            ),
-                          ),
+                        _VinylSlot(
+                          book: book,
+                          playing:
+                              session.active && session.controller!.isPlaying,
+                          onTap: _openLibraryBookById,
+                          onToggle: () {
+                            if (session.active) {
+                              session.controller!.togglePlayPause();
+                            } else if (book != null) {
+                              _openLibraryBookById(book.id);
+                            }
+                          },
                         ),
-                        Positioned(
-                          right: 12,
-                          bottom: 0,
-                          child: SafeArea(
-                            top: false,
-                            left: false,
-                            right: false,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 9.25),
-                              child: _VinylSlot(
-                                book: book,
-                                playing: session.active &&
-                                    session.controller!.isPlaying,
-                                onTap: _openLibraryBookById,
-                              ),
-                            ),
-                          ),
+                        FloatingBottomNavBar(
+                          selectedTab: _selectedTab,
+                          onSelectTab: (tab) {
+                            widget.studioController.stopAmbientPreview();
+                            setState(() => _selectedTab = tab);
+                          },
                         ),
                       ],
-                    );
-                  },
+                    ),
+                  ),
                 );
               },
             ),
@@ -430,11 +420,13 @@ class _VinylSlot extends StatefulWidget {
     required this.book,
     required this.playing,
     required this.onTap,
+    required this.onToggle,
   });
 
   final LibraryBook? book;
   final bool playing;
   final ValueChanged<String> onTap;
+  final VoidCallback onToggle;
 
   @override
   State<_VinylSlot> createState() => _VinylSlotState();
@@ -476,20 +468,78 @@ class _VinylSlotState extends State<_VinylSlot>
         final book = _book;
         if (book == null || _anim.isDismissed) return const SizedBox.shrink();
         final t = _anim.value;
-        return Opacity(
-          opacity: t,
-          child: Transform.scale(
-            scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t),
-            // Đĩa cao bằng 95% dock (47,5px), tách lớp để không vẽ lại cả màn hình.
-            child: RepaintBoundary(
-              child: SizedBox(
-                width: 47.5,
-                height: 47.5,
-                child: FittedBox(
-                  child: VinylAudioDisc(
-                    book: book,
-                    playing: widget.playing,
-                    onTap: () => widget.onTap(book.id),
+        final cs = Theme.of(context).colorScheme;
+        return Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: Curves.easeInOutCubic.transform(t),
+          child: Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * 14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(26, 0, 26, 2),
+                child: GestureDetector(
+                  onTap: () => widget.onTap(book.id),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.fromLTRB(5, 0, 6, 0),
+                    decoration: neoRaised(context, radius: 99),
+                    child: Row(
+                      children: [
+                        // Đĩa nhỏ xoay khi đang phát.
+                        RepaintBoundary(
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: FittedBox(
+                              child: VinylAudioDisc(
+                                book: book,
+                                playing: widget.playing,
+                                onTap: () => widget.onTap(book.id),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(book.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w800)),
+                              if (book.author.trim().isNotEmpty)
+                                Text(book.author,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        height: 1.2,
+                                        color: cs.onSurfaceVariant)),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: widget.onToggle,
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(
+                              widget.playing
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
