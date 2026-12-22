@@ -77,10 +77,10 @@ class _LiquidDropletPainter extends CustomPainter {
 
     // Kiểu iOS: viên thuốc phẳng, mờ đục nhẹ, không bóng/viền bóng/chấm sáng.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.shift(const Offset(0, 1.2)), radius),
+      RRect.fromRectAndRadius(rect.shift(const Offset(0, 2.5)), radius),
       Paint()
-        ..color = isDark ? const Color(0x33000000) : const Color(0x14000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+        ..color = isDark ? const Color(0x40000000) : const Color(0x1A000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
     final solid = fill;
     if (solid != null) {
@@ -118,19 +118,52 @@ class _LiquidDropletPainter extends CustomPainter {
           ).createShader(rect),
       );
     }
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = isDark ? const Color(0x2EFFFFFF) : const Color(0x1F3C3C43),
-    );
-    // Viền mảnh rất nhạt cho tách khỏi nền.
-    canvas.drawRRect(
-      rrect.deflate(0.4),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000),
-    );
+    if (solid == null) {
+      // Kính kiểu iOS: nền xám trong, ánh sáng dịu từ trên xuống, viền sáng
+      // mảnh chạy chéo (sáng ở góc trên-trái, mờ ở góc dưới-phải).
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color =
+              isDark ? const Color(0x1FFFFFFF) : const Color(0x14000000),
+      );
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white.withValues(alpha: isDark ? 0.20 : 0.70),
+              Colors.white.withValues(alpha: isDark ? 0.03 : 0.10),
+            ],
+          ).createShader(rect),
+      );
+      canvas.drawRRect(
+        rrect.deflate(0.6),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: isDark ? 0.55 : 0.95),
+              Colors.white.withValues(alpha: isDark ? 0.08 : 0.20),
+              Colors.white.withValues(alpha: isDark ? 0.30 : 0.60),
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ).createShader(rect),
+      );
+    } else {
+      canvas.drawRRect(
+        rrect.deflate(0.4),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000),
+      );
+    }
   }
 
   @override
