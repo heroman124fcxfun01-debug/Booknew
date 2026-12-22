@@ -10,7 +10,7 @@ import 'neo_liquid_droplet.dart';
 BoxDecoration neoRaised(BuildContext context,
     {Color? color, double radius = 16, bool enabled = true}) {
   final neo = context.neo;
-  if (neo.style == NeoStyle.ios) {
+  if (neo.style == NeoStyle.ios || neo.style == NeoStyle.goc) {
     // Kính mờ kiểu iOS mới: nền trong có dải sáng chéo, viền trắng mảnh,
     // bóng mềm đổ xuống.
     final dark = Theme.of(context).brightness == Brightness.dark;
