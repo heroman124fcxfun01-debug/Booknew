@@ -460,55 +460,50 @@ class _BookDisc extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(right: 16, bottom: 11.5),
         child: SizedBox(
-          width: 50 + 6,
-          height: 50 + 6,
+          width: 50,
+          height: 50,
           child: Stack(
-            clipBehavior: Clip.none,
             children: [
-              Positioned(
-                left: 0,
-                top: 6,
-                child: GestureDetector(
-                  onTap: onOpen,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: neoRaised(context, radius: 99),
-                    child: ClipOval(
-                      child: LibraryBookCoverThumbnail(
-                        title: book.title,
-                        author: book.author,
-                        coverPath: book.coverPath,
-                        coverTemplateKey: book.coverTemplateKey,
-                        coverAccentArgb: book.coverAccentArgb,
-                        width: 50,
-                        height: 50,
-                        cornerRadius: 0,
-                      ),
+              GestureDetector(
+                onTap: onOpen,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: neoRaised(context, radius: 99),
+                  child: ClipOval(
+                    child: LibraryBookCoverThumbnail(
+                      title: book.title,
+                      author: book.author,
+                      coverPath: book.coverPath,
+                      coverTemplateKey: book.coverTemplateKey,
+                      coverAccentArgb: book.coverAccentArgb,
+                      width: 50,
+                      height: 50,
+                      cornerRadius: 0,
                     ),
                   ),
                 ),
               ),
+              // Biểu tượng tai nghe nhỏ nằm gọn trong vòng tròn, góc dưới phải.
               Positioned(
-                right: 0,
-                top: 0,
+                right: 6,
+                bottom: 6,
                 child: GestureDetector(
                   onTap: onListen,
                   behavior: HitTestBehavior.opaque,
                   child: Container(
-                    width: 24,
-                    height: 24,
+                    width: 19,
+                    height: 19,
                     decoration: BoxDecoration(
-                      color: scheme.onSurface,
+                      color: scheme.onSurface.withValues(alpha: 0.88),
                       shape: BoxShape.circle,
-                      border: Border.all(color: scheme.surface, width: 1.6),
                     ),
                     child: Icon(
                       playing
                           ? Icons.pause_rounded
                           : Icons.headphones_rounded,
-                      size: 13,
+                      size: 11,
                       color: scheme.surface,
                     ),
                   ),

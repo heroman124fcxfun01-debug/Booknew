@@ -163,72 +163,25 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   }
 
   Widget _buildIcon(AppMainTab tab, Color tint, bool selected) {
+    // Icon đầy khi đang chọn, icon viền khi chưa chọn, to hơn một chút.
     switch (tab) {
       case AppMainTab.bookLibrary:
-        return SizedBox(
-          width: 22,
-          height: 22,
-          child: CustomPaint(
-            painter: _StandingThreeBooksPainter(tint: tint, filled: selected),
-          ),
-        );
+        return Icon(
+            selected ? Icons.auto_stories_rounded : Icons.auto_stories_outlined,
+            size: 26,
+            color: tint);
       case AppMainTab.community:
-        return Icon(Icons.shopping_basket_rounded, size: 22, color: tint);
+        return Icon(
+            selected ? Icons.explore_rounded : Icons.explore_outlined,
+            size: 26,
+            color: tint);
       case AppMainTab.settings:
-        return Icon(Icons.settings_rounded, size: 22, color: tint);
+        return Icon(
+            selected ? Icons.settings_rounded : Icons.settings_outlined,
+            size: 26,
+            color: tint);
     }
   }
-}
-
-/// Custom icon matching Booknew's `StandingThreeBooksIcon` on the Library tab.
-class _StandingThreeBooksPainter extends CustomPainter {
-  _StandingThreeBooksPainter({required this.tint, required this.filled});
-
-  final Color tint;
-  final bool filled;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final strokeW = filled ? w * 0.09 : w * 0.08;
-    final corner = Radius.circular(w * 0.07);
-    final paint = Paint()
-      ..color = tint
-      ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
-      ..strokeWidth = strokeW;
-
-    // Hai quyển đứng, quyển thứ ba nghiêng dựa vào quyển giữa.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.08, h * 0.20, w * 0.20, h * 0.66), corner),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.34, h * 0.10, w * 0.20, h * 0.76), corner),
-      paint,
-    );
-    canvas.save();
-    canvas.translate(w * 0.72, h * 0.86);
-    canvas.rotate(-0.28);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, -h * 0.66, w * 0.20, h * 0.66), corner),
-      paint,
-    );
-    canvas.restore();
-
-    canvas.drawLine(
-      Offset(w * 0.08, h * 0.91),
-      Offset(w * 0.92, h * 0.91),
-      Paint()
-        ..color = tint.withValues(alpha: filled ? 0.75 : 0.50)
-        ..strokeWidth = strokeW * 0.85
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _StandingThreeBooksPainter old) =>
-      old.tint != tint || old.filled != filled;
 }
 
 /// Làm mờ phần phía sau (kính) khi bật.
