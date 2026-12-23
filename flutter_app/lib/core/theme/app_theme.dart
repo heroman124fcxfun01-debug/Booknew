@@ -233,7 +233,9 @@ class BooknewTheme {
           shadow: neo.isGoc ? ink : Colors.transparent,
           radius: BorderRadius.circular(neo.r(radius)),
           offset: neo.isGoc ? const Offset(2, 3) : Offset.zero,
-          side: side,
+          glass: neo.style == NeoStyle.ios,
+          dark: neo.isDark,
+          side: neo.style == NeoStyle.ios ? BorderSide.none : side,
         );
     ButtonStyle button({Color? fill, double radius = 999}) => ButtonStyle(
           shape: WidgetStatePropertyAll(shape(radius)),

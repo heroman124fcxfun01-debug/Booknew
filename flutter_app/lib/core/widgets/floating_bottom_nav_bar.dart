@@ -76,7 +76,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                             : neo.blockShadow,
                       ),
                 child: _MaybeBlur(
-                  on: neo.style == NeoStyle.ios,
+                  on: false,
                   child: LayoutBuilder(
                   builder: (context, constraints) {
                     final segmentWidth = constraints.maxWidth / tabs.length;
