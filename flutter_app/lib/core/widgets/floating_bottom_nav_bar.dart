@@ -68,7 +68,8 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                         border: neo.borderW <= 0
                             ? null
                             : Border.all(
-                                color: neo.inkBorder, width: neo.borderW),
+                                color: neo.inkBorder,
+                                width: neo.borderW + 1),
                         boxShadow: neo.isGoc
                             ? [
                                 BoxShadow(
@@ -128,16 +129,27 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                                                 .withValues(alpha: 0.1),
                                           ],
                                         ),
+                                        // Nổi khối: viền đậm và bóng cứng dưới đáy.
                                         border: Border.all(
-                                            color: Colors.white.withValues(
-                                                alpha: neo.isDark ? 0.35 : 0.7),
-                                            width: 1),
+                                            color: neo.isDark
+                                                ? Colors.white
+                                                    .withValues(alpha: 0.7)
+                                                : const Color(0xFF111118),
+                                            width: 1.6),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                                alpha: neo.isDark ? 0.6 : 0.4),
+                                            offset: const Offset(0, 2.2),
+                                            blurRadius: 0,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   )
                                 : NeoLiquidGlassDropletPill(
-                                    borderWidth: 1.2,
-                                    shadowOffset: 1.2,
+                                    borderWidth: 2,
+                                    shadowOffset: 2.2,
                                     stretchX: isPressed ? 1.08 : 1.0,
                                     squishY: isPressed ? 0.92 : 1.0,
                                   ),
@@ -246,6 +258,16 @@ class _DockShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => glass
-      ? GlassSurface(radius: 999, clear: true, child: child)
+      ? Container(
+          // Viền đen dày thêm một lớp ôm sát mép kính.
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+                color: (context.neo.isDark ? Colors.black : const Color(0xFF111118))
+                    .withValues(alpha: 0.85),
+                width: 1.2),
+          ),
+          child: GlassSurface(radius: 999, clear: true, child: child),
+        )
       : child;
 }
