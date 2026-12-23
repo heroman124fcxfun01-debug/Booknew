@@ -156,13 +156,6 @@ class _GeneralSettings extends StatelessWidget {
                         context: context, controller: library),
                   ),
                   tile(
-                    Icons.menu_book_rounded,
-                    'Cài đặt đọc sách',
-                    'Chung cho mọi sách trong thư viện',
-                    onTap: () => showReaderGeneralSettingsSheet(
-                        context: context, controller: library),
-                  ),
-                  tile(
                     Icons.auto_awesome_rounded,
                     'Cài đặt Cleanbook',
                     'Dọn và làm sạch nội dung sách',
