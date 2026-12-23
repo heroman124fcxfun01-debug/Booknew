@@ -330,6 +330,11 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
     _load();
   }
 
+  /// Mục lục tải dần (khi chưa có bản đã lưu): mỗi lần vài chục chương.
+  ExtTocLoader? _loader;
+  bool _moreLoading = false;
+  static const _window = 10;
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
@@ -338,36 +343,72 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       final old = await store.savedToc(widget.ext, item);
       if (!mounted) return;
       setState(() => _chapters ??= old);
-      // Mục lục chạy song song với thông tin truyện, và hiện dần từng trang
-      // thay vì chờ tải hết mới thấy.
-      final tocFuture = store.toc(widget.ext, item,
-          ahead: true,
-          stop: () => !mounted,
-          onPartial: (partial) {
-            if (!mounted || (_chapters?.isNotEmpty ?? false) && old != null) {
-              return;
-            }
-            setState(() => _chapters = partial);
-          });
-      tocFuture.ignore();
+      if (old != null) {
+        // Đã có mục lục lưu sẵn: hiện luôn, làm mới ngầm cả bộ như trước.
+        final tocFuture = store.toc(widget.ext, item,
+            ahead: true, stop: () => !mounted);
+        tocFuture.ignore();
+        await store.detail(widget.ext, item, stale: () => !mounted);
+        if (!mounted) return;
+        setState(() {});
+        final chapters = await tocFuture;
+        if (!mounted) return;
+        if (chapters.isEmpty) {
+          unawaited(store.markLink(item, lost: true));
+          return;
+        }
+        _fresh = true;
+        item.chapterCount = chapters.length;
+        setState(() => _chapters = chapters);
+        unawaited(store.markLink(item, lost: false));
+        return;
+      }
+      // Chưa có: chỉ tải đợt đầu (hoặc quanh chương đang đọc), phần còn lại
+      // tải thêm khi bấm "Tải thêm" hoặc ngầm lúc đang đọc.
+      final loader = _loader = ExtTocLoader(store, widget.ext, item);
+      final first = loader.loadUntil(item.chapterIndex + _window,
+          stop: () => !mounted);
+      first.ignore();
       await store.detail(widget.ext, item, stale: () => !mounted);
       if (!mounted) return;
       setState(() {});
-      final chapters = await tocFuture;
+      await first;
       if (!mounted) return;
-      if (chapters.isEmpty && (_chapters?.isNotEmpty ?? false)) {
+      if (loader.chapters.isEmpty) {
         unawaited(store.markLink(item, lost: true));
+        setState(() => _error = 'Mục lục trống hoặc trang truyện bị lỗi.');
         return;
       }
-      _fresh = true;
-      item.chapterCount = chapters.length;
-      setState(() => _chapters = chapters);
+      _syncFromLoader();
       unawaited(store.markLink(item, lost: false));
     } catch (e) {
       // Truyện trong tủ mà không mở được: đánh dấu mất link (mất mạng thì không).
       unawaited(store.markLink(item, lost: true));
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  void _syncFromLoader() {
+    final loader = _loader;
+    if (loader == null) return;
+    _fresh = loader.done;
+    if (loader.done) item.chapterCount = loader.chapters.length;
+    setState(() => _chapters = List.of(loader.chapters));
+  }
+
+  Future<void> _loadMore() async {
+    final loader = _loader;
+    if (loader == null || loader.done || _moreLoading) return;
+    setState(() => _moreLoading = true);
+    try {
+      await loader.loadUntil(loader.chapters.length + _window,
+          stop: () => !mounted);
+    } catch (e) {
+      if (mounted) extToast(context, e);
+    }
+    if (!mounted) return;
+    _moreLoading = false;
+    _syncFromLoader();
   }
 
   Future<void> _save({bool? favorite, bool? online}) async {
@@ -387,13 +428,15 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
         item: item,
         chapters: chapters,
         start: index.clamp(0, chapters.length - 1),
+        loader: _loader,
       ),
     ));
   }
 
   void _download() {
     try {
-      // Tải về thì phải dùng mục lục mới nhất, không dùng bản đã lưu.
+      // Tải về thì phải dùng mục lục đầy đủ và mới nhất: chưa tải hết thì để
+      // lượt tải tự quét lại cả bộ.
       store.startScan(widget.ext, item, widget.library,
           known: _fresh ? _chapters : null);
       showExtJobDialog(context, widget.library);
@@ -489,7 +532,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                         const SizedBox(height: 6),
                         Text(
                           [
-                            if (chapters != null) '${chapters.length} chương',
+                            if (chapters != null)
+                              '${chapters.length}${(_loader != null && !_loader!.done) ? '+' : ''} chương',
                             if (item.chapterIndex > 0)
                               'đang ở chương ${item.chapterIndex + 1}',
                           ].join(' · '),
@@ -549,6 +593,20 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                             onTap: () => _read(index),
                           );
                         },
+                      ),
+                    if (chapters != null && _loader != null && !_loader!.done)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+                          child: NeoBlockButton(
+                            text: _moreLoading
+                                ? 'Đang tải mục lục…'
+                                : 'Tải thêm $_window chương',
+                            icon: Icons.expand_more_rounded,
+                            enabled: !_moreLoading,
+                            onTap: _loadMore,
+                          ),
+                        ),
                       ),
                   ],
                 )),

@@ -1625,3 +1625,62 @@ class ExtStore extends ChangeNotifier {
     }
   }
 }
+
+/// Mục lục tải dần theo từng đợt (mỗi lần vài chục chương), thay vì tải cả
+/// bộ mới cho xem. Tải đủ rồi mới lưu bản đầy đủ để dùng lại.
+class ExtTocLoader {
+  ExtTocLoader(this._store, this.ext, this.item);
+
+  final ExtStore _store;
+  final ExtInfo ext;
+  final ExtItem item;
+  final List<ExtChapter> chapters = [];
+  final Set<String> _seen = {};
+  List<String>? _pages;
+  int _next = 0;
+  bool done = false;
+  Future<void> _chain = Future.value();
+
+  /// Tải thêm cho tới khi có ít nhất [count] chương (hoặc hết mục lục).
+  Future<void> loadUntil(int count, {bool Function()? stop}) {
+    final run = _chain.then((_) => _loadUntil(count, stop));
+    _chain = run.catchError((_) {});
+    return run;
+  }
+
+  Future<void> loadAll({bool Function()? stop}) =>
+      loadUntil(1 << 30, stop: stop);
+
+  Future<void> _loadUntil(int count, bool Function()? stop) async {
+    if (_pages == null) {
+      var pages = [item.url];
+      if (ext.scripts['page'] != null) {
+        final r = await _store._run(ext, _store._script(ext, 'page'), [item.url]);
+        pages = [for (final p in r['data'] as List? ?? []) '$p'];
+      }
+      _pages = pages;
+    }
+    final pages = _pages!;
+    while (!done && chapters.length < count) {
+      if (stop?.call() == true) return;
+      if (_next >= pages.length) {
+        done = true;
+        break;
+      }
+      final r = await _store._run(ext, _store._script(ext, 'toc'), [pages[_next]]);
+      for (final m in (r['data'] as List? ?? []).whereType<Map>()) {
+        final url = joinExtUrl('${m['url'] ?? ''}', '${m['host'] ?? ext.source}');
+        if (url.isNotEmpty && _seen.add(url)) {
+          chapters.add(ExtChapter('${m['name'] ?? ''}'.trim(), url));
+        }
+      }
+      _next++;
+      if (_next >= pages.length) done = true;
+    }
+    if (done && chapters.isNotEmpty) {
+      unawaited(_store._keep(ext, 'toc|${item.url}', [
+        for (final c in chapters) [c.title, c.url],
+      ]));
+    }
+  }
+}

@@ -24,12 +24,16 @@ class ExtReaderScreen extends StatefulWidget {
     required this.item,
     required this.chapters,
     required this.start,
+    this.loader,
   });
 
   final ExtInfo ext;
   final ExtItem item;
   final List<ExtChapter> chapters;
   final int start;
+
+  /// Mục lục đang tải dần: đọc gần hết phần đã có thì tự tải thêm ngầm.
+  final ExtTocLoader? loader;
 
   @override
   State<ExtReaderScreen> createState() => _ExtReaderScreenState();
@@ -39,6 +43,8 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   final store = ExtStore.instance;
   late final _settings = ExtReaderSettings.fromMap(store.readerPrefs);
   late int _index = widget.start;
+  late List<ExtChapter> _chapters = widget.chapters;
+  bool _tocLoading = false;
   List<String>? _content;
   String? _error;
   int _request = 0;
@@ -66,7 +72,9 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
 
   bool get _comic => widget.ext.isComic;
   bool get _hasPrev => _index > 0;
-  bool get _hasNext => _index < widget.chapters.length - 1;
+  bool get _hasNext =>
+      _index < _chapters.length - 1 ||
+      (widget.loader != null && !widget.loader!.done);
 
   @override
   void initState() {
@@ -105,18 +113,19 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     widget.item.openedAt = DateTime.now().millisecondsSinceEpoch;
     if (store.shelf.containsKey(widget.item.key)) store.saveShelf();
     try {
-      final chapter = widget.chapters[_index];
+      final chapter = _chapters[_index];
       final content = _comic
           ? await store.chapterImages(widget.ext, chapter)
           : await store.chapterText(widget.ext, chapter);
       if (!mounted || request != _request) return;
       setState(() => _content = content);
+      _topUpToc();
       // Gửi trước yêu cầu cho các chương sau để sang chương là có ngay.
       unawaited(store.prefetch(
           widget.ext,
           [
             for (final c
-                in widget.chapters.skip(_index + 1).take(widget.ext.threads))
+                in _chapters.skip(_index + 1).take(widget.ext.threads))
               c.url,
           ],
           stop: () => !mounted || request != _request));
@@ -126,15 +135,38 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     }
   }
 
+  /// Đọc gần hết mục lục đã tải thì tải ngầm thêm 10 chương nữa.
+  void _topUpToc() {
+    final loader = widget.loader;
+    if (loader == null || loader.done || _tocLoading) return;
+    if (_index + 10 < _chapters.length) return;
+    _tocLoading = true;
+    loader.loadUntil(_chapters.length + 10, stop: () => !mounted).then((_) {
+      _tocLoading = false;
+      if (mounted) setState(() => _chapters = List.of(loader.chapters));
+    }, onError: (_) => _tocLoading = false);
+  }
+
   void _go(int index, {bool atEnd = false}) {
-    if (index < 0 || index >= widget.chapters.length) return;
+    if (index < 0) return;
+    final loader = widget.loader;
+    if (index >= _chapters.length && loader != null && !loader.done) {
+      // Chương kế chưa có trong mục lục: tải thêm rồi mới sang.
+      loader.loadUntil(index + 1).then((_) {
+        if (!mounted) return;
+        setState(() => _chapters = List.of(loader.chapters));
+        _go(index, atEnd: atEnd);
+      });
+      return;
+    }
+    if (index >= _chapters.length) return;
     _index = index;
     _openAtEnd = atEnd;
     _load();
   }
 
   Future<void> _openToc() async {
-    final picked = await showExtToc(context, widget.chapters, _index);
+    final picked = await showExtToc(context, _chapters, _index);
     if (picked != null && mounted && picked != _index) _go(picked);
   }
 
@@ -172,7 +204,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     var changed = false;
     try {
       final title =
-          await translator.translate(widget.chapters[_index].title, 'vi');
+          await translator.translate(_chapters[_index].title, 'vi');
       if (stale()) return;
       setState(() => _translatedTitle = title);
       for (var i = 0; i < content.length; i++) {
@@ -346,14 +378,14 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
                         onTap: () => Navigator.of(context).pop(),
                       ),
                       Expanded(
-                        child: Text(widget.chapters[_index].title,
+                        child: Text(_chapters[_index].title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800)),
                       ),
-                      Text('${_index + 1}/${widget.chapters.length}',
+                      Text('${_index + 1}/${_chapters.length}',
                           style: const TextStyle(
                               color: Colors.white70, fontSize: 12)),
                       const SizedBox(width: 14),
@@ -411,7 +443,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   TextAlign get _align =>
       _settings.justify ? TextAlign.justify : TextAlign.start;
 
-  String get _title => _translatedTitle ?? widget.chapters[_index].title;
+  String get _title => _translatedTitle ?? _chapters[_index].title;
 
   Widget _vertical(List<String> lines) => ListView.builder(
         key: ValueKey(_index),
