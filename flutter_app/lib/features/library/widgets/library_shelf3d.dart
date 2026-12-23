@@ -403,15 +403,33 @@ Widget _bookFooter(BuildContext context, LibraryBook book, int active, int total
           ],
         ),
         const SizedBox(height: 8),
-        Text(book.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 2),
-        Text(book.author,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+        // Tên sách và tác giả nằm gọn trong viên thuốc, cùng kiểu các nút phía trên.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          decoration: BoxDecoration(
+            color: neo.secondaryPaper,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: neo.inkBorder, width: 1.4),
+          ),
+          child: Column(
+            children: [
+              Text(book.title,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(book.author,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12.5, color: cs.onSurfaceVariant)),
+            ],
+          ),
+        ),
         const SizedBox(height: 10),
         Row(
           children: [
