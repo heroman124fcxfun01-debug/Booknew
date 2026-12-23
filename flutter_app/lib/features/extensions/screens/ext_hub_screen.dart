@@ -46,6 +46,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   String _repo = '';
   /// Ô tìm kiếm trên đầu, lọc theo tab đang mở.
   final _search = TextEditingController();
+  // Ô tìm kiếm chỉ nhận con trỏ khi người dùng chạm vào, không tự bật bàn phím
+  // lúc vừa vào trang hay đổi mục.
+  final _searchFocus = FocusNode(canRequestFocus: false);
 
   /// Lọc theo loại: '' cả hai, 'text' truyện chữ, 'comic' truyện tranh.
   String _kindFilter = '';
@@ -61,6 +64,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
 
   @override
   void dispose() {
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -71,6 +75,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       _query.isEmpty || normalizeVietnameseQuery(text).contains(_query);
 
   void _switchTab(int tab) {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _tab = tab;
       _search.clear();
@@ -93,6 +98,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => FocusManager.instance.primaryFocus?.unfocus());
+    _searchFocus.addListener(() {
+      if (!_searchFocus.hasFocus) _searchFocus.canRequestFocus = false;
+    });
     store.load().then((_) {
       if (mounted && store.installed.isEmpty) _openStore();
     });
@@ -1105,7 +1115,14 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                 Icon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),
                 const SizedBox(width: 7),
                 Expanded(
-                  child: TextField(
+                  child: Listener(
+                    onPointerDown: (_) {
+                      _searchFocus.canRequestFocus = true;
+                      _searchFocus.requestFocus();
+                    },
+                    child: TextField(
+                    focusNode: _searchFocus,
+                    autofocus: false,
                     controller: _search,
                     onChanged: (_) => setState(() {}),
                     style: const TextStyle(fontSize: 13),
@@ -1124,6 +1141,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                           TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                     ),
                   ),
                 ),
