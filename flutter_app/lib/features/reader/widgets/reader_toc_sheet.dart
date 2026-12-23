@@ -20,6 +20,8 @@ Future<void> showReaderTocBookmarksNotesSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // Hơi trong suốt, chỉ lấy một chút màu nền phía sau.
+    backgroundColor: context.neo.solidPaper.withValues(alpha: 0.92),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
