@@ -11,7 +11,6 @@ void showLibrarySortFilterSheet({
   required ValueChanged<LibraryViewMode> onViewModeChanged,
   Set<String> selectedTags = const {},
   ValueChanged<Set<String>>? onTagsChanged,
-  VoidCallback? onOpenReaderSettings,
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -118,18 +117,6 @@ void showLibrarySortFilterSheet({
                           ),
                         ),
                     ],
-                  ),
-                ],
-                if (onOpenReaderSettings != null) ...[
-                  const SizedBox(height: 16),
-                  NeoPrimaryButton(
-                    text: 'Cài đặt đọc sách',
-                    leadingIcon: const Icon(Icons.settings_rounded,
-                        size: 16, color: Colors.white),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      onOpenReaderSettings();
-                    },
                   ),
                 ],
               ],

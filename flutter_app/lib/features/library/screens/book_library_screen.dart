@@ -914,10 +914,6 @@ filled: false,
                   ..clear()
                   ..addAll(t);
               }),
-              onOpenReaderSettings: () => showReaderGeneralSettingsSheet(
-                context: context,
-                controller: widget.controller,
-              ),
             ),
             size: 40,
             highlighted: _readStatusFilter != LibraryReadStatusFilter.all ||
