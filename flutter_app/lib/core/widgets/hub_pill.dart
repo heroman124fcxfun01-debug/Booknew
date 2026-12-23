@@ -27,7 +27,7 @@ class HubPill extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: maxWidth),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: NeoDropletSegmented<int>(
               height: height,
               values: [for (var i = 0; i < labels.length; i++) i],
