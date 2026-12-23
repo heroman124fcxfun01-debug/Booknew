@@ -338,11 +338,22 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       final old = await store.savedToc(widget.ext, item);
       if (!mounted) return;
       setState(() => _chapters ??= old);
+      // Mục lục chạy song song với thông tin truyện, và hiện dần từng trang
+      // thay vì chờ tải hết mới thấy.
+      final tocFuture = store.toc(widget.ext, item,
+          ahead: true,
+          stop: () => !mounted,
+          onPartial: (partial) {
+            if (!mounted || (_chapters?.isNotEmpty ?? false) && old != null) {
+              return;
+            }
+            setState(() => _chapters = partial);
+          });
+      tocFuture.ignore();
       await store.detail(widget.ext, item, stale: () => !mounted);
       if (!mounted) return;
       setState(() {});
-      final chapters = await store.toc(widget.ext, item,
-          ahead: true, stop: () => !mounted);
+      final chapters = await tocFuture;
       if (!mounted) return;
       if (chapters.isEmpty && (_chapters?.isNotEmpty ?? false)) {
         unawaited(store.markLink(item, lost: true));

@@ -1154,6 +1154,7 @@ class ExtStore extends ChangeNotifier {
 
   Future<List<ExtChapter>> toc(ExtInfo ext, ExtItem item,
       {void Function(int page, int pages, int found)? onPage,
+      void Function(List<ExtChapter> partial)? onPartial,
       bool Function()? stop,
       bool ahead = false}) async {
     var pages = [item.url];
@@ -1181,6 +1182,7 @@ class ExtStore extends ChangeNotifier {
         if (url.isNotEmpty && seen.add(url)) out.add(ExtChapter('${m['name'] ?? ''}'.trim(), url));
       }
       onPage?.call(i + 1, pages.length, out.length);
+      onPartial?.call(List<ExtChapter>.of(out));
     }
     if (!cut && out.isNotEmpty) {
       unawaited(_keep(ext, 'toc|${item.url}', [
