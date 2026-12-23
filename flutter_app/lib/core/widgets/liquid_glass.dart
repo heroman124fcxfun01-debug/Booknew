@@ -213,9 +213,9 @@ class _GlassBodyPainter extends CustomPainter {
           end: Alignment.bottomRight,
           colors: [
             base.withValues(
-                alpha: solid ? 0.96 : clear ? (dark ? 0.16 : 0.26) : (dark ? 0.36 : 0.74)),
+                alpha: solid ? 0.96 : clear ? (dark ? 0.2 : 0.6) : (dark ? 0.36 : 0.74)),
             base.withValues(
-                alpha: solid ? 0.82 : clear ? (dark ? 0.05 : 0.07) : (dark ? 0.14 : 0.3)),
+                alpha: solid ? 0.82 : clear ? (dark ? 0.07 : 0.28) : (dark ? 0.14 : 0.3)),
           ],
         ).createShader(rect),
     );

@@ -328,8 +328,6 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
       child: Scaffold(
       body: Stack(
         children: [
-          if (glassStyleOf(context.neo) && !AppAppearance.instance.hasImage)
-            const Positioned.fill(child: AmbientGlow()),
           _AnimatedTabStack(
             index: _selectedTab.index,
             children: [
