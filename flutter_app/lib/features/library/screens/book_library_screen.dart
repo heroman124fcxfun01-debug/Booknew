@@ -915,7 +915,8 @@ filled: false,
                   ..addAll(t);
               }),
             ),
-            size: 40,
+            // 37 + 3px đệm dưới của nút = 40, bằng chiều cao thanh tìm kiếm.
+            size: 37,
             highlighted: _readStatusFilter != LibraryReadStatusFilter.all ||
                 _tagFilter.isNotEmpty ||
                 _sortOption != LibrarySortOption.recent,
