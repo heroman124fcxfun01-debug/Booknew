@@ -277,28 +277,13 @@ class NeoFolderCard extends StatelessWidget {
   final double shadowOffset;
   final EdgeInsetsGeometry contentPadding;
 
+  // Dùng chung kiểu khung với các mục khác (kính / nổi khối theo giao diện).
   @override
-  Widget build(BuildContext context) {
-    final neo = context.neo;
-    return Padding(
-      padding: EdgeInsets.only(right: shadowOffset, bottom: shadowOffset),
-      child: CustomPaint(
-        painter: _NeoFolderPainter(
-          fill: neo.paperSurface,
-          ink: neo.inkBorder,
-          shadow: neo.hardShadow,
-          tabWidth: tabWidth,
-          tabHeight: tabHeight,
-          cornerRadius: cornerRadius,
-          shadowOffset: shadowOffset,
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(top: tabHeight).add(contentPadding),
-          child: child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => NeoCard(
+        padding: contentPadding,
+        cornerRadius: cornerRadius,
+        child: child,
+      );
 }
 
 class _NeoFolderPainter extends CustomPainter {

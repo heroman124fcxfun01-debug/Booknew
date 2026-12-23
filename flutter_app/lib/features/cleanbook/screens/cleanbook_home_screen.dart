@@ -665,7 +665,8 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 if (filteredFiles.isEmpty)
                                   ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 130),
-                              child: NeoPaperStackContainer(
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
                                 child: Center(
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
