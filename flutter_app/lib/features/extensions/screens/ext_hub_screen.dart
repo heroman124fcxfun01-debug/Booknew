@@ -1153,13 +1153,14 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                           ),
                           const SizedBox(width: 8),
                         ],
-                        const HangingSign(text: 'Thư viện mở rộng'),
-                        const SizedBox(width: 6),
-                        NeoCircleIconButton(
-                          size: 26,
-                          onTap: () => showExtInfoDialog(context),
-                          child: const Icon(Icons.priority_high_rounded,
-                              size: 14),
+                        HangingSign(
+                          text: 'Kho mở rộng',
+                          trailing: NeoCircleIconButton(
+                            size: 26,
+                            onTap: () => showExtInfoDialog(context),
+                            child: const Icon(Icons.priority_high_rounded,
+                                size: 14),
+                          ),
                         ),
                         const Spacer(),
                         if (widget.modeSwitch != null) widget.modeSwitch!,

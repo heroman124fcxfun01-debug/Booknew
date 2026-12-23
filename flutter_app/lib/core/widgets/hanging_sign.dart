@@ -10,7 +10,11 @@ class HangingSign extends StatefulWidget {
     required this.text,
     this.fontSize = 21,
     this.letterSpacing = -0.3,
+    this.trailing,
   });
+
+  /// Biểu tượng nằm gọn trong tấm bảng, cạnh chữ.
+  final Widget? trailing;
 
   final String text;
   final double fontSize;
@@ -46,15 +50,26 @@ class _HangingSignState extends State<HangingSign>
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: vPad),
       decoration:
           neoBoxDecoration(context, radius: 10, borderWidth: 1.8, shadowOffset: 3),
-      child: Text(
-        widget.text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: widget.fontSize,
-          fontWeight: FontWeight.w900,
-          letterSpacing: widget.letterSpacing,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              widget.text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: widget.fontSize,
+                fontWeight: FontWeight.w900,
+                letterSpacing: widget.letterSpacing,
+              ),
+            ),
+          ),
+          if (widget.trailing != null) ...[
+            const SizedBox(width: 8),
+            widget.trailing!,
+          ],
+        ],
       ),
     );
     return RepaintBoundary(
