@@ -880,9 +880,13 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         onStatusChanged: (v) => setState(() => _status = v),
         onSortChanged: (v) => setState(() => _sort = v),
         onViewModeChanged: (v) {
-          store.shelfView = v;
+          // Phải dựng lại trang, nếu không chế độ mới không hiện và trông như
+          // bị nhảy về chế độ cũ.
+          setState(() => store.shelfView = v);
           store.saveShelf();
         },
+        gridColumns: libraryGridColumns.value,
+        onGridColumnsChanged: widget.library.setGridColumns,
       );
 
   void _pickShelfSource() {

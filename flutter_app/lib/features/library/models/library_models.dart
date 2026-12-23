@@ -71,6 +71,8 @@ enum LibraryViewMode {
       this == cardDeck;
 
   static LibraryViewMode fromStorageKey(String? key) {
+    // Chế độ "Bìa lớn (2 cột)" cũ đã gộp vào Bìa sách nhiều cột.
+    if (key == 'grid_2_col') return LibraryViewMode.grid3Col;
     return LibraryViewMode.values.firstWhere(
       (e) => e.storageKey == key,
       orElse: () => LibraryViewMode.list,
