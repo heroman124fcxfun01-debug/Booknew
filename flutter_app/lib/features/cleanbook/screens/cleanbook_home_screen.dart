@@ -17,7 +17,7 @@ part 'cleanbook_home_widgets.dart';
 
 /// Full Cleanbook Home Screen ported from `MainScreen.kt`:
 /// - Header: BOOKNEW brand, Info (!), Dark Mode toggle, Cleanbook Settings
-/// - NeoFolderCard: Single file clean (EPUB/PDF/TXT/MOBI/AZW3/FB2) + Batch auto-clean
+/// - NeoFolderCard: một khung chung chứa chọn file, cài đặt làm sạch và danh sách file
 /// - 6 Live 3D Feature Toggles wired directly to `CleanbookController.options`
 /// - Quick "Thư viện sách" shortcut card
 /// - "Tất cả các file" history section with search, 2-tap Clear All, and per-file actions
@@ -316,6 +316,71 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
               .contains(_historyQuery.trim().toLowerCase());
         }).toList();
 
+        Widget buildFileTile(int idx) {
+                              final item = filteredFiles[idx];
+                              final isDraft =
+                                  item.status == FileRecordStatus.draft;
+                              return GestureDetector(
+                                onTap: () => _openHistoryItemActions(item),
+                                child: NeoCard(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(boxShadow: neoDrop(context),
+                                          color: isDraft
+                                              ? BooknewColors.amberGoldSoft
+                                              : BooknewColors.emeraldGreenSoft,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                              color: neo.inkBorder, width: 1.3),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          item.sourceType,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w900,
+                                            color: BooknewColors.neoInkLight,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.fileName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${isDraft ? "Bản nháp" : "Đã làm sạch"} · ${item.chapterCount} chương · ${item.totalFixes} điểm sửa',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.more_horiz_rounded,
+                                          size: 20),
+                                    ],
+                                  ),
+                                ),
+                              );
+        }
+
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: _onPointerDown,
@@ -408,7 +473,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           ),
                         ),
 
-                      // 2. Thẻ chọn file
+                      // 2. Một khung chung: chọn file · cài đặt làm sạch · tất cả các file
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -421,24 +486,15 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 NeoPrimaryButton(
                                   text: c.isLoadingMetadata
                                       ? 'Đang đọc thông tin sách…'
-                                      : 'Chọn file sách',
+                                      : 'Định dạng sách',
                                   enabled: !c.isLoadingMetadata,
                                   height: 44,
                                   leadingIcon: const Icon(Icons.add_rounded,
                                       size: 18, color: Colors.white),
                                   onTap: () => c.pickSingleFileForClean(_askEpub),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // 3. Sáu nút tính năng dạng thẻ nổi
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: Column(
+                                const SizedBox(height: 10),
+                                Column(
                             key: _optionsKey,
                             children: [
                               NeoSurfacePillButton(
@@ -548,14 +604,8 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                               ),
                             ],
                           ),
-                        ),
-                      ),
-
-                      // 4. Nút Thư viện sách + tiêu đề danh sách file
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: Column(
+                                const SizedBox(height: 10),
+                                Column(
                             children: [
                               const Divider(height: 1, thickness: 0.6),
                               const SizedBox(height: 8),
@@ -615,15 +665,9 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 ),
                             ],
                           ),
-                        ),
-                      ),
-
-                      // 5. Danh sách file, hoặc chồng giấy khi chưa có gì
-                      if (filteredFiles.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
-                            child: ConstrainedBox(
+                                const SizedBox(height: 8),
+                                if (filteredFiles.isEmpty)
+                                  ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 130),
                               child: NeoPaperStackContainer(
                                 child: Center(
@@ -648,82 +692,23 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        )
-                      else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
-                          sliver: SliverList.separated(
-                            itemCount: filteredFiles.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (_, idx) {
-                              final item = filteredFiles[idx];
-                              final isDraft =
-                                  item.status == FileRecordStatus.draft;
-                              return GestureDetector(
-                                onTap: () => _openHistoryItemActions(item),
-                                child: NeoCard(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Row(
+                            )
+                                else
+                                  Column(
                                     children: [
-                                      Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(boxShadow: neoDrop(context),
-                                          color: isDraft
-                                              ? BooknewColors.amberGoldSoft
-                                              : BooknewColors.emeraldGreenSoft,
-                                          borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(
-                                              color: neo.inkBorder, width: 1.3),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          item.sourceType,
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w900,
-                                            color: BooknewColors.neoInkLight,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 11),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item.fileName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${isDraft ? "Bản nháp" : "Đã làm sạch"} · ${item.chapterCount} chương · ${item.totalFixes} điểm sửa',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: cs.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const Icon(Icons.more_horiz_rounded,
-                                          size: 20),
+                                      for (var idx = 0;
+                                          idx < filteredFiles.length;
+                                          idx++) ...[
+                                        if (idx > 0) const SizedBox(height: 8),
+                                        buildFileTile(idx),
+                                      ],
                                     ],
                                   ),
-                                ),
-                              );
-                            },
+                              ],
+                            ),
                           ),
                         ),
+                      ),
 
                       // 6. Mục Cộng đồng nằm dưới danh sách file
                       if (widget.communitySection != null)
