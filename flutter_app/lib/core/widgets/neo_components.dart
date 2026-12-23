@@ -94,7 +94,27 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
               height: widget.height,
               padding: widget.padding,
               alignment: widget.alignment,
-              child: widget.child,
+              // Chữ nổi: nút màu có bóng tối phía dưới, nút kính có vệt sáng
+              // phía dưới nét chữ (như chữ in nổi).
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  shadows: glassTint != null
+                      ? [
+                          Shadow(
+                              color: Colors.black.withValues(alpha: 0.38),
+                              offset: const Offset(0, 1.3),
+                              blurRadius: 1.6),
+                        ]
+                      : [
+                          Shadow(
+                              color: Colors.white.withValues(
+                                  alpha: neo.isDark ? 0.18 : 0.95),
+                              offset: const Offset(0, 1),
+                              blurRadius: 0),
+                        ],
+                ),
+                child: widget.child,
+              ),
             ),
           ),
         ),
