@@ -235,6 +235,6 @@ class _DockShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => glass
-      ? GlassSurface(radius: 999, clear: true, blur: 12, child: child)
+      ? GlassSurface(radius: 999, clear: true, child: child)
       : child;
 }
