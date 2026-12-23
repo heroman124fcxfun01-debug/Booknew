@@ -943,21 +943,38 @@ filled: false,
     );
   }
 
-  /// Nút Kho sách (chỉ icon) nằm đầu hàng tìm kiếm; chấm đỏ báo số nhóm trùng.
+  /// Nút icon đầu hàng tìm kiếm: bấm xổ menu Kho sách / Thể loại / Định dạng /
+  /// Tác giả; chấm đỏ báo số nhóm trùng.
   Widget _buildVaultButton(BuildContext context, int duplicateBadgeCount) {
     final neo = context.neo;
     return Tooltip(
-      message: 'Kho sách',
+      message: 'Kho sách, Thể loại, Định dạng, Tác giả',
       child: Stack(
               clipBehavior: Clip.none,
               children: [
                 NeoBrutalistPressBox(
-                  onTap: () => setState(() {
-                    _filterMode = LibraryFilterMode.bookVault;
-                    _drillDownCategory = null;
-                    _openedCollectionId = null;
-                    _exitMultiSelect();
-                  }),
+                  onTap: () {
+                    void pick(LibraryFilterMode m) => setState(() {
+                          _filterMode = m;
+                          _drillDownCategory = null;
+                          _openedCollectionId = null;
+                          _exitMultiSelect();
+                        });
+                    showNeoMenu(context, [
+                      NeoMenuItem(
+                          duplicateBadgeCount > 0
+                              ? 'Kho sách ($duplicateBadgeCount trùng)'
+                              : 'Kho sách',
+                          Icons.inventory_2_rounded,
+                          () => pick(LibraryFilterMode.bookVault)),
+                      NeoMenuItem('Thể loại', Icons.category_rounded,
+                          () => pick(LibraryFilterMode.genres)),
+                      NeoMenuItem('Định dạng', Icons.description_rounded,
+                          () => pick(LibraryFilterMode.formats)),
+                      NeoMenuItem('Tác giả', Icons.person_rounded,
+                          () => pick(LibraryFilterMode.authors)),
+                    ]);
+                  },
                   isPill: true,
                   height: 37,
                   width: 40,
@@ -971,11 +988,18 @@ filled: false,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.inventory_2_rounded,
-                        size: 17,
+                        Icons.widgets_rounded,
+                        size: 18,
                         color: duplicateBadgeCount > 0
                             ? BooknewColors.coralRed
-                            : Theme.of(context).colorScheme.onSurface,
+                            : (const [
+                                LibraryFilterMode.bookVault,
+                                LibraryFilterMode.genres,
+                                LibraryFilterMode.formats,
+                                LibraryFilterMode.authors,
+                              ].contains(_filterMode)
+                                ? BooknewColors.cobaltBlue
+                                : Theme.of(context).colorScheme.onSurface),
                       ),
                     ],
                   ),
@@ -1013,11 +1037,6 @@ filled: false,
       LibraryFilterMode.collections,
       LibraryFilterMode.audiobooks,
     ];
-    const row2Tabs = [
-      LibraryFilterMode.genres,
-      LibraryFilterMode.formats,
-      LibraryFilterMode.authors,
-    ];
 
     return Column(
       children: [
@@ -1037,18 +1056,6 @@ filled: false,
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 6),
-        // Row 2: [Thể loại, Định dạng, Sưu tập]
-        _SegmentedFilterCapsule(
-          modes: row2Tabs,
-          selected: _filterMode,
-          onSelect: (m) => setState(() {
-            _filterMode = m;
-            _drillDownCategory = null;
-            _openedCollectionId = null;
-            _exitMultiSelect();
-          }),
         ),
       ],
     );
