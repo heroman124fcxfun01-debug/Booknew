@@ -35,7 +35,7 @@ class SettingsHubScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Align(
                 alignment: Alignment.centerLeft,
-                child: HangingSign(text: 'Cài đặt')),
+                child: HangingSign(text: 'Cài đặt chung')),
           ),
           _GeneralSettings(
             library: library,
