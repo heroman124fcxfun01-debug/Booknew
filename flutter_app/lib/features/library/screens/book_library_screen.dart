@@ -1010,13 +1010,13 @@ filled: false,
     final neo = context.neo;
     const row1Tabs = [
       LibraryFilterMode.books,
-      LibraryFilterMode.authors,
+      LibraryFilterMode.collections,
       LibraryFilterMode.audiobooks,
     ];
     const row2Tabs = [
       LibraryFilterMode.genres,
       LibraryFilterMode.formats,
-      LibraryFilterMode.collections,
+      LibraryFilterMode.authors,
     ];
 
     return Column(
