@@ -74,14 +74,17 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
           callbacks: callbacks,
         );
       case LibraryViewMode.grid3Col:
-        return _LibraryCoverGridView(
-          columns: 3,
-          books: books,
-          isMultiSelectMode: isMultiSelectMode,
-          selectedBookIds: selectedBookIds,
-          callbacks: callbacks,
-          highlightedBookId: highlightedBookId,
-          matchedBookIds: matchedBookIds,
+        return ValueListenableBuilder<int>(
+          valueListenable: libraryGridColumns,
+          builder: (context, columns, _) => _LibraryCoverGridView(
+            columns: columns,
+            books: books,
+            isMultiSelectMode: isMultiSelectMode,
+            selectedBookIds: selectedBookIds,
+            callbacks: callbacks,
+            highlightedBookId: highlightedBookId,
+            matchedBookIds: matchedBookIds,
+          ),
         );
       case LibraryViewMode.grid2Col:
         return _LibraryCoverGridView(
@@ -471,7 +474,7 @@ class _LibraryCoverGridView extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: columns == 2 ? 12 : 10.5,
+                    fontSize: columns == 2 ? 12 : (columns >= 5 ? 9 : 10.5),
                     height: 1.2,
                     fontWeight: FontWeight.w800,
                   ),

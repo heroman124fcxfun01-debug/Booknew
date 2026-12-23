@@ -51,9 +51,12 @@ enum LibraryReadStatusFilter {
   final String label;
 }
 
+/// Số cột của chế độ xem "Bìa sách" (2–5), lưu trong cài đặt.
+final ValueNotifier<int> libraryGridColumns = ValueNotifier<int>(3);
+
 enum LibraryViewMode {
   list('list', 'Danh sách', Icons.view_list_rounded),
-  grid3Col('grid_3_col', 'Bìa sách (3 cột)', Icons.view_module_rounded),
+  grid3Col('grid_3_col', 'Bìa sách (nhiều cột)', Icons.view_module_rounded),
   grid2Col('grid_2_col', 'Bìa lớn (2 cột)', Icons.grid_view_rounded),
   bookshelf3D('bookshelf_3d', 'Kệ sách 3D', Icons.view_carousel_rounded),
   cardDeck('card_deck', 'Thẻ bài', Icons.style_rounded);

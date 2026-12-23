@@ -916,6 +916,8 @@ filled: false,
               onStatusChanged: (v) => setState(() => _readStatusFilter = v),
               onSortChanged: (v) => setState(() => _sortOption = v),
               onViewModeChanged: widget.controller.setViewMode,
+              gridColumns: libraryGridColumns.value,
+              onGridColumnsChanged: widget.controller.setGridColumns,
               selectedTags: _tagFilter,
               onTagsChanged: (t) => setState(() {
                 _tagFilter

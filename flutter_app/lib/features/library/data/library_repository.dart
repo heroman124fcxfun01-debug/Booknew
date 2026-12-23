@@ -719,6 +719,16 @@ class LibraryRepository {
     await prefs.setString(_keyViewMode, mode.storageKey);
   }
 
+  Future<int> loadGridColumns() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getInt('library_grid_columns') ?? 3).clamp(2, 5);
+  }
+
+  Future<void> saveGridColumns(int columns) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('library_grid_columns', columns);
+  }
+
   Future<bool> loadDarkMode() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyDarkMode) ?? false;

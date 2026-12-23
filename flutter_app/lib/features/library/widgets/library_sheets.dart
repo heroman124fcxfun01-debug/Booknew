@@ -12,6 +12,8 @@ void showLibrarySortFilterSheet({
   Set<String> selectedTags = const {},
   ValueChanged<Set<String>>? onTagsChanged,
   List<Widget> extraRows = const [],
+  int gridColumns = 3,
+  ValueChanged<int>? onGridColumnsChanged,
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -24,6 +26,7 @@ void showLibrarySortFilterSheet({
       var localStatus = statusFilter;
       var localSort = sortOption;
       var localView = viewMode;
+      var localColumns = gridColumns;
       final localTags = <String>{...selectedTags};
 
       return StatefulBuilder(
@@ -86,6 +89,28 @@ void showLibrarySortFilterSheet({
                     onViewModeChanged(v);
                   },
                 ),
+                if (localView == LibraryViewMode.grid3Col &&
+                    onGridColumnsChanged != null)
+                  Row(
+                    children: [
+                      Text('Số cột: $localColumns',
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Expanded(
+                        child: Slider(
+                          value: localColumns.toDouble(),
+                          min: 2,
+                          max: 5,
+                          divisions: 3,
+                          label: '$localColumns cột',
+                          onChanged: (v) {
+                            setModalState(() => localColumns = v.round());
+                            onGridColumnsChanged(v.round());
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 if (onTagsChanged != null) ...[
                   const SizedBox(height: 12),
                   Text(

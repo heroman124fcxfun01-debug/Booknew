@@ -114,6 +114,7 @@ class LibraryController extends ChangeNotifier {
     _audiobooks = index.audiobooks;
     _audiobookCollections = index.audiobookCollections;
     _viewMode = await _repo.loadViewMode();
+    libraryGridColumns.value = await _repo.loadGridColumns();
     _isDarkMode = await _repo.loadDarkMode();
     _readerPrefs = await _repo.loadReaderPreferences();
     _initialized = true;
@@ -163,6 +164,11 @@ class LibraryController extends ChangeNotifier {
     _isDarkMode = value;
     notifyListeners();
     await _repo.saveDarkMode(value);
+  }
+
+  Future<void> setGridColumns(int columns) async {
+    libraryGridColumns.value = columns.clamp(2, 5);
+    await _repo.saveGridColumns(libraryGridColumns.value);
   }
 
   Future<void> setViewMode(LibraryViewMode mode) async {
