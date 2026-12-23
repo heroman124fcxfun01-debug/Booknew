@@ -416,14 +416,6 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                                   playing: session.active &&
                                       session.controller!.isPlaying,
                                   onOpen: () => _openLibraryBookById(book.id),
-                                  onListen: () {
-                                    if (session.active) {
-                                      session.controller!.togglePlayPause();
-                                    } else {
-                                      _openLibraryBookById(book.id,
-                                          listen: true);
-                                    }
-                                  },
                                 ),
                         ),
                       ],
@@ -440,24 +432,54 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
   }
 }
 
-/// Hình tròn bìa sách bên phải dock, cao bằng dock; góc có biểu tượng tai
-/// nghe (bấm để nghe / dừng). Bấm vào hình tròn để mở sách.
-class _BookDisc extends StatelessWidget {
+/// Hình tròn bìa sách bên phải dock, cao bằng dock. Đang nghe thì bìa quay
+/// chậm; bấm vào để mở giao diện đọc sách (bật/tắt nghe ở đó).
+class _BookDisc extends StatefulWidget {
   const _BookDisc({
     required this.book,
     required this.playing,
     required this.onOpen,
-    required this.onListen,
   });
 
   final LibraryBook book;
   final bool playing;
   final VoidCallback onOpen;
-  final VoidCallback onListen;
+
+  @override
+  State<_BookDisc> createState() => _BookDiscState();
+}
+
+class _BookDiscState extends State<_BookDisc>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+      vsync: this, duration: const Duration(seconds: 14));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_BookDisc old) {
+    super.didUpdateWidget(old);
+    if (widget.playing && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!widget.playing && _spin.isAnimating) {
+      _spin.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final book = widget.book;
+    final onOpen = widget.onOpen;
     // Cùng khung đệm với dock để hai bên thẳng hàng.
     return SafeArea(
       top: false,
@@ -482,7 +504,9 @@ class _BookDisc extends StatelessWidget {
                       // Bìa nằm trong lòng giọt kính, chừa viền dày như thấu kính.
                       Padding(
                         padding: const EdgeInsets.all(3.5),
-                        child: ClipOval(
+                        child: RotationTransition(
+                          turns: _spin,
+                          child: ClipOval(
                           child: LibraryBookCoverThumbnail(
                             title: book.title,
                             author: book.author,
@@ -494,36 +518,13 @@ class _BookDisc extends StatelessWidget {
                             cornerRadius: 0,
                           ),
                         ),
+                        ),
                       ),
                       // Mặt kính cong: vệt sáng phía trên, bóng nhẹ dưới, viền sáng hai tông.
                       const IgnorePointer(
                         child: CustomPaint(painter: _DropGlassPainter()),
                       ),
                     ],
-                  ),
-                ),
-              ),
-              // Biểu tượng tai nghe nhỏ nằm gọn trong vòng tròn, góc dưới phải.
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: GestureDetector(
-                  onTap: onListen,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    width: 19,
-                    height: 19,
-                    decoration: BoxDecoration(
-                      color: scheme.onSurface.withValues(alpha: 0.88),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      playing
-                          ? Icons.pause_rounded
-                          : Icons.headphones_rounded,
-                      size: 11,
-                      color: scheme.surface,
-                    ),
                   ),
                 ),
               ),
