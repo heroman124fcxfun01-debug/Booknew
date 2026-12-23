@@ -411,32 +411,6 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       size: 18, color: Colors.white),
                                   onTap: () => c.pickSingleFileForClean(_askEpub),
                                 ),
-                                const SizedBox(height: 8),
-                                NeoSurfacePillButton(
-                                  text: 'Quét hàng loạt sách tự động',
-                                  height: 40,
-                                  recessed: true,
-                                  leadingIcon: Icon(Icons.library_add_rounded,
-                                      size: 16, color: cs.primary),
-                                  trailing: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(boxShadow: neoDrop(context),
-                                      color: BooknewColors.amberGold,
-                                      borderRadius: BorderRadius.circular(99),
-                                      border: Border.all(color: neo.inkBorder),
-                                    ),
-                                    child: const Text(
-                                      'Nhiều file',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: BooknewColors.neoInkLight,
-                                      ),
-                                    ),
-                                  ),
-                                  onTap: () => c.startBatchAutoClean(_askEpub),
-                                ),
                               ],
                             ),
                           ),

@@ -361,11 +361,20 @@ class CleanbookController extends ChangeNotifier {
   }
 
   /// [ask] hỏi cách nhập khi tệp không phải EPUB (null = hủy).
+  /// Một nút chọn file: chọn 1 sách thì làm sạch như thường, chọn nhiều sách
+  /// thì báo và chạy quét nhanh tự động.
   Future<void> pickSingleFileForClean(
       Future<ImportChoice?> Function(String what, bool scanned) ask) async {
     _errorBanner = null;
-    final res = await FilePicker.platform.pickFiles(type: FileType.any);
-    if (res == null || res.files.single.path == null) return;
+    final res = await FilePicker.platform
+        .pickFiles(type: FileType.any, allowMultiple: true);
+    if (res == null || res.files.isEmpty) return;
+    if (res.files.length > 1) {
+      _toast('Chọn nhiều sách: chỉ quét nhanh tự động.');
+      await startBatchAutoClean(ask, preset: res);
+      return;
+    }
+    if (res.files.single.path == null) return;
     final path = res.files.single.path!;
     final name = res.files.single.name;
     await SourceNames.remember(path, name);
@@ -1018,12 +1027,14 @@ class CleanbookController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> startBatchAutoClean(
-      Future<ImportChoice?> Function(String what, bool scanned) ask) async {
+      Future<ImportChoice?> Function(String what, bool scanned) ask,
+      {FilePickerResult? preset}) async {
     if (_batchState.phase == BatchCleanPhase.running) return;
-    final res = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.any,
-    );
+    final res = preset ??
+        await FilePicker.platform.pickFiles(
+          allowMultiple: true,
+          type: FileType.any,
+        );
     if (res == null || res.files.isEmpty) return;
 
     final files = <PlatformFile>[];
