@@ -29,11 +29,13 @@ BoxDecoration liquidGlassDecoration(BuildContext context,
       ],
     ),
     border: Border.all(
-        color: Colors.white.withValues(alpha: dark ? 0.3 : 0.95), width: 1.1),
+        color: (dark ? Colors.black : const Color(0xFF111118))
+            .withValues(alpha: dark ? 0.85 : 0.8),
+        width: 1.3),
     boxShadow: [
       BoxShadow(
-          color: Colors.black.withValues(alpha: dark ? 0.4 : 0.14),
-          blurRadius: 10,
+          color: Colors.black.withValues(alpha: dark ? 0.55 : 0.3),
+          blurRadius: 7,
           offset: const Offset(0, 4)),
     ],
   );
@@ -156,8 +158,8 @@ class _GlassShadowPainter extends CustomPainter {
     canvas.drawRRect(
       rr.shift(Offset(0, 5 * k)),
       Paint()
-        ..color = Colors.black.withValues(alpha: (dark ? 0.4 : 0.14) * k)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 * k + 1),
+        ..color = Colors.black.withValues(alpha: (dark ? 0.55 : 0.3) * k)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 * k + 1),
     );
     canvas.restore();
   }
@@ -319,11 +321,12 @@ class _GlassBodyPainter extends CustomPainter {
     );
     // Nét tối rất mảnh bên ngoài viền sáng để tách khối khỏi nền sáng.
     canvas.drawRRect(
-      rr.inflate(0.3),
+      rr.inflate(0.4),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.6
-        ..color = Colors.black.withValues(alpha: dark ? 0.5 : 0.1),
+        ..strokeWidth = 1.3
+        ..color = (dark ? Colors.black : const Color(0xFF111118))
+            .withValues(alpha: dark ? 0.85 : 0.8),
     );
   }
 
