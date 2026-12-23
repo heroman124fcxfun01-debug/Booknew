@@ -60,8 +60,11 @@ class GlassSurface extends StatelessWidget {
     this.blur = 0,
     this.pressed = false,
     this.shadow = true,
+    this.clear = false,
   });
 
+  /// Kính trong như thấu kính: thân gần như trong suốt, mép dày sáng.
+  final bool clear;
   final Widget child;
   final double radius;
   final bool circle;
@@ -95,6 +98,7 @@ class GlassSurface extends StatelessWidget {
         dark: dark,
         tint: tint,
         pressed: pressed,
+        clear: clear,
       ),
       child: content,
     );
@@ -182,8 +186,10 @@ class _GlassBodyPainter extends CustomPainter {
     required this.dark,
     required this.tint,
     required this.pressed,
+    this.clear = false,
   });
 
+  final bool clear;
   final double radius;
   final bool circle;
   final bool dark;
@@ -207,9 +213,9 @@ class _GlassBodyPainter extends CustomPainter {
           end: Alignment.bottomRight,
           colors: [
             base.withValues(
-                alpha: solid ? 0.96 : (dark ? 0.36 : 0.74)),
+                alpha: solid ? 0.96 : clear ? (dark ? 0.16 : 0.26) : (dark ? 0.36 : 0.74)),
             base.withValues(
-                alpha: solid ? 0.82 : (dark ? 0.14 : 0.3)),
+                alpha: solid ? 0.82 : clear ? (dark ? 0.05 : 0.07) : (dark ? 0.14 : 0.3)),
           ],
         ).createShader(rect),
     );
@@ -275,6 +281,34 @@ class _GlassBodyPainter extends CustomPainter {
     }
     canvas.restore();
 
+    if (clear) {
+      // Mép kính dày: dải sáng bên trong viền, sáng ở góc trên-trái và dưới-phải.
+      canvas.drawRRect(
+        rr.deflate(2.6),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.2
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: dark ? 0.45 : 0.75),
+              Colors.white.withValues(alpha: dark ? 0.05 : 0.1),
+              Colors.white.withValues(alpha: dark ? 0.3 : 0.55),
+            ],
+            stops: const [0.0, 0.5, 1.0],
+          ).createShader(rect),
+      );
+      // Nét tối mảnh ở mép trong của dải sáng: tạo cảm giác thấu kính.
+      canvas.drawRRect(
+        rr.deflate(5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.black.withValues(alpha: dark ? 0.35 : 0.1),
+      );
+    }
+
     // Viền sáng hai tông: rất sáng ở góc trên-trái và dưới-phải.
     canvas.drawRRect(
       rr.deflate(0.65),
@@ -308,6 +342,7 @@ class _GlassBodyPainter extends CustomPainter {
       o.circle != circle ||
       o.dark != dark ||
       o.tint != tint ||
+      o.clear != clear ||
       o.pressed != pressed;
 }
 

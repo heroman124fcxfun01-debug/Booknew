@@ -50,12 +50,14 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             constraints: const BoxConstraints(maxWidth: 330),
             child: Padding(
               padding: const EdgeInsets.only(right: 3.5, bottom: 3.5),
-              child: Container(
+              child: _DockShell(
+                glass: glass,
+                child: Container(
                 height: 50,
                 padding: const EdgeInsets.all(3.5),
                 clipBehavior: Clip.antiAlias,
                 decoration: glass
-                    ? liquidGlassDecoration(context, radius: 999)
+                    ? null
                     : BoxDecoration(
                         color: neo.paperSurface,
                         borderRadius: BorderRadius.circular(neo.r(999)),
@@ -97,12 +99,44 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 1),
-                            child: NeoLiquidGlassDropletPill(
-                              borderWidth: 1.2,
-                              shadowOffset: 1.2,
-                              stretchX: isPressed ? 1.08 : 1.0,
-                              squishY: isPressed ? 0.92 : 1.0,
-                            ),
+                            child: glass
+                                ? Transform(
+                                    alignment: Alignment.center,
+                                    transform: Matrix4.diagonal3Values(
+                                        isPressed ? 1.08 : 1.0,
+                                        isPressed ? 0.92 : 1.0,
+                                        1.0),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            (neo.isDark
+                                                    ? Colors.white
+                                                    : Colors.black)
+                                                .withValues(alpha: 0.2),
+                                            (neo.isDark
+                                                    ? Colors.white
+                                                    : Colors.black)
+                                                .withValues(alpha: 0.1),
+                                          ],
+                                        ),
+                                        border: Border.all(
+                                            color: Colors.white.withValues(
+                                                alpha: neo.isDark ? 0.35 : 0.7),
+                                            width: 1),
+                                      ),
+                                    ),
+                                  )
+                                : NeoLiquidGlassDropletPill(
+                                    borderWidth: 1.2,
+                                    shadowOffset: 1.2,
+                                    stretchX: isPressed ? 1.08 : 1.0,
+                                    squishY: isPressed ? 0.92 : 1.0,
+                                  ),
                           ),
                         ),
                         // Tab buttons
@@ -149,6 +183,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                 ),
                 ),
               ),
+              ),
             ),
           ),
         ),
@@ -189,5 +224,17 @@ class _MaybeBlur extends StatelessWidget {
   Widget build(BuildContext context) => on
       ? BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: child)
+      : child;
+}
+
+
+class _DockShell extends StatelessWidget {
+  const _DockShell({required this.glass, required this.child});
+  final bool glass;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => glass
+      ? GlassSurface(radius: 999, clear: true, blur: 12, child: child)
       : child;
 }
