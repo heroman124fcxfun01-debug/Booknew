@@ -472,21 +472,34 @@ class _BookDisc extends StatelessWidget {
               GestureDetector(
                 onTap: onOpen,
                 behavior: HitTestBehavior.opaque,
-                child: Container(
+                child: GlassSurface(
+                  circle: true,
                   width: 50,
                   height: 50,
-                  decoration: neoRaised(context, radius: 99),
-                  child: ClipOval(
-                    child: LibraryBookCoverThumbnail(
-                      title: book.title,
-                      author: book.author,
-                      coverPath: book.coverPath,
-                      coverTemplateKey: book.coverTemplateKey,
-                      coverAccentArgb: book.coverAccentArgb,
-                      width: 50,
-                      height: 50,
-                      cornerRadius: 0,
-                    ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Bìa nằm trong lòng giọt kính, chừa viền dày như thấu kính.
+                      Padding(
+                        padding: const EdgeInsets.all(3.5),
+                        child: ClipOval(
+                          child: LibraryBookCoverThumbnail(
+                            title: book.title,
+                            author: book.author,
+                            coverPath: book.coverPath,
+                            coverTemplateKey: book.coverTemplateKey,
+                            coverAccentArgb: book.coverAccentArgb,
+                            width: 43,
+                            height: 43,
+                            cornerRadius: 0,
+                          ),
+                        ),
+                      ),
+                      // Mặt kính cong: vệt sáng phía trên, bóng nhẹ dưới, viền sáng hai tông.
+                      const IgnorePointer(
+                        child: CustomPaint(painter: _DropGlassPainter()),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -627,4 +640,74 @@ class _CurtainCurve extends Curve {
     t -= 1.0;
     return t * t * ((s + 1) * t + s) + 1.0;
   }
+}
+
+
+/// Lớp kính cong phủ lên hình tròn bìa để trông như một giọt nước.
+class _DropGlassPainter extends CustomPainter {
+  const _DropGlassPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide / 2;
+    final c = size.center(Offset.zero);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    // Bóng trong: tối dần về mép dưới-phải, cho giọt có độ dày.
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.45),
+          radius: 1.05,
+          colors: [
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.28),
+          ],
+          stops: const [0.62, 1.0],
+        ).createShader(rect),
+    );
+    // Vệt sáng cong phía trên.
+    final glint = Rect.fromLTWH(
+        c.dx - r * 0.62, c.dy - r * 0.9, r * 1.24, r * 0.7);
+    canvas.drawOval(
+      glint,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.7),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(glint),
+    );
+    // Điểm sáng nhỏ ở dưới như ánh sáng xuyên qua giọt.
+    canvas.drawCircle(
+      Offset(c.dx + r * 0.38, c.dy + r * 0.55),
+      r * 0.1,
+      Paint()..color = Colors.white.withValues(alpha: 0.55),
+    );
+    // Viền sáng hai tông.
+    canvas.drawCircle(
+      c,
+      r - 0.8,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.95),
+            Colors.white.withValues(alpha: 0.15),
+            Colors.white.withValues(alpha: 0.7),
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DropGlassPainter old) => false;
 }
