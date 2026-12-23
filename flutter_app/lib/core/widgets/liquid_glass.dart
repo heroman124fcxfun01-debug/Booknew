@@ -30,13 +30,13 @@ BoxDecoration liquidGlassDecoration(BuildContext context,
     ),
     border: Border.all(
         color: (dark ? Colors.black : const Color(0xFF111118))
-            .withValues(alpha: dark ? 0.85 : 0.8),
-        width: 1.3),
+            .withValues(alpha: dark ? 0.95 : 0.95),
+        width: 1.8),
     boxShadow: [
       BoxShadow(
-          color: Colors.black.withValues(alpha: dark ? 0.55 : 0.3),
-          blurRadius: 7,
-          offset: const Offset(0, 4)),
+          color: Colors.black.withValues(alpha: dark ? 0.7 : 0.5),
+          blurRadius: 6,
+          offset: const Offset(0, 5)),
     ],
   );
 }
@@ -156,10 +156,10 @@ class _GlassShadowPainter extends CustomPainter {
     // Một lớp bóng duy nhất, màu cố định (không ăn theo nền) cho nhẹ máy.
     final k = pressed ? 0.5 : 1.0;
     canvas.drawRRect(
-      rr.shift(Offset(0, 5 * k)),
+      rr.shift(Offset(0, 6 * k)),
       Paint()
-        ..color = Colors.black.withValues(alpha: (dark ? 0.55 : 0.3) * k)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 * k + 1),
+        ..color = Colors.black.withValues(alpha: (dark ? 0.75 : 0.5) * k)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 * k + 1),
     );
     canvas.restore();
   }
@@ -324,9 +324,9 @@ class _GlassBodyPainter extends CustomPainter {
       rr.inflate(0.4),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.3
+        ..strokeWidth = 1.9
         ..color = (dark ? Colors.black : const Color(0xFF111118))
-            .withValues(alpha: dark ? 0.85 : 0.8),
+            .withValues(alpha: 0.95),
     );
   }
 
