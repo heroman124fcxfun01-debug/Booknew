@@ -1191,12 +1191,8 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                         ],
                         HangingSign(
                           text: 'Kho mở rộng',
-                          trailing: NeoCircleIconButton(
-                            size: 26,
-                            onTap: () => showExtInfoDialog(context),
-                            child: const Icon(Icons.priority_high_rounded,
-                                size: 14),
-                          ),
+                          trailing: SignInfoButton(
+                              onTap: () => showExtInfoDialog(context)),
                         ),
                         const Spacer(),
                         if (widget.modeSwitch != null) widget.modeSwitch!,

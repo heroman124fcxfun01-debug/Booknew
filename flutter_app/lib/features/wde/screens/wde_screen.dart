@@ -396,12 +396,9 @@ class _WdeScreenState extends State<WdeScreen> {
                   // 1. Header
                   Row(
                     children: [
-                      const HangingSign(text: 'Cộng đồng'),
-                      const SizedBox(width: 8),
-                      NeoCircleIconButton(
-                        size: 30,
-                        onTap: _showWdeGuideDialog,
-                        child: const Icon(Icons.priority_high_rounded, size: 16),
+                      HangingSign(
+                        text: 'Cộng đồng',
+                        trailing: SignInfoButton(onTap: _showWdeGuideDialog),
                       ),
                       const Spacer(),
                       if (widget.modeSwitch != null) widget.modeSwitch!,
@@ -501,14 +498,9 @@ class _WdeScreenState extends State<WdeScreen> {
             children: [
               Row(
                 children: [
-                  const Text('Cộng đồng',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                  const SizedBox(width: 8),
-                  NeoCircleIconButton(
-                    size: 28,
-                    onTap: _showWdeGuideDialog,
-                    child: const Icon(Icons.priority_high_rounded, size: 15),
+                  HangingSign(
+                    text: 'Cộng đồng',
+                    trailing: SignInfoButton(onTap: _showWdeGuideDialog),
                   ),
                 ],
               ),

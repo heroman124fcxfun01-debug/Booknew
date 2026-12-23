@@ -225,3 +225,27 @@ class _LightPainter extends CustomPainter {
   @override
   bool shouldRepaint(_LightPainter o) => o.color != color || o.lampY != lampY;
 }
+
+/// Dấu chấm than nhỏ bo tròn (không nổi khối) nằm trong bảng hiệu.
+class SignInfoButton extends StatelessWidget {
+  const SignInfoButton({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.neo.isDark ? Colors.white : const Color(0xFF111118);
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: ink, width: 1.6),
+        ),
+        child: Icon(Icons.priority_high_rounded, size: 13, color: ink),
+      ),
+    );
+  }
+}

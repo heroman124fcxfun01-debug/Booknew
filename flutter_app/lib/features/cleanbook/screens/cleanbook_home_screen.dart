@@ -404,20 +404,16 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                               Expanded(
                                 child: Row(
                                   children: [
-                                    const Flexible(
+                                    Flexible(
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
-                                        child: HangingSign(text: 'Định dạng sách'),
+                                        child: HangingSign(
+                                          text: 'Định dạng sách',
+                                          trailing: SignInfoButton(
+                                              onTap: _showAboutDialog),
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    NeoCircleIconButton(
-                                      size: 28,
-                                      onTap: _showAboutDialog,
-                                      child: const Icon(
-                                          Icons.priority_high_rounded,
-                                          size: 15),
                                     ),
                                   ],
                                 ),
