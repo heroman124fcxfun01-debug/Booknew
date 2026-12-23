@@ -1683,7 +1683,7 @@ class ExtTocLoader {
     }
   }
 
-  Future<void> _loadUntil(int count, bool Function()? stop) async {
+  Future<void> _loadUntil(int want, bool Function()? stop) async {
     if (_pages == null) {
       var pages = [item.url];
       if (ext.scripts['page'] != null) {
@@ -1693,7 +1693,7 @@ class ExtTocLoader {
       _pages = pages;
     }
     final pages = _pages!;
-    while (!done && chapters.length < count) {
+    while (!done && chapters.length < want) {
       if (stop?.call() == true) return;
       if (_next >= pages.length) {
         done = true;
