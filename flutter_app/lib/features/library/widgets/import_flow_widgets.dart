@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/liquid_glass.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/neo_components.dart';
@@ -123,11 +124,7 @@ class ImportModal extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 380),
             margin: const EdgeInsets.symmetric(horizontal: 20),
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: neo.paperSurface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: neo.inkBorder, width: 1.8),
-            ),
+            decoration: neoBoxDecoration(context, radius: 20, borderWidth: 1.8, shadowOffset: 0),
             child: child,
           ),
         ),

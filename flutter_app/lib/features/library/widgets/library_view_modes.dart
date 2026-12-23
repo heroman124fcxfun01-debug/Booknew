@@ -1,3 +1,4 @@
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
@@ -379,7 +380,8 @@ class _LibraryCoverGridView extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
+            decoration: (isHighlighted || isSelected || isMatched)
+                ? BoxDecoration(
               color: isHighlighted
                   ? BooknewColors.amberGoldSoft
                   : (isSelected ? BooknewColors.coralRedSoft : neo.paperSurface),
@@ -397,7 +399,8 @@ class _LibraryCoverGridView extends StatelessWidget {
                   blurRadius: 0,
                 ),
               ],
-            ),
+            )
+                : neoBoxDecoration(context, radius: 13, borderWidth: 1.5, shadowOffset: 2.5),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

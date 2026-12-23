@@ -1,4 +1,5 @@
 import '../../../core/widgets/neo_controls.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_colors.dart';
@@ -95,11 +96,7 @@ class _WdeScreenState extends State<WdeScreen> {
         c.phase == WdeScrapePhase.scrapingChapters;
     return Container(
             padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
-            decoration: BoxDecoration(
-              color: neo.secondaryPaper,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: neo.inkBorder, width: 1.5),
-            ),
+            decoration: neoBoxDecoration(context, radius: 99, borderWidth: 1.5, shadowOffset: 0),
             child: Row(
               children: [
                 const Icon(Icons.code_rounded,
@@ -163,11 +160,7 @@ class _WdeScreenState extends State<WdeScreen> {
     final neo = context.neo;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
-      decoration: BoxDecoration(
-        color: neo.secondaryPaper,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: neo.inkBorder, width: 1.5),
-      ),
+      decoration: neoBoxDecoration(context, radius: 99, borderWidth: 1.5, shadowOffset: 0),
       child: Row(
         children: [
           const Icon(Icons.public_rounded,

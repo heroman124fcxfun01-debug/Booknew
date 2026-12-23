@@ -360,3 +360,33 @@ class _GlowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GlowPainter o) => o.dark != dark;
 }
+
+/// Khung ô chung: kính ở giao diện gốc/iOS, còn lại giữ viền mực + bóng cứng.
+BoxDecoration neoBoxDecoration(BuildContext context,
+    {double radius = 16,
+    double borderWidth = 1.5,
+    double shadowOffset = 2.5,
+    Color? color}) {
+  final neo = context.neo;
+  if (glassStyleOf(neo)) {
+    return liquidGlassDecoration(context,
+        radius: radius,
+        tint: (color == null || color == neo.paperSurface) ? null : color);
+  }
+  return BoxDecoration(
+    color: color ?? neo.paperSurface,
+    borderRadius: BorderRadius.circular(neo.r(radius)),
+    border: neo.borderW <= 0
+        ? null
+        : Border.all(
+            color: neo.inkBorder, width: neo.isGoc ? borderWidth : neo.borderW),
+    boxShadow: neo.isGoc
+        ? [
+            BoxShadow(
+                color: neo.hardShadow,
+                offset: Offset(shadowOffset, shadowOffset),
+                blurRadius: 0),
+          ]
+        : neo.blockShadow,
+  );
+}

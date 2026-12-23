@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/entrance_animations.dart';
 import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
@@ -549,18 +550,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
     return Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: neo.paperSurface,
-                borderRadius: BorderRadius.circular(neo.r(999)),
-                border: Border.all(color: neo.inkBorder, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: neo.hardShadow,
-                    offset: const Offset(2.5, 2.5),
-                    blurRadius: 0,
-                  ),
-                ],
-              ),
+              decoration: neoBoxDecoration(context, radius: 999, borderWidth: 1.5, shadowOffset: 2.5),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -843,18 +833,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
           child: Container(
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: neo.paperSurface,
-              borderRadius: BorderRadius.circular(neo.r(999)),
-              border: Border.all(color: neo.inkBorder, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: neo.hardShadow,
-                  offset: const Offset(2.5, 2.5),
-                  blurRadius: 0,
-                ),
-              ],
-            ),
+            decoration: neoBoxDecoration(context, radius: 999, borderWidth: 1.5, shadowOffset: 2.5),
             child: Row(
               children: [
                 Icon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),

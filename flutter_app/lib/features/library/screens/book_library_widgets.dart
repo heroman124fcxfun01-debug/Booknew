@@ -63,18 +63,7 @@ class _SegmentedFilterCapsule extends StatelessWidget {
     return Container(
       height: 35,
       padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        color: neo.paperSurface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: neo.inkBorder, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: neo.hardShadow,
-            offset: const Offset(2, 2),
-            blurRadius: 0,
-          ),
-        ],
-      ),
+      decoration: neoBoxDecoration(context, radius: 999, borderWidth: 1.4, shadowOffset: 2),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final segWidth = constraints.maxWidth / modes.length;
@@ -143,18 +132,7 @@ class _NeoModalBackdrop extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 380),
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: neo.paperSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: neo.inkBorder, width: 1.8),
-                boxShadow: [
-                  BoxShadow(
-                    color: neo.hardShadow,
-                    offset: const Offset(4, 4),
-                    blurRadius: 0,
-                  ),
-                ],
-              ),
+              decoration: neoBoxDecoration(context, radius: 20, borderWidth: 1.8, shadowOffset: 4),
               child: child,
             ),
           ),
