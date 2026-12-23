@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/entrance_animations.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
@@ -1068,21 +1067,27 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
-        // Kho và Tổng nguồn gom vào một icon xổ menu.
-        NeoCircleIconButton(
-          size: 37,
-          highlighted: _tab == 1 || _tab == 3,
-          onTap: () => showNeoMenu(context, [
-            NeoMenuItem('Kho', Icons.storefront_rounded, () => _switchTab(1),
-                color: _tab == 1 ? BooknewColors.cobaltBlue : null,
-                tintText: _tab == 1),
-            NeoMenuItem('Tổng nguồn', Icons.hub_rounded, () => _switchTab(3),
-                color: _tab == 3 ? BooknewColors.cobaltBlue : null,
-                tintText: _tab == 3),
-          ]),
-          child: const Icon(Icons.widgets_rounded, size: 18),
+        // Kho và Tổng nguồn: hai icon riêng nằm ngang, trước ô tìm kiếm.
+        Tooltip(
+          message: 'Kho',
+          child: NeoCircleIconButton(
+            size: 37,
+            highlighted: _tab == 1,
+            onTap: () => _switchTab(1),
+            child: const Icon(Icons.storefront_rounded, size: 18),
+          ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: 'Tổng nguồn',
+          child: NeoCircleIconButton(
+            size: 37,
+            highlighted: _tab == 3,
+            onTap: () => _switchTab(3),
+            child: const Icon(Icons.hub_rounded, size: 18),
+          ),
+        ),
+        const SizedBox(width: 6),
         Expanded(
           child: Container(
             height: 40,
