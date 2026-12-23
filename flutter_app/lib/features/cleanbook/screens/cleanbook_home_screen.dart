@@ -50,6 +50,19 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
   String _historyQuery = '';
   bool _pendingDialogVisible = false;
   bool _searchOpen = false;
+  bool _optionsOpen = false;
+  final GlobalKey _optionsKey = GlobalKey();
+
+  /// Chạm bất kỳ chỗ nào ngoài khối cài đặt làm sạch thì thu gọn lại.
+  void _onPointerDown(PointerDownEvent e) {
+    if (!_optionsOpen) return;
+    final box = _optionsKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.attached) {
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.contains(e.position)) return;
+    }
+    setState(() => _optionsOpen = false);
+  }
 
   @override
   void initState() {
@@ -299,7 +312,10 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
               .contains(_historyQuery.trim().toLowerCase());
         }).toList();
 
-        return Stack(
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onPointerDown,
+          child: Stack(
           children: [
             SafeArea(
               bottom: false,
@@ -422,7 +438,32 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: Column(
+                            key: _optionsKey,
                             children: [
+                              NeoSurfacePillButton(
+                                text: 'Cài đặt làm sạch',
+                                height: 40,
+                                leadingIcon: Icon(Icons.tune_rounded,
+                                    size: 16, color: cs.primary),
+                                trailing: AnimatedRotation(
+                                  turns: _optionsOpen ? 0.5 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 22),
+                                ),
+                                onTap: () =>
+                                    setState(() => _optionsOpen = !_optionsOpen),
+                              ),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topCenter,
+                                child: _optionsOpen
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Column(
+                                          children: [
                               Row(
                                 children: [
                                   Expanded(
@@ -499,6 +540,11 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       onTap: () => c.updateOptions(
                                           opt.copyWith(enableSemanticLayer2: !opt.enableSemanticLayer2)),
                                     ),
+                                          ],
+                                        ),
+                                      )
+                                    : const SizedBox(width: double.infinity),
+                              ),
                             ],
                           ),
                         ),
@@ -704,6 +750,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                 ),
               ),
           ],
+          ),
         );
       },
     );
