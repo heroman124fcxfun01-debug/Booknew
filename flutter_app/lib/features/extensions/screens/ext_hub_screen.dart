@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/entrance_animations.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../library/models/library_models.dart';
@@ -1067,6 +1068,21 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
+        // Kho và Tổng nguồn gom vào một icon xổ menu.
+        NeoCircleIconButton(
+          size: 37,
+          highlighted: _tab == 1 || _tab == 3,
+          onTap: () => showNeoMenu(context, [
+            NeoMenuItem('Kho', Icons.storefront_rounded, () => _switchTab(1),
+                color: _tab == 1 ? BooknewColors.cobaltBlue : null,
+                tintText: _tab == 1),
+            NeoMenuItem('Tổng nguồn', Icons.hub_rounded, () => _switchTab(3),
+                color: _tab == 3 ? BooknewColors.cobaltBlue : null,
+                tintText: _tab == 3),
+          ]),
+          child: const Icon(Icons.widgets_rounded, size: 18),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Container(
             height: 40,
@@ -1178,15 +1194,10 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     _searchRow(context),
                     const SizedBox(height: 8),
                     NeoSegmentedCapsule(
-                      labels: const [
-                        'Tủ truyện',
-                        'Kho',
-                        'Nguồn',
-                        'Tổng nguồn',
-                      ],
-                      // Thứ tự hiển thị → số tab bên trong.
-                      selectedIndex: const [2, 1, 0, 3].indexOf(_tab),
-                      onSelect: (pos) => _switchTab(const [2, 1, 0, 3][pos]),
+                      labels: const ['Tủ truyện', 'Nguồn'],
+                      // Thứ tự hiển thị → số tab bên trong (Kho, Tổng nguồn ở icon).
+                      selectedIndex: const [2, 0].indexOf(_tab),
+                      onSelect: (pos) => _switchTab(const [2, 0][pos]),
                     ),
                     const SizedBox(height: 8),
                     if (store.checking) _checkBar(),
