@@ -1,3 +1,4 @@
+import '../../../core/widgets/hanging_sign.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -1152,11 +1153,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                           ),
                           const SizedBox(width: 8),
                         ],
-                        const Text('Thư viện mở rộng',
-                            style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.3)),
+                        const HangingSign(text: 'Thư viện mở rộng'),
                         const SizedBox(width: 6),
                         NeoCircleIconButton(
                           size: 26,

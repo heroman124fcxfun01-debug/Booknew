@@ -1,3 +1,4 @@
+import '../../../core/widgets/hanging_sign.dart';
 import 'dart:math' as math;
 import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/entrance_animations.dart';
@@ -612,14 +613,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
       children: [
         Row(
           children: [
-            const Text(
-              'Thư viện sách',
-              style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.3,
-              ),
-            ),
+            const HangingSign(text: 'Thư viện sách'),
             const Spacer(),
             if (widget.modeSwitch != null) widget.modeSwitch!,
           ],

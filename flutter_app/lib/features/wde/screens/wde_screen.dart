@@ -1,3 +1,4 @@
+import '../../../core/widgets/hanging_sign.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import 'package:flutter/material.dart';
@@ -375,10 +376,7 @@ class _WdeScreenState extends State<WdeScreen> {
                   // 1. Header
                   Row(
                     children: [
-                      const Text(
-                        'Cộng đồng',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                      ),
+                      const HangingSign(text: 'Cộng đồng', fontSize: 22),
                       const SizedBox(width: 8),
                       NeoCircleIconButton(
                         size: 30,

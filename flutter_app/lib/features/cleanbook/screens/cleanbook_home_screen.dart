@@ -1,3 +1,4 @@
+import '../../../core/widgets/hanging_sign.dart';
 import '../../../core/widgets/neo_controls.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
@@ -322,14 +323,10 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          'BOOKNEW',
-                                          style: TextStyle(
+                                        child: HangingSign(
+                                            text: 'BOOKNEW',
                                             fontSize: 22,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.4,
-                                          ),
-                                        ),
+                                            letterSpacing: 0.4),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
