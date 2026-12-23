@@ -320,6 +320,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
 
   @override
   void dispose() {
+    _loader?.count.removeListener(_syncFromLoader);
     _scroll.dispose();
     super.dispose();
   }
@@ -332,7 +333,6 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
 
   /// Mục lục tải dần (khi chưa có bản đã lưu): mỗi lần vài chục chương.
   ExtTocLoader? _loader;
-  bool _moreLoading = false;
   static const _window = 10;
 
   Future<void> _load() async {
@@ -365,7 +365,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       }
       // Chưa có: chỉ tải đợt đầu (hoặc quanh chương đang đọc), phần còn lại
       // tải thêm khi bấm "Tải thêm" hoặc ngầm lúc đang đọc.
-      final loader = _loader = ExtTocLoader(store, widget.ext, item);
+      final loader = _loader = store.loaderFor(widget.ext, item);
+      loader.count.addListener(_syncFromLoader);
       final first = loader.loadUntil(item.chapterIndex + _window,
           stop: () => !mounted);
       first.ignore();
@@ -381,6 +382,8 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
       }
       _syncFromLoader();
       unawaited(store.markLink(item, lost: false));
+      // Đọc được rồi thì tải ngầm nốt mục lục, tải đủ sẽ lưu cho lần sau.
+      unawaited(loader.loadRestInBackground());
     } catch (e) {
       // Truyện trong tủ mà không mở được: đánh dấu mất link (mất mạng thì không).
       unawaited(store.markLink(item, lost: true));
@@ -390,25 +393,10 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
 
   void _syncFromLoader() {
     final loader = _loader;
-    if (loader == null) return;
+    if (loader == null || !mounted) return;
     _fresh = loader.done;
     if (loader.done) item.chapterCount = loader.chapters.length;
     setState(() => _chapters = List.of(loader.chapters));
-  }
-
-  Future<void> _loadMore() async {
-    final loader = _loader;
-    if (loader == null || loader.done || _moreLoading) return;
-    setState(() => _moreLoading = true);
-    try {
-      await loader.loadUntil(loader.chapters.length + _window,
-          stop: () => !mounted);
-    } catch (e) {
-      if (mounted) extToast(context, e);
-    }
-    if (!mounted) return;
-    _moreLoading = false;
-    _syncFromLoader();
   }
 
   Future<void> _save({bool? favorite, bool? online}) async {
@@ -595,16 +583,12 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                         },
                       ),
                     if (chapters != null && _loader != null && !_loader!.done)
-                      SliverToBoxAdapter(
+                      const SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-                          child: NeoBlockButton(
-                            text: _moreLoading
-                                ? 'Đang tải mục lục…'
-                                : 'Tải thêm $_window chương',
-                            icon: Icons.expand_more_rounded,
-                            enabled: !_moreLoading,
-                            onTap: _loadMore,
+                          padding: EdgeInsets.fromLTRB(14, 10, 14, 24),
+                          child: Center(
+                            child: Text('Đang tải ngầm phần mục lục còn lại…',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ),
                       ),

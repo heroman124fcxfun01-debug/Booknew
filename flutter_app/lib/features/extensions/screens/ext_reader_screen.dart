@@ -44,7 +44,6 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   late final _settings = ExtReaderSettings.fromMap(store.readerPrefs);
   late int _index = widget.start;
   late List<ExtChapter> _chapters = widget.chapters;
-  bool _tocLoading = false;
   List<String>? _content;
   String? _error;
   int _request = 0;
@@ -79,6 +78,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
   @override
   void initState() {
     super.initState();
+    widget.loader?.count.addListener(_syncToc);
     if (_comic) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       _autoHide = Timer(const Duration(milliseconds: 2500), () {
@@ -90,6 +90,7 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
 
   @override
   void dispose() {
+    widget.loader?.count.removeListener(_syncToc);
     if (_comic) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _autoHide?.cancel();
     _translator?.close();
@@ -119,7 +120,6 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
           : await store.chapterText(widget.ext, chapter);
       if (!mounted || request != _request) return;
       setState(() => _content = content);
-      _topUpToc();
       // Gửi trước yêu cầu cho các chương sau để sang chương là có ngay.
       unawaited(store.prefetch(
           widget.ext,
@@ -135,16 +135,10 @@ class _ExtReaderScreenState extends State<ExtReaderScreen> {
     }
   }
 
-  /// Đọc gần hết mục lục đã tải thì tải ngầm thêm 10 chương nữa.
-  void _topUpToc() {
+  void _syncToc() {
     final loader = widget.loader;
-    if (loader == null || loader.done || _tocLoading) return;
-    if (_index + 10 < _chapters.length) return;
-    _tocLoading = true;
-    loader.loadUntil(_chapters.length + 10, stop: () => !mounted).then((_) {
-      _tocLoading = false;
-      if (mounted) setState(() => _chapters = List.of(loader.chapters));
-    }, onError: (_) => _tocLoading = false);
+    if (loader == null || !mounted) return;
+    setState(() => _chapters = List.of(loader.chapters));
   }
 
   void _go(int index, {bool atEnd = false}) {

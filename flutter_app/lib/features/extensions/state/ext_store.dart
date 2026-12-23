@@ -728,7 +728,13 @@ class ExtStore extends ChangeNotifier {
       if (!await file.exists()) return null;
       final age = DateTime.now().difference(await file.lastModified());
       if (age > maxAge) return null;
-      return jsonDecode(await file.readAsString()) as Object?;
+      final data = jsonDecode(await file.readAsString()) as Object?;
+      // Mỗi lần mở lại thì tính hạn 14 ngày từ đầu: truyện không ai mở thì
+      // tệp đệm tự bị dọn.
+      try {
+        await file.setLastModified(DateTime.now());
+      } catch (_) {}
+      return data;
     } catch (_) {
       return null;
     }
@@ -1151,6 +1157,12 @@ class ExtStore extends ChangeNotifier {
     item.cover = joinExtUrl(pick('cover', item.cover), host);
     item.description = extParagraphs('${d['description'] ?? ''}').join('\n');
   }
+
+  final Map<String, ExtTocLoader> _loaders = {};
+
+  /// Bộ tải mục lục dần của một truyện; mở lại truyện đang tải dở thì dùng tiếp.
+  ExtTocLoader loaderFor(ExtInfo ext, ExtItem item) =>
+      _loaders.putIfAbsent(item.key, () => ExtTocLoader(this, ext, item));
 
   Future<List<ExtChapter>> toc(ExtInfo ext, ExtItem item,
       {void Function(int page, int pages, int found)? onPage,
@@ -1635,7 +1647,10 @@ class ExtTocLoader {
   final ExtInfo ext;
   final ExtItem item;
   final List<ExtChapter> chapters = [];
+  /// Tăng mỗi khi tải thêm được một trang mục lục.
+  final ValueNotifier<int> count = ValueNotifier<int>(0);
   final Set<String> _seen = {};
+  bool _background = false;
   List<String>? _pages;
   int _next = 0;
   bool done = false;
@@ -1650,6 +1665,23 @@ class ExtTocLoader {
 
   Future<void> loadAll({bool Function()? stop}) =>
       loadUntil(1 << 30, stop: stop);
+
+  /// Tải ngầm nốt phần còn lại, từng trang một để việc khác (đọc, bấm sang
+  /// chương mới) chen vào được. Chạy tiếp cả khi đã thoát khỏi trang truyện.
+  Future<void> loadRestInBackground() async {
+    if (_background || done) return;
+    _background = true;
+    try {
+      while (!done) {
+        await loadUntil(chapters.length + 1);
+      }
+    } catch (_) {
+      // Lỗi mạng: dừng ngầm, lần sau vào sẽ tải tiếp.
+    } finally {
+      _background = false;
+      if (done) _store._loaders.remove(item.key);
+    }
+  }
 
   Future<void> _loadUntil(int count, bool Function()? stop) async {
     if (_pages == null) {
@@ -1676,6 +1708,7 @@ class ExtTocLoader {
       }
       _next++;
       if (_next >= pages.length) done = true;
+      count.value = chapters.length;
     }
     if (done && chapters.isNotEmpty) {
       unawaited(_store._keep(ext, 'toc|${item.url}', [
