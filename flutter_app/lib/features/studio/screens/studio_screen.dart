@@ -149,8 +149,11 @@ class _StudioScreenState extends State<StudioScreen> {
                   if (!emb) const SizedBox(height: 12),
 
                   // 2. Công tắc chọn bộ đọc (một viên thuốc hai nửa)
-                  NeoDropletSegmented<bool>(
-                    height: 52,
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 270),
+                      child: NeoDropletSegmented<bool>(
+                    height: 36,
                     values: const [false, true],
                     selected: isVieNeu,
                     labelOf: (v) => v ? 'VieNeu V3 Turbo' : 'TTS hệ thống',
@@ -158,6 +161,8 @@ class _StudioScreenState extends State<StudioScreen> {
                         ttsEngine: v
                             ? ReaderTtsEngine.vieNeuTurbo
                             : ReaderTtsEngine.systemTts)),
+                  ),
+                    ),
                   ),
                   const SizedBox(height: 12),
 

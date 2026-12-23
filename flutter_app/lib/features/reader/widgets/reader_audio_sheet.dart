@@ -74,14 +74,19 @@ Widget readerAudioBody(
                       controller: scrollCtrl,
                       padding: const EdgeInsets.fromLTRB(18, 14, 20, 24),
                       children: [
-                  NeoDropletSegmented<ReaderTtsEngine>(
-                    height: 52,
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 270),
+                      child: NeoDropletSegmented<ReaderTtsEngine>(
+                    height: 36,
                     values: ReaderTtsEngine.values,
                     selected: local.ttsEngine,
                     labelOf: (e) => e == ReaderTtsEngine.vieNeuTurbo
                         ? 'VieNeu V3 Turbo'
                         : 'TTS hệ thống',
                     onChanged: (e) => emit(local.copyWith(ttsEngine: e)),
+                  ),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   if (vieNeu)

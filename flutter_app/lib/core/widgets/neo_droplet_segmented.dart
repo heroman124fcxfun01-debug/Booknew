@@ -25,9 +25,11 @@ class NeoDropletSegmented<T> extends StatelessWidget {
     final neo = context.neo;
     final cs = Theme.of(context).colorScheme;
     final index = values.indexOf(selected);
+    // Viên thuốc gọn: chỉ cao hơn chữ một chút, dù nơi gọi đặt cao hơn.
+    final height = this.height > 38 ? 38.0 : this.height;
     return Container(
       height: height,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(2.5),
       decoration: glassStyleOf(neo)
           ? liquidGlassDecoration(context, radius: height)
           : BoxDecoration(
