@@ -208,14 +208,25 @@ class _UnfocusObserver extends NavigatorObserver {
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
+  // Có trang/hộp thoại mới mở sau đó (ví dụ hộp nhập tên sau khi đóng menu)
+  // thì không được giật con trỏ của nó.
+  int _pushes = 0;
+
   void _dropAfterTransition() {
     _drop();
-    Future<void>.delayed(const Duration(milliseconds: 60), _drop);
-    Future<void>.delayed(const Duration(milliseconds: 400), _drop);
+    final mark = _pushes;
+    for (final ms in const [60, 400]) {
+      Future<void>.delayed(const Duration(milliseconds: 1) * ms, () {
+        if (mark == _pushes) _drop();
+      });
+    }
   }
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _drop();
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _pushes++;
+    _drop();
+  }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
