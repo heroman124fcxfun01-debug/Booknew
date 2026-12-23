@@ -569,12 +569,6 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                     },
                   ),
                   _QuickPillIconBtn(
-                    icon: Icons.add_rounded,
-                    tooltip: 'Nhập sách mới',
-                    iconColor: BooknewColors.cobaltBlue,
-                    onTap: () => c.pickAndImportBooks(asCollection: false),
-                  ),
-                  _QuickPillIconBtn(
                     icon: Icons.link_rounded,
                     tooltip: 'Tùy chọn thư viện',
                     onTap: () => showNeoMenu(context, [
