@@ -109,11 +109,15 @@ class GlassSurface extends StatelessWidget {
         ),
       );
     }
-    if (!shadow) return body;
-    return CustomPaint(
-      painter: _GlassShadowPainter(
-          radius: r, circle: circle, dark: dark, pressed: pressed),
-      child: body,
+    if (!shadow) return RepaintBoundary(child: body);
+    // Mỗi khối là một lớp riêng đã vẽ sẵn: cuộn và chạy hiệu ứng không phải
+    // vẽ lại bóng, vệt sáng ở từng khung hình.
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _GlassShadowPainter(
+            radius: r, circle: circle, dark: dark, pressed: pressed),
+        child: body,
+      ),
     );
   }
 }
@@ -158,7 +162,7 @@ class _GlassShadowPainter extends CustomPainter {
       rr.shift(Offset(0, 2 * k)),
       Paint()
         ..color = Colors.black.withValues(alpha: (dark ? 0.35 : 0.12))
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
     canvas.restore();
   }
@@ -218,8 +222,7 @@ class _GlassBodyPainter extends CustomPainter {
       rr.deflate(1),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 7
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+        ..strokeWidth = 6
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -237,8 +240,7 @@ class _GlassBodyPainter extends CustomPainter {
       rr.deflate(2.2),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2)
+        ..strokeWidth = 1.4
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
