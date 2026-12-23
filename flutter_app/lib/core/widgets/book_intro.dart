@@ -9,7 +9,7 @@ class BookIntro extends StatefulWidget {
   /// Giao diện app nằm phía dưới, hiện ra khi sách mở xong.
   final Widget child;
 
-  static bool _played = true; // tắt màn mở đầu: vào app là thấy giao diện ngay
+  static bool _played = false;
 
   @override
   State<BookIntro> createState() => _BookIntroState();
@@ -31,8 +31,8 @@ class _BookIntroState extends State<BookIntro>
         if (status == AnimationStatus.completed) _finish();
       });
       _controller.forward();
-      // Phòng khi máy bận lúc mở app làm hoạt ảnh đứng giữa chừng: sau 2,5 giây (đồng hồ thật) luôn bỏ lớp phủ.
-      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+      // Phòng khi máy bận lúc mở app làm hoạt ảnh đứng giữa chừng: sau 1,5 giây (đồng hồ thật) luôn bỏ lớp phủ.
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
         if (mounted && !_done) _finish();
       });
     }
