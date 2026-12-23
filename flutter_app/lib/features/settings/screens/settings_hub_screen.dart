@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/neo_components.dart';
-import '../../../core/widgets/hub_pill.dart';
+import '../../../core/widgets/hanging_sign.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
@@ -11,66 +11,39 @@ import '../../sync/state/cloud_sync_controller.dart';
 import '../widgets/library_info_dialog.dart';
 import '../widgets/reading_stats_dialog.dart';
 
-/// Mục Cài đặt: viên thuốc trên cùng chuyển giữa "Cài đặt chung" và Studio.
-class SettingsHubScreen extends StatefulWidget {
+/// Mục Cài đặt (chung). Studio đã tách thành mục lớn riêng trên thanh dock.
+class SettingsHubScreen extends StatelessWidget {
   const SettingsHubScreen({
     super.key,
     required this.library,
     required this.cleanbook,
     required this.cloudSync,
-    required this.studio,
   });
 
   final LibraryController library;
   final CleanbookController cleanbook;
   final CloudSyncController cloudSync;
-  final Widget studio;
-
-  @override
-  State<SettingsHubScreen> createState() => _SettingsHubScreenState();
-}
-
-class _SettingsHubScreenState extends State<SettingsHubScreen> {
-  int _index = 0;
-  bool _studioVisited = false;
 
   @override
   Widget build(BuildContext context) {
-    if (_index == 1) _studioVisited = true;
-    return Column(
-      children: [
-        // Hai mục lớn: viên thuốc gọn ở trên cùng để chuyển qua lại.
-        HubPill(
-          labels: const ['Cài đặt chung', 'Studio'],
-          index: _index,
-          height: 36,
-          maxWidth: 250,
-          onChanged: (i) => setState(() => _index = i),
-        ),
-        Expanded(
-          child: IndexedStack(
-            index: _index,
-            children: [
-              ListView(
-                padding: const EdgeInsets.only(top: 8, bottom: 120),
-                children: [
-                  _GeneralSettings(
-                    library: widget.library,
-                    cleanbook: widget.cleanbook,
-                    cloudSync: widget.cloudSync,
-                  ),
-                ],
-              ),
-              _studioVisited
-                  ? SingleChildScrollView(
-                      padding: const EdgeInsets.only(top: 8, bottom: 120),
-                      child: widget.studio,
-                    )
-                  : const SizedBox.shrink(),
-            ],
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.only(top: 10, bottom: 120),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: HangingSign(text: 'Cài đặt')),
           ),
-        ),
-      ],
+          _GeneralSettings(
+            library: library,
+            cleanbook: cleanbook,
+            cloudSync: cloudSync,
+          ),
+        ],
+      ),
     );
   }
 }

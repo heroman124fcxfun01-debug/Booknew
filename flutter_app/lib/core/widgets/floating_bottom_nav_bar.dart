@@ -9,6 +9,7 @@ import 'neo_liquid_droplet.dart';
 enum AppMainTab {
   community('Cộng đồng và Cleanbook'),
   bookLibrary('Thư viện'),
+  studio('Studio'),
   settings('Cài đặt');
 
   const AppMainTab(this.label);
@@ -207,6 +208,11 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       case AppMainTab.community:
         return Icon(
             selected ? Icons.explore_rounded : Icons.explore_outlined,
+            size: 26,
+            color: tint);
+      case AppMainTab.studio:
+        return Icon(
+            selected ? Icons.mic_rounded : Icons.mic_none_rounded,
             size: 26,
             color: tint);
       case AppMainTab.settings:

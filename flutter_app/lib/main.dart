@@ -28,6 +28,7 @@ import 'features/settings/widgets/reading_surface.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/liquid_glass.dart';
 import 'core/widgets/floating_bottom_nav_bar.dart';
+import 'core/widgets/hanging_sign.dart';
 import 'core/widgets/neo_controls.dart';
 import 'features/reader/state/reader_audio_session.dart';
 import 'features/cleanbook/models/cleanbook_models.dart';
@@ -400,12 +401,29 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                     library: lib, embedded: true, modeSwitch: modeSwitch),
               ),
 
-              // Cài đặt: chung + Studio.
+              // Studio: mục lớn riêng.
+              SafeArea(
+                bottom: false,
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 10, bottom: 120),
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: HangingSign(text: 'Studio')),
+                    ),
+                    StudioScreen(
+                        controller: widget.studioController, embedded: true),
+                  ],
+                ),
+              ),
+
+              // Cài đặt chung.
               SettingsHubScreen(
                 library: lib,
                 cleanbook: cleanbook,
                 cloudSync: widget.cloudSyncController,
-                studio: StudioScreen(controller: widget.studioController, embedded: true),
               ),
             ],
           ),
