@@ -433,6 +433,9 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
                               });
                             },
                             showTuneButton: _filterMode != LibraryFilterMode.audiobooks,
+                            leading: isInsideDrillDown
+                                ? null
+                                : _buildVaultButton(context, duplicateBadgeCount),
                             trailing: isInsideDrillDown
                                 ? null
                                 : _buildQuickPill(context, c),
@@ -810,6 +813,7 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
     required VoidCallback onNextMatch,
     required bool showTuneButton,
     Widget? trailing,
+    Widget? leading,
     String hintText = 'Tìm sách, tác giả, thể loại…',
   }) {
     final neo = context.neo;
@@ -817,6 +821,10 @@ class _BookLibraryScreenState extends State<BookLibraryScreen> {
 
     return Row(
       children: [
+        if (leading != null) ...[
+          leading,
+          const SizedBox(width: 6),
+        ],
         Expanded(
           child: Container(
             height: 40,
@@ -935,27 +943,12 @@ filled: false,
     );
   }
 
-  Widget _buildFilterTabsBar(BuildContext context, int duplicateBadgeCount) {
+  /// Nút Kho sách (chỉ icon) nằm đầu hàng tìm kiếm; chấm đỏ báo số nhóm trùng.
+  Widget _buildVaultButton(BuildContext context, int duplicateBadgeCount) {
     final neo = context.neo;
-    const row1Tabs = [
-      LibraryFilterMode.books,
-      LibraryFilterMode.authors,
-      LibraryFilterMode.audiobooks,
-    ];
-    const row2Tabs = [
-      LibraryFilterMode.genres,
-      LibraryFilterMode.formats,
-      LibraryFilterMode.collections,
-    ];
-
-    return Column(
-      children: [
-        // Row 1: "Kho sách" pill + [Sách, Tác giả, Sách nói]
-        Row(
-          // Nút Kho sách có thêm 3px đệm dưới; căn trên để hai khối cao bằng nhau.
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
+    return Tooltip(
+      message: 'Kho sách',
+      child: Stack(
               clipBehavior: Clip.none,
               children: [
                 NeoBrutalistPressBox(
@@ -966,32 +959,23 @@ filled: false,
                     _exitMultiSelect();
                   }),
                   isPill: true,
-                  height: 35,
+                  height: 37,
+                  width: 40,
                   shadowOffset: 2,
                   containerColor: duplicateBadgeCount > 0
                       ? BooknewColors.coralRedSoft
                       : neo.paperSurface,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.center,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.inventory_2_rounded,
-                        size: 13,
+                        size: 17,
                         color: duplicateBadgeCount > 0
                             ? BooknewColors.coralRed
                             : Theme.of(context).colorScheme.onSurface,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Kho sách',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: duplicateBadgeCount > 0
-                              ? BooknewColors.coralRed
-                              : Theme.of(context).colorScheme.onSurface,
-                        ),
                       ),
                     ],
                   ),
@@ -1019,7 +1003,27 @@ filled: false,
                   ),
               ],
             ),
-            const SizedBox(width: 7),
+    );
+  }
+
+  Widget _buildFilterTabsBar(BuildContext context, int duplicateBadgeCount) {
+    final neo = context.neo;
+    const row1Tabs = [
+      LibraryFilterMode.books,
+      LibraryFilterMode.authors,
+      LibraryFilterMode.audiobooks,
+    ];
+    const row2Tabs = [
+      LibraryFilterMode.genres,
+      LibraryFilterMode.formats,
+      LibraryFilterMode.collections,
+    ];
+
+    return Column(
+      children: [
+        // Row 1: [Sách, Tác giả, Sách nói] (nút Kho sách nằm ở hàng tìm kiếm)
+        Row(
+          children: [
             Expanded(
               child: _SegmentedFilterCapsule(
                 modes: row1Tabs,
