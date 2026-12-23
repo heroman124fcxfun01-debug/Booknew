@@ -24,8 +24,8 @@ BoxDecoration liquidGlassDecoration(BuildContext context,
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        base.withValues(alpha: solid ? 0.95 : (dark ? 0.24 : 0.5)),
-        base.withValues(alpha: solid ? 0.8 : (dark ? 0.08 : 0.16)),
+        base.withValues(alpha: solid ? 0.95 : (dark ? 0.34 : 0.84)),
+        base.withValues(alpha: solid ? 0.8 : (dark ? 0.2 : 0.56)),
       ],
     ),
     border: Border.all(
@@ -204,9 +204,9 @@ class _GlassBodyPainter extends CustomPainter {
           end: Alignment.bottomRight,
           colors: [
             base.withValues(
-                alpha: solid ? 0.96 : clear ? (dark ? 0.2 : 0.6) : (dark ? 0.36 : 0.74)),
+                alpha: solid ? 0.96 : clear ? (dark ? 0.34 : 0.84) : (dark ? 0.4 : 0.86)),
             base.withValues(
-                alpha: solid ? 0.82 : clear ? (dark ? 0.07 : 0.28) : (dark ? 0.14 : 0.3)),
+                alpha: solid ? 0.82 : clear ? (dark ? 0.2 : 0.56) : (dark ? 0.2 : 0.6)),
           ],
         ).createShader(rect),
     );

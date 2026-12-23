@@ -154,16 +154,17 @@ class _LiquidDropletPainter extends CustomPainter {
       // Kính trong: thân gần như trong suốt, bóng trong ở cạnh dưới-phải,
       // vệt sáng cong ở nửa trên, viền sáng mảnh hai tông.
       final dk = isDark;
+      // Nền mặc định là kính mờ trắng (như tấm kính phủ sương): sáng ở trên,
+      // ngả xám nhạt ở dưới, nên nền phía sau có trong suốt cũng không bị rối.
       canvas.drawRRect(
         rrect,
         Paint()
           ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: dk ? 0.20 : 0.42),
-              Colors.white.withValues(alpha: dk ? 0.06 : 0.12),
-            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dk
+                ? [const Color(0x70FFFFFF), const Color(0x2EFFFFFF)]
+                : [const Color(0xE6FFFFFF), const Color(0x99C4C8CF)],
           ).createShader(rect),
       );
       // Bóng trong: tối dần vào phía cạnh dưới để thân nhìn dày như thủy tinh.
@@ -203,6 +204,31 @@ class _LiquidDropletPainter extends CustomPainter {
               Colors.white.withValues(alpha: 0),
             ],
           ).createShader(glint.outerRect),
+      );
+      // Gờ nổi như nút thủy tinh: dải sáng trên, dải tối dưới bên trong viền.
+      canvas.drawRRect(
+        rrect.deflate(2.3),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white.withValues(alpha: dk ? 0.6 : 0.95),
+              Colors.white.withValues(alpha: 0),
+              Colors.black.withValues(alpha: dk ? 0.35 : 0.2),
+            ],
+            stops: const [0.0, 0.5, 1.0],
+          ).createShader(rect),
+      );
+      // Viền mực mảnh phía ngoài tách nút khỏi nền.
+      canvas.drawRRect(
+        rrect.inflate(0.25),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9
+          ..color = Colors.black.withValues(alpha: dk ? 0.6 : 0.38),
       );
       canvas.drawRRect(
         rrect.deflate(0.7),
