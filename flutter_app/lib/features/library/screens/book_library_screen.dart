@@ -951,6 +951,8 @@ filled: false,
       children: [
         // Row 1: "Kho sách" pill + [Sách, Tác giả, Sách nói]
         Row(
+          // Nút Kho sách có thêm 3px đệm dưới; căn trên để hai khối cao bằng nhau.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
               clipBehavior: Clip.none,
