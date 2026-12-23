@@ -24,8 +24,8 @@ BoxDecoration liquidGlassDecoration(BuildContext context,
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        base.withValues(alpha: solid ? 0.95 : (dark ? 0.34 : 0.7)),
-        base.withValues(alpha: solid ? 0.8 : (dark ? 0.14 : 0.3)),
+        base.withValues(alpha: solid ? 0.95 : (dark ? 0.24 : 0.5)),
+        base.withValues(alpha: solid ? 0.8 : (dark ? 0.08 : 0.16)),
       ],
     ),
     border: Border.all(
@@ -60,7 +60,7 @@ class GlassSurface extends StatelessWidget {
     this.blur = 0,
     this.pressed = false,
     this.shadow = true,
-    this.clear = false,
+    this.clear = true,
   });
 
   /// Kính trong như thấu kính: thân gần như trong suốt, mép dày sáng.
