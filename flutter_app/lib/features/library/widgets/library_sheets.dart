@@ -11,6 +11,7 @@ void showLibrarySortFilterSheet({
   required ValueChanged<LibraryViewMode> onViewModeChanged,
   Set<String> selectedTags = const {},
   ValueChanged<Set<String>>? onTagsChanged,
+  List<Widget> extraRows = const [],
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -59,6 +60,10 @@ void showLibrarySortFilterSheet({
                     onStatusChanged(v);
                   },
                 ),
+                for (final w in extraRows) ...[
+                  const SizedBox(height: 10),
+                  w,
+                ],
                 const SizedBox(height: 10),
                 _DropdownRow<LibrarySortOption>(
                   label: 'Sắp xếp',

@@ -872,6 +872,44 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           store.shelfView = v;
           store.saveShelf();
         },
+        extraRows: [
+          StatefulBuilder(
+            builder: (ctx, setSheet) => Row(
+              children: [
+                const Expanded(
+                  flex: 4,
+                  child: Text('Loại truyện',
+                      style:
+                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ),
+                Expanded(
+                  flex: 6,
+                  child: NeoDropdown<String>(
+                    values: const ['', 'online', 'favorite', 'text', 'comic'],
+                    selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
+                    labelOf: (v) => const {
+                          '': 'Tất cả',
+                          'online': 'Đọc online',
+                          'favorite': 'Yêu thích',
+                          'text': 'Truyện chữ',
+                          'comic': 'Truyện tranh',
+                        }[v]!,
+                    onChanged: (v) {
+                      setState(() {
+                        _shelfKind =
+                            (v == 'online' || v == 'favorite') ? v : '';
+                        _kindFilter = (v == 'text' || v == 'comic') ? v : '';
+                      });
+                      setSheet(() {});
+                    },
+                    title: 'Loại truyện',
+                    expand: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
 
   Widget _shelfView() {
@@ -911,35 +949,13 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Một viên thuốc dài: loại truyện · nguồn · tác giả (như Thể loại · Định dạng ở Library).
+          // Một viên thuốc dài: nguồn · tác giả (loại truyện nằm trong nút sắp xếp & lọc) (như Thể loại · Định dạng ở Library).
           Container(
             height: 35,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: neoCapsuleDecoration(context),
             child: Row(
               children: [
-                Expanded(
-                  child: NeoDropdown<String>(
-                    values: const ['', 'online', 'favorite', 'text', 'comic'],
-                    selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
-                    labelOf: (v) => const {
-                          '': 'Tất cả',
-                          'online': 'Đọc online',
-                          'favorite': 'Yêu thích',
-                          'text': 'Truyện chữ',
-                          'comic': 'Truyện tranh',
-                        }[v]!,
-                    onChanged: (v) => setState(() {
-                      _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
-                      _kindFilter = (v == 'text' || v == 'comic') ? v : '';
-                    }),
-                    title: 'Loại truyện',
-                    expand: true,
-                    compact: true,
-                    bare: true,
-                  ),
-                ),
-                _capsuleDivider(context),
                 Expanded(
                   child: NeoDropdown<String>(
                     values: sources,
@@ -1134,7 +1150,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           const SizedBox(width: 8),
           NeoCircleIconButton(
             highlighted: _status != LibraryReadStatusFilter.all ||
-                _sort != LibrarySortOption.recent,
+                _sort != LibrarySortOption.recent ||
+                _shelfKind.isNotEmpty ||
+                _kindFilter.isNotEmpty,
             onTap: _openShelfFilter,
             child: const Icon(Icons.tune_rounded, size: 18),
           ),
