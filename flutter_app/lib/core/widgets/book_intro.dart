@@ -25,12 +25,16 @@ class _BookIntroState extends State<BookIntro>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1400));
+        vsync: this, duration: const Duration(milliseconds: 1100));
     if (!_done) {
       _controller.addStatusListener((status) {
         if (status == AnimationStatus.completed) _finish();
       });
       _controller.forward();
+      // Phòng khi máy bận lúc mở app làm hoạt ảnh đứng giữa chừng: sau 2,5 giây (đồng hồ thật) luôn bỏ lớp phủ.
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (mounted && !_done) _finish();
+      });
     }
   }
 
@@ -52,12 +56,20 @@ class _BookIntroState extends State<BookIntro>
       fit: StackFit.expand,
       children: [
         widget.child,
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _finish,
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => _frame(_controller.value),
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            // Nửa sau (đang phóng to và mờ dần) không chặn chạm nữa, để bấm được ngay vào giao diện.
+            final late = _controller.value > 0.6;
+            return IgnorePointer(ignoring: late, child: child!);
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _finish,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => _frame(_controller.value),
+            ),
           ),
         ),
       ],
