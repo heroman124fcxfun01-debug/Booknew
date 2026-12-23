@@ -55,7 +55,10 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                 child: Container(
                 height: 50,
                 padding: const EdgeInsets.all(3.5),
-                clipBehavior: Clip.antiAlias,
+                // Container chỉ được cắt (clip) khi có decoration; ở kiểu kính
+                // decoration để trống nên phải tắt clip, nếu không dock báo lỗi
+                // và hiện khối xám phủ trang.
+                clipBehavior: glass ? Clip.none : Clip.antiAlias,
                 decoration: glass
                     ? null
                     : BoxDecoration(
