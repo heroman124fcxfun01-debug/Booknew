@@ -148,10 +148,12 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                             final selected = tab == widget.selectedTab;
                             final activeTint = neo.isDark
                                 ? Colors.white
-                                : BooknewColors.neoInkLight;
+                                : (glass
+                                    ? const Color(0xFF1D4ED8)
+                                    : BooknewColors.neoInkLight);
                             final inactiveTint = neo.isDark
-                                ? const Color(0xFFA1A1AA)
-                                : const Color(0xFF52525B);
+                                ? const Color(0xFFC4C4CC)
+                                : const Color(0xFF27272A);
                             final tint = selected ? activeTint : inactiveTint;
 
                             return Expanded(
