@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/entrance_animations.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
@@ -872,45 +873,48 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           store.shelfView = v;
           store.saveShelf();
         },
-        extraRows: [
-          StatefulBuilder(
-            builder: (ctx, setSheet) => Row(
-              children: [
-                const Expanded(
-                  flex: 4,
-                  child: Text('Loại truyện',
-                      style:
-                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                ),
-                Expanded(
-                  flex: 6,
-                  child: NeoDropdown<String>(
-                    values: const ['', 'online', 'favorite', 'text', 'comic'],
-                    selected: _kindFilter.isNotEmpty ? _kindFilter : _shelfKind,
-                    labelOf: (v) => const {
-                          '': 'Tất cả',
-                          'online': 'Đọc online',
-                          'favorite': 'Yêu thích',
-                          'text': 'Truyện chữ',
-                          'comic': 'Truyện tranh',
-                        }[v]!,
-                    onChanged: (v) {
-                      setState(() {
-                        _shelfKind =
-                            (v == 'online' || v == 'favorite') ? v : '';
-                        _kindFilter = (v == 'text' || v == 'comic') ? v : '';
-                      });
-                      setSheet(() {});
-                    },
-                    title: 'Loại truyện',
-                    expand: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       );
+
+  void _pickShelfSource() {
+    final names = {
+      ..._saved.map(_sourceName).where((v) => v.isNotEmpty && v != kExpiredSource),
+    }.toList()
+      ..sort();
+    final all = ['', ...names, if (_saved.any(store.isExpired)) kExpiredSource];
+    showNeoMenu(context, [
+      for (final v in all)
+        NeoMenuItem(
+          v.isEmpty ? 'Mọi nguồn' : v,
+          v == _shelfSource ? Icons.check_circle_rounded : Icons.dns_rounded,
+          () => setState(() => _shelfSource = v),
+          color: v == _shelfSource ? BooknewColors.cobaltBlue : null,
+          tintText: v == _shelfSource,
+        ),
+    ]);
+  }
+
+  void _pickShelfKind() {
+    final current = _kindFilter.isNotEmpty ? _kindFilter : _shelfKind;
+    showNeoMenu(context, [
+      for (final (v, label, icon) in const [
+        ('', 'Tất cả', Icons.apps_rounded),
+        ('online', 'Đọc online', Icons.public_rounded),
+        ('favorite', 'Yêu thích', Icons.favorite_rounded),
+        ('text', 'Truyện chữ', Icons.menu_book_rounded),
+        ('comic', 'Truyện tranh', Icons.photo_library_rounded),
+      ])
+        NeoMenuItem(
+          label,
+          v == current ? Icons.check_circle_rounded : icon,
+          () => setState(() {
+            _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
+            _kindFilter = (v == 'text' || v == 'comic') ? v : '';
+          }),
+          color: v == current ? BooknewColors.cobaltBlue : null,
+          tintText: v == current,
+        ),
+    ]);
+  }
 
   Widget _shelfView() {
     final books = _shelfBooks();
@@ -949,26 +953,13 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Một viên thuốc dài: nguồn · tác giả (loại truyện nằm trong nút sắp xếp & lọc) (như Thể loại · Định dạng ở Library).
+          // Một viên thuốc dài: nguồn · tác giả (nguồn và loại truyện là hai icon ở hàng tab) (như Thể loại · Định dạng ở Library).
           Container(
             height: 35,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: neoCapsuleDecoration(context),
             child: Row(
               children: [
-                Expanded(
-                  child: NeoDropdown<String>(
-                    values: sources,
-                    selected: _shelfSource,
-                    labelOf: (v) => v.isEmpty ? 'Mọi nguồn' : v,
-                    onChanged: (v) => setState(() => _shelfSource = v),
-                    title: 'Nguồn',
-                    expand: true,
-                    compact: true,
-                    bare: true,
-                  ),
-                ),
-                _capsuleDivider(context),
                 Expanded(
                   child: NeoDropdown<String>(
                     values: authors,
@@ -1150,9 +1141,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           const SizedBox(width: 8),
           NeoCircleIconButton(
             highlighted: _status != LibraryReadStatusFilter.all ||
-                _sort != LibrarySortOption.recent ||
-                _shelfKind.isNotEmpty ||
-                _kindFilter.isNotEmpty,
+                _sort != LibrarySortOption.recent,
             onTap: _openShelfFilter,
             child: const Icon(Icons.tune_rounded, size: 18),
           ),
@@ -1216,11 +1205,40 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     const SizedBox(height: 8),
                     _searchRow(context),
                     const SizedBox(height: 8),
-                    NeoSegmentedCapsule(
-                      labels: const ['Tủ truyện', 'Nguồn'],
-                      // Thứ tự hiển thị → số tab bên trong (Kho, Tổng nguồn ở icon).
-                      selectedIndex: const [2, 0].indexOf(_tab),
-                      onSelect: (pos) => _switchTab(const [2, 0][pos]),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: NeoSegmentedCapsule(
+                            labels: const ['Tủ truyện', 'Nguồn'],
+                            // Thứ tự hiển thị → số tab bên trong (Kho, Tổng nguồn ở icon).
+                            selectedIndex: const [2, 0].indexOf(_tab),
+                            onSelect: (pos) => _switchTab(const [2, 0][pos]),
+                          ),
+                        ),
+                        if (_tab == 2) ...[
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: 'Nguồn',
+                            child: NeoCircleIconButton(
+                              size: 32,
+                              highlighted: _shelfSource.isNotEmpty,
+                              onTap: _pickShelfSource,
+                              child: const Icon(Icons.dns_rounded, size: 16),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: 'Loại truyện',
+                            child: NeoCircleIconButton(
+                              size: 32,
+                              highlighted:
+                                  _shelfKind.isNotEmpty || _kindFilter.isNotEmpty,
+                              onTap: _pickShelfKind,
+                              child: const Icon(Icons.category_rounded, size: 16),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 8),
                     if (store.checking) _checkBar(),
