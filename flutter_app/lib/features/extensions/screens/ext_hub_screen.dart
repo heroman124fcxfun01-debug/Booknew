@@ -1057,6 +1057,13 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
   }
 
   /// Ô tìm kiếm dạng viên thuốc, y như Library.
+  /// Nút chỉ dành cho Tủ truyện: mục khác thì làm mờ nhẹ, không bấm được.
+  Widget _shelfOnly(Widget child) => AnimatedOpacity(
+        opacity: _tab == 2 ? 1 : 0.35,
+        duration: const Duration(milliseconds: 150),
+        child: IgnorePointer(ignoring: _tab != 2, child: child),
+      );
+
   Widget _searchRow(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Row(
@@ -1132,15 +1139,17 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
             ),
           ),
         ),
-        if (_tab == 2) ...[
-          const SizedBox(width: 8),
+        const SizedBox(width: 8),
+        // Chỉ dùng được ở Tủ truyện; mục khác thì mờ đi và không bấm được.
+        _shelfOnly(
           NeoCircleIconButton(
-            highlighted: _status != LibraryReadStatusFilter.all ||
-                _sort != LibrarySortOption.recent,
+            highlighted: _tab == 2 &&
+                (_status != LibraryReadStatusFilter.all ||
+                    _sort != LibrarySortOption.recent),
             onTap: _openShelfFilter,
             child: const Icon(Icons.tune_rounded, size: 18),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -1210,29 +1219,32 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                             onSelect: (pos) => _switchTab(const [2, 0][pos]),
                           ),
                         ),
-                        if (_tab == 2) ...[
-                          const SizedBox(width: 8),
+                        const SizedBox(width: 8),
+                        _shelfOnly(
                           Tooltip(
                             message: 'Nguồn',
                             child: NeoCircleIconButton(
                               size: 32,
-                              highlighted: _shelfSource.isNotEmpty,
+                              highlighted: _tab == 2 && _shelfSource.isNotEmpty,
                               onTap: _pickShelfSource,
                               child: const Icon(Icons.dns_rounded, size: 16),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                        ),
+                        const SizedBox(width: 6),
+                        _shelfOnly(
                           Tooltip(
                             message: 'Loại truyện',
                             child: NeoCircleIconButton(
                               size: 32,
-                              highlighted:
-                                  _shelfKind.isNotEmpty || _kindFilter.isNotEmpty,
+                              highlighted: _tab == 2 &&
+                                  (_shelfKind.isNotEmpty ||
+                                      _kindFilter.isNotEmpty),
                               onTap: _pickShelfKind,
                               child: const Icon(Icons.category_rounded, size: 16),
                             ),
                           ),
-                        ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
