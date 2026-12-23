@@ -963,29 +963,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Một viên thuốc dài: nguồn · tác giả (nguồn và loại truyện là hai icon ở hàng tab) (như Thể loại · Định dạng ở Library).
-          Container(
-            height: 35,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: neoCapsuleDecoration(context),
-            child: Row(
-              children: [
-                Expanded(
-                  child: NeoDropdown<String>(
-                    values: authors,
-                    selected: _shelfAuthor,
-                    labelOf: (v) => v.isEmpty ? 'Mọi tác giả' : v,
-                    onChanged: (v) => setState(() => _shelfAuthor = v),
-                    title: 'Tác giả',
-                    expand: true,
-                    compact: true,
-                    bare: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
           Expanded(
             child: books.isEmpty
                 ? const Center(child: Text('Chưa có truyện nào.'))
