@@ -19,5 +19,7 @@ class CommunityHubScreen extends StatelessWidget {
         second: other,
         firstSwitchLabel: 'Cộng đồng',
         secondSwitchLabel: 'Cleanbook',
+        firstSwitchIcon: Icons.groups_rounded,
+        secondSwitchIcon: Icons.cleaning_services_rounded,
       );
 }

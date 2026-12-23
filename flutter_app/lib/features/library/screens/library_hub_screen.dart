@@ -19,5 +19,7 @@ class LibraryHubScreen extends StatelessWidget {
         second: extended,
         firstSwitchLabel: 'Mở rộng',
         secondSwitchLabel: 'Thư viện',
+        firstSwitchIcon: Icons.extension_rounded,
+        secondSwitchIcon: Icons.auto_stories_rounded,
       );
 }

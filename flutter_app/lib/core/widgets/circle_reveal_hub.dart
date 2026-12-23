@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'pull_cord_switch.dart';
 
 /// Hai trang xen kẽ, đổi bằng nút ⇄ ở dòng tiêu đề. Trang mới nở ra từ chính
 /// nút vừa bấm: trang cũ mờ đi, trang mới phóng nhẹ và hiện dần (nhanh, nhẹ).
@@ -13,6 +14,8 @@ class CircleRevealHub extends StatefulWidget {
     required this.second,
     required this.firstSwitchLabel,
     required this.secondSwitchLabel,
+    required this.firstSwitchIcon,
+    required this.secondSwitchIcon,
   });
 
   /// Dựng từng trang, nhận nút chuyển để đặt vào dòng tiêu đề.
@@ -22,6 +25,8 @@ class CircleRevealHub extends StatefulWidget {
   /// Chữ trên nút khi đang ở trang thứ nhất / thứ hai.
   final String firstSwitchLabel;
   final String secondSwitchLabel;
+  final IconData firstSwitchIcon;
+  final IconData secondSwitchIcon;
 
   @override
   State<CircleRevealHub> createState() => _CircleRevealHubState();
@@ -78,40 +83,12 @@ class _CircleRevealHubState extends State<CircleRevealHub>
     });
   }
 
-  Widget _switch(int i) {
-    final label = i == 0 ? widget.firstSwitchLabel : widget.secondSwitchLabel;
-    return GestureDetector(
-      key: _btnKeys[i],
-      onTap: () => _toggle(i),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(context.neo.r(99)),
-          // Viền màu xanh nổi bật để người dùng chú ý bấm.
-          border: Border.all(
-              color: BooknewColors.cobaltBlue,
-              width: math.max(context.neo.borderW, 1.8)),
-          boxShadow: context.neo.blockShadow,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.swap_horiz_rounded, size: 20),
-            const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.2,
-                    color: Theme.of(context).colorScheme.onSurface)),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _switch(int i) => PullCordSwitch(
+        key: _btnKeys[i],
+        label: i == 0 ? widget.firstSwitchLabel : widget.secondSwitchLabel,
+        icon: i == 0 ? widget.firstSwitchIcon : widget.secondSwitchIcon,
+        onTap: () => _toggle(i),
+      );
 
   Widget _page(int i, Size size) {
     final visible = i == _shown || i == _incoming;
@@ -130,31 +107,27 @@ class _CircleRevealHubState extends State<CircleRevealHub>
     final isIn = i == _incoming;
     final isOut = i == _shown && _incoming != null;
     final Animation<double> opacity;
-    final Animation<double> scale;
-    var align = Alignment.center;
+    Animation<Offset> slide =
+        const AlwaysStoppedAnimation<Offset>(Offset.zero);
     if (isIn) {
-      align = Alignment(
-        size.width <= 0 ? 0 : (_center.dx / size.width) * 2 - 1,
-        size.height <= 0 ? 0 : (_center.dy / size.height) * 2 - 1,
-      );
+      // Trang mới nhảy từ trên xuống, như kéo dây thả xuống.
       opacity = CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.4, 1.0, curve: Curves.easeOut));
-      scale = Tween<double>(begin: 0.9, end: 1.0).animate(CurvedAnimation(
-          parent: _ctrl,
-          curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic)));
+          curve: const Interval(0.0, 0.6, curve: Curves.easeOut));
+      slide = Tween<Offset>(begin: const Offset(0, -0.12), end: Offset.zero)
+          .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack));
     } else if (isOut) {
       opacity = Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.0, 0.45, curve: Curves.easeIn)));
-      scale = const AlwaysStoppedAnimation<double>(1.0);
+          curve: const Interval(0.0, 0.5, curve: Curves.easeIn)));
+      slide = Tween<Offset>(begin: Offset.zero, end: const Offset(0, 0.06))
+          .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeIn));
     } else {
       opacity = const AlwaysStoppedAnimation<double>(1.0);
-      scale = const AlwaysStoppedAnimation<double>(1.0);
     }
     child = FadeTransition(
       opacity: opacity,
-      child: ScaleTransition(scale: scale, alignment: align, child: child),
+      child: SlideTransition(position: slide, child: child),
     );
     return Positioned.fill(
       key: ValueKey(i),
