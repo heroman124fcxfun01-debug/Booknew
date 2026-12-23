@@ -31,9 +31,13 @@ class CleanbookHomeScreen extends StatefulWidget {
     required this.onOpenLibraryTab,
     required this.onOpenLibraryBook,
     this.modeSwitch,
+    this.communitySection,
   });
 
   final Widget? modeSwitch;
+
+  /// Mục Cộng đồng nằm dưới danh sách file.
+  final Widget? communitySection;
 
   final CleanbookController controller;
   final bool isDarkMode;
@@ -619,10 +623,9 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
 
                       // 5. Danh sách file, hoặc chồng giấy khi chưa có gì
                       if (filteredFiles.isEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
+                        SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 96),
+                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 130),
                               child: NeoPaperStackContainer(
@@ -653,7 +656,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                         )
                       else
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                           sliver: SliverList.separated(
                             itemCount: filteredFiles.length,
                             separatorBuilder: (_, __) =>
@@ -722,6 +725,15 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                 ),
                               );
                             },
+                          ),
+                        ),
+
+                      // 6. Mục Cộng đồng nằm dưới danh sách file
+                      if (widget.communitySection != null)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 114),
+                            child: widget.communitySection!,
                           ),
                         ),
                     ],

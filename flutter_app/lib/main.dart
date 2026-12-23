@@ -10,7 +10,6 @@ import 'features/library/models/library_models.dart';
 import 'features/library/screens/book_library_screen.dart';
 import 'features/library/screens/library_hub_screen.dart';
 import 'features/settings/screens/settings_hub_screen.dart';
-import 'features/wde/screens/community_hub_screen.dart';
 
 import 'features/library/state/library_controller.dart';
 import 'features/library/widgets/library_book_cover.dart';
@@ -332,20 +331,18 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
             index: _selectedTab.index,
             children: [
               // Cleanbook (hiện trước) và Cộng đồng.
-              CommunityHubScreen(
-                other: (modeSwitch) => WdeScreen(
+              CleanbookHomeScreen(
+                modeSwitch: const SizedBox.shrink(),
+                controller: cleanbook,
+                isDarkMode: lib.isDarkMode,
+                onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
+                onOpenLibraryTab: () =>
+                    setState(() => _selectedTab = AppMainTab.bookLibrary),
+                onOpenLibraryBook: _openLibraryBookById,
+                communitySection: WdeScreen(
                   controller: widget.wdeController,
                   onOpenLibraryBook: _openLibraryBookById,
-                  modeSwitch: modeSwitch,
-                ),
-                main: (modeSwitch) => CleanbookHomeScreen(
-                  modeSwitch: modeSwitch,
-                  controller: cleanbook,
-                  isDarkMode: lib.isDarkMode,
-                  onToggleDarkMode: () => lib.setDarkMode(!lib.isDarkMode),
-                  onOpenLibraryTab: () =>
-                      setState(() => _selectedTab = AppMainTab.bookLibrary),
-                  onOpenLibraryBook: _openLibraryBookById,
+                  embedded: true,
                 ),
               ),
 

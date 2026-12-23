@@ -23,8 +23,11 @@ class WdeScreen extends StatefulWidget {
     required this.controller,
     required this.onOpenLibraryBook,
     this.modeSwitch,
+    this.embedded = false,
   });
 
+  /// Nằm cuối trang Cleanbook: không tự cuộn, không có tiêu đề riêng.
+  final bool embedded;
   final WdeController controller;
   final void Function(String? libraryBookId) onOpenLibraryBook;
   final Widget? modeSwitch;
@@ -297,7 +300,13 @@ class _WdeScreenState extends State<WdeScreen> {
 
   Widget _buildCommunityEntry(BuildContext context, ColorScheme cs) {
     return GestureDetector(
-      onTap: () => setState(() => _showCommunityView = true),
+      onTap: () {
+        if (widget.embedded) {
+          _openCommunityRoute();
+        } else {
+          setState(() => _showCommunityView = true);
+        }
+      },
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: neoRaised(context, radius: 18),
@@ -319,6 +328,24 @@ class _WdeScreenState extends State<WdeScreen> {
         ),
       ),
     );
+  }
+
+  void _openCommunityRoute() {
+    final c = widget.controller;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (routeCtx) => Scaffold(
+        body: SafeArea(
+          child: CommunityLibraryView(
+            library: c.libraryController,
+            onBack: () => Navigator.of(routeCtx).pop(),
+            onOpenLibraryBook: (id) {
+              Navigator.of(routeCtx).pop();
+              widget.onOpenLibraryBook(id);
+            },
+          ),
+        ),
+      ),
+    ));
   }
 
   void _showWdeGuideDialog() {
@@ -365,14 +392,7 @@ class _WdeScreenState extends State<WdeScreen> {
           return _buildCommunityLibraryView(context, c, neo, cs);
         }
 
-        return SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 114),
-                children: [
+        final header = <Widget>[
                   // 1. Header
                   Row(
                     children: [
@@ -388,7 +408,8 @@ class _WdeScreenState extends State<WdeScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
+        ];
+        final body = <Widget>[
                   // 2. Active Scrape Session Card
                   if (c.phase != WdeScrapePhase.idle) ...[
                     _buildActiveSessionCard(context, c, cs),
@@ -472,7 +493,38 @@ class _WdeScreenState extends State<WdeScreen> {
                             ),
                           ),
                         )),
+        ];
+        if (widget.embedded) {
+          // Nằm cuối trang Cleanbook: tiêu đề nhỏ rồi tới nội dung.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Text('Cộng đồng',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(width: 8),
+                  NeoCircleIconButton(
+                    size: 28,
+                    onTap: _showWdeGuideDialog,
+                    child: const Icon(Icons.priority_high_rounded, size: 15),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              ...body,
+            ],
+          );
+        }
+        return SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 114),
+                children: [...header, ...body],
               ),
             ),
           ),
