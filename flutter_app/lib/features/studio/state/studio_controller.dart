@@ -114,10 +114,22 @@ class StudioController extends ChangeNotifier {
   bool _vieNeuFullOnDisk = false;
   bool get vieNeuFullOnDisk => _vieNeuFullOnDisk;
 
+  bool _vieNeuInt8OnDisk = false;
+  bool get vieNeuInt8OnDisk => _vieNeuInt8OnDisk;
+
   Future<void> _refreshFullOnDisk() async {
     _vieNeuFullOnDisk =
         await VieNeuBridge.call<bool>('fullOnDisk') ?? false;
+    _vieNeuInt8OnDisk =
+        await VieNeuBridge.call<bool>('int8OnDisk') ?? false;
     notifyListeners();
+  }
+
+  /// Gỡ đúng gói đã tải của bản 8-bit hoặc bản gốc.
+  Future<void> deleteVieNeuVariant({required bool int8}) async {
+    await VieNeuBridge.call<void>('deleteVariant', {'int8': int8});
+    await _refreshFullOnDisk();
+    _toast(int8 ? 'Đã gỡ bản 8-bit' : 'Đã gỡ bản gốc');
   }
 
   Future<void> setVieNeuInt8(bool value) async {
@@ -179,6 +191,9 @@ class StudioController extends ChangeNotifier {
     switch (e['type']) {
       case 'model':
         _applyModelState(e['model'] as Map<Object?, Object?>);
+        if (_modelState.phase != VieNeuModelPhase.downloading) {
+          unawaited(_refreshFullOnDisk());
+        }
       case 'clone':
         _cloneDraft =
             _cloneDraft.copyWith(statusMessage: e['text'] as String?);

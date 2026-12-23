@@ -130,6 +130,23 @@ class VieNeuBridge {
         if (!_store.isDownloading) unawaited(_download());
       case 'fullOnDisk':
         return await _store.fullOnDisk() as T;
+      case 'int8OnDisk':
+        return await _store.int8OnDisk() as T;
+      case 'deleteVariant':
+        // Gỡ đúng gói được chọn; gói đang dùng thì dừng và đóng mô hình trước.
+        final wantInt8 = a['int8'] == true;
+        if (wantInt8 == await _store.int8()) {
+          await _stop();
+          await _queue;
+          await _engine?.close();
+          _engine = null;
+          await _store.delete();
+          _emit('model', {'model': await _status()});
+        } else if (wantInt8) {
+          await _store.deleteInt8();
+        } else {
+          await _store.deleteFull();
+        }
       case 'deleteFull':
         // Chỉ gỡ khi đang dùng bản int8, để không xóa bản đang chạy.
         if (await _store.int8()) await _store.deleteFull();
@@ -275,6 +292,14 @@ class VieNeuBridge {
           {'model': _model('downloading', 0, 'Đang kết nối máy chủ…')});
       await _store.download((p, text) =>
           _emit('model', {'model': _model('downloading', p, text)}));
+      // Tải xong gói này thì tự gỡ gói còn lại cho đỡ chiếm máy.
+      if (await _store.isReady()) {
+        if (await _store.int8()) {
+          await _store.deleteFull();
+        } else {
+          await _store.deleteInt8();
+        }
+      }
       _emit('model', {'model': await _status()});
     } catch (e) {
       // Bấm "Hủy tải" cũng làm đứt kết nối: khi đó không báo lỗi.

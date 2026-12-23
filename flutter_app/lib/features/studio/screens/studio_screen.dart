@@ -596,7 +596,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'Gói mô hình VieNeu V3 Turbo (48 kHz)',
+                      'Gói mô hình VieNeu V3 Turbo',
                       style:
                           TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
                     ),
@@ -609,109 +609,8 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(height: 6),
               Text(m.statusText,
                   style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-              if (m.phase != VieNeuModelPhase.downloading) ...[
+              if (m.phase == VieNeuModelPhase.ready) ...[
                 const SizedBox(height: 8),
-                _VariantTile(
-                  selected: c.vieNeuInt8,
-                  title: 'Bản 8-bit (khuyên dùng)',
-                  note: 'Mát máy, chạy nhẹ nhàng, nghe nền ổn định. Dung lượng '
-                      'khoảng 165 MB.',
-                  badge: 'Khuyên dùng',
-                  badgeColor: BooknewColors.emeraldGreen,
-                  onTap: () => c.setVieNeuInt8(true),
-                ),
-                const SizedBox(height: 8),
-                _VariantTile(
-                  selected: !c.vieNeuInt8,
-                  title: 'Bản gốc',
-                  note: 'Chất lượng giọng đầy đủ nhất, nhưng nặng máy và dễ '
-                      'nóng máy khi nghe lâu. Dung lượng khoảng 475 MB.',
-                  badge: 'Nặng máy',
-                  badgeColor: BooknewColors.coralRed,
-                  onTap: () => c.setVieNeuInt8(false),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text('Chỉ tải một trong hai. Đổi lựa chọn thì bấm tải '
-                      'bản tương ứng.',
-                      style: TextStyle(
-                          fontSize: 11, color: cs.onSurfaceVariant)),
-                ),
-              ],
-              if (m.phase != VieNeuModelPhase.downloading &&
-                  c.vieNeuInt8 &&
-                  c.vieNeuFullOnDisk)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Gỡ bản đầy đủ?',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w900)),
-                          content: const Text(
-                              'Xóa bản VieNeu đầy đủ (~475 MB) khỏi máy. Bản '
-                              'int8 đang dùng không bị ảnh hưởng. Muốn dùng '
-                              'lại bản đầy đủ thì phải tải lại.',
-                              style: TextStyle(fontSize: 13)),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Hủy')),
-                            FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Gỡ')),
-                          ],
-                        ),
-                      );
-                      if (ok == true) await c.deleteVieNeuFullModel();
-                    },
-                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                    label: const Text('Gỡ bản đầy đủ (~475 MB) cho nhẹ máy',
-                        style: TextStyle(fontSize: 12.5)),
-                  ),
-                ),
-              const SizedBox(height: 10),
-              if (m.phase == VieNeuModelPhase.downloading) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 8,
-                    value: m.progress.clamp(0.0, 1.0),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                NeoSurfacePillButton(
-                  text: 'Hủy tải',
-                  height: 36,
-                  onTap: c.cancelVieNeuDownload,
-                ),
-              ] else if (m.phase == VieNeuModelPhase.ready) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StudioSlider(
-                        label: 'Tốc độ AI',
-                        format: (v) => '${(v * 2).toStringAsFixed(2)}x',
-                        value: s.speechRate,
-                        min: 0.3,
-                        max: 0.8,
-                        values: voiceRates(vieNeu: true),
-                        onChanged: (v) =>
-                            c.updateSettings(s.copyWith(speechRate: v)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TwoTapDeletePillButton(
-                      label: 'Gỡ gói',
-                      armedLabel: 'Xác nhận gỡ',
-                      onConfirmedDelete: c.deleteVieNeuModels,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -730,6 +629,57 @@ class _StudioScreenState extends State<StudioScreen> {
                           s.copyWith(vieNeuThreads: v ? 3 : 2)),
                     ),
                   ],
+                ),
+              ],
+              if (m.phase != VieNeuModelPhase.downloading) ...[
+                const SizedBox(height: 8),
+                _VariantTile(
+                  selected: c.vieNeuInt8,
+                  title: 'Bản 8-bit (khuyên dùng)',
+                  note: 'Mát máy, chạy nhẹ nhàng, nghe nền ổn định. Dung lượng '
+                      'khoảng 165 MB.',
+                  badge: 'Khuyên dùng',
+                  badgeColor: BooknewColors.emeraldGreen,
+                  onTap: () => c.setVieNeuInt8(true),
+                  onDelete: c.vieNeuInt8OnDisk
+                      ? () => c.deleteVieNeuVariant(int8: true)
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                _VariantTile(
+                  selected: !c.vieNeuInt8,
+                  title: 'Bản gốc',
+                  note: 'Chất lượng giọng đầy đủ nhất, nhưng nặng máy và dễ '
+                      'nóng máy khi nghe lâu. Dung lượng khoảng 475 MB.',
+                  badge: 'Nặng máy',
+                  badgeColor: BooknewColors.coralRed,
+                  onTap: () => c.setVieNeuInt8(false),
+                  onDelete: c.vieNeuFullOnDisk
+                      ? () => c.deleteVieNeuVariant(int8: false)
+                      : null,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Chỉ giữ một bản: tải bản này thì bản kia tự '
+                      'được gỡ.',
+                      style: TextStyle(
+                          fontSize: 11, color: cs.onSurfaceVariant)),
+                ),
+              ],
+              const SizedBox(height: 10),
+              if (m.phase == VieNeuModelPhase.downloading) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    minHeight: 8,
+                    value: m.progress.clamp(0.0, 1.0),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                NeoSurfacePillButton(
+                  text: 'Hủy tải',
+                  height: 36,
+                  onTap: c.cancelVieNeuDownload,
                 ),
               ] else
                 NeoPrimaryButton(
@@ -1184,6 +1134,7 @@ class _VariantTile extends StatelessWidget {
     required this.badge,
     required this.badgeColor,
     required this.onTap,
+    this.onDelete,
   });
 
   final bool selected;
@@ -1192,6 +1143,9 @@ class _VariantTile extends StatelessWidget {
   final String badge;
   final Color badgeColor;
   final VoidCallback onTap;
+
+  /// Có khi gói này đã nằm trên máy: hiện nút gỡ gói ngay trong khung.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1251,6 +1205,14 @@ class _VariantTile extends StatelessWidget {
                           fontSize: 11.5,
                           height: 1.35,
                           color: cs.onSurfaceVariant)),
+                  if (onDelete != null) ...[
+                    const SizedBox(height: 8),
+                    TwoTapDeletePillButton(
+                      label: 'Gỡ gói',
+                      armedLabel: 'Xác nhận gỡ',
+                      onConfirmedDelete: onDelete!,
+                    ),
+                  ],
                 ],
               ),
             ),

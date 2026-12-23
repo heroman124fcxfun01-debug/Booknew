@@ -62,6 +62,17 @@ class ModelStore {
     return File('${dir.path}/vieneu_backbone_shared.data').exists();
   }
 
+  /// Bản nén int8 (~165 MB) còn nằm trên máy.
+  Future<bool> int8OnDisk() async {
+    final dir = await _baseDir('vieneu_turbo_models_int8');
+    return File('${dir.path}/vieneu_backbone_shared.data').exists();
+  }
+
+  Future<void> deleteInt8() async {
+    final dir = await _baseDir('vieneu_turbo_models_int8');
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
+
   Future<void> deleteFull() async {
     final dir = await _baseDir('vieneu_turbo_models');
     if (await dir.exists()) await dir.delete(recursive: true);
