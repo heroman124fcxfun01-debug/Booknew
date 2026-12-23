@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/neo_style.dart';
+import 'liquid_glass.dart';
 import 'neo_components.dart';
 import 'neo_liquid_droplet.dart';
 
@@ -10,35 +11,8 @@ import 'neo_liquid_droplet.dart';
 BoxDecoration neoRaised(BuildContext context,
     {Color? color, double radius = 16, bool enabled = true}) {
   final neo = context.neo;
-  if (neo.style == NeoStyle.ios) {
-    // Kính mờ kiểu iOS mới: nền trong có dải sáng chéo, viền trắng mảnh,
-    // bóng mềm đổ xuống.
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final base = color ?? (dark ? const Color(0xFF2C2C2E) : Colors.white);
-    return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.alphaBlend(
-              Colors.white.withValues(alpha: dark ? 0.16 : 0.55),
-              base.withValues(alpha: dark ? 0.55 : 0.5)),
-          base.withValues(alpha: dark ? 0.38 : 0.32),
-        ],
-      ),
-      borderRadius: BorderRadius.circular(neo.r(radius)),
-      border: Border.all(
-          color: Colors.white.withValues(alpha: dark ? 0.28 : 0.9),
-          width: 1),
-      boxShadow: enabled
-          ? [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? 0.35 : 0.12),
-                  blurRadius: 18,
-                  offset: const Offset(0, 7)),
-            ]
-          : null,
-    );
+  if (glassStyleOf(neo)) {
+    return liquidGlassDecoration(context, radius: radius, tint: color);
   }
   final ink =
       enabled ? neo.inkBorder : neo.inkBorder.withValues(alpha: 0.25);
@@ -721,6 +695,9 @@ class NeoSegmentedCapsule extends StatelessWidget {
 BoxDecoration neoCapsuleDecoration(BuildContext context,
     {double shadow = 2, double border = 1.4}) {
   final neo = context.neo;
+  if (glassStyleOf(neo)) {
+    return liquidGlassDecoration(context, radius: 999);
+  }
   final width = neo.isGoc ? border : neo.borderW;
   return BoxDecoration(
     color: neo.paperSurface,

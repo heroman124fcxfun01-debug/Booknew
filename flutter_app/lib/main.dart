@@ -27,6 +27,7 @@ import 'features/studio/services/vieneu_bridge.dart';
 import 'features/settings/widgets/app_scale.dart';
 import 'features/settings/widgets/reading_surface.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/liquid_glass.dart';
 import 'core/widgets/floating_bottom_nav_bar.dart';
 import 'core/widgets/neo_controls.dart';
 import 'features/reader/state/reader_audio_session.dart';
@@ -327,6 +328,8 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
       child: Scaffold(
       body: Stack(
         children: [
+          if (glassStyleOf(context.neo) && !AppAppearance.instance.hasImage)
+            const Positioned.fill(child: AmbientGlow()),
           _AnimatedTabStack(
             index: _selectedTab.index,
             children: [

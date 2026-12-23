@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/neo_style.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'liquid_glass.dart';
 import 'neo_liquid_droplet.dart';
 
 enum AppMainTab {
@@ -38,7 +39,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   Widget build(BuildContext context) {
     final neo = context.neo;
     final tabs = AppMainTab.values;
-    final glass = neo.style == NeoStyle.ios;
+    final glass = glassStyleOf(neo);
 
     return SafeArea(
       top: false,
@@ -53,32 +54,25 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                 height: 50,
                 padding: const EdgeInsets.all(3.5),
                 clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  // iOS mới (Liquid Glass): kính mờ trong, viền sáng mảnh.
-                  color: glass
-                      ? neo.paperSurface
-                          .withValues(alpha: neo.isDark ? 0.55 : 0.62)
-                      : neo.paperSurface,
-                  borderRadius: BorderRadius.circular(neo.r(999)),
-                  border: glass
-                      ? Border.all(
-                          color: Colors.white
-                              .withValues(alpha: neo.isDark ? 0.16 : 0.85),
-                          width: 0.9)
-                      : neo.borderW <= 0
-                          ? null
-                          : Border.all(
-                              color: neo.inkBorder, width: neo.borderW),
-                  boxShadow: neo.isGoc
-                      ? [
-                          BoxShadow(
-                            color: neo.hardShadow,
-                            offset: const Offset(3.5, 3.5),
-                            blurRadius: 0,
-                          ),
-                        ]
-                      : neo.blockShadow,
-                ),
+                decoration: glass
+                    ? liquidGlassDecoration(context, radius: 999)
+                    : BoxDecoration(
+                        color: neo.paperSurface,
+                        borderRadius: BorderRadius.circular(neo.r(999)),
+                        border: neo.borderW <= 0
+                            ? null
+                            : Border.all(
+                                color: neo.inkBorder, width: neo.borderW),
+                        boxShadow: neo.isGoc
+                            ? [
+                                BoxShadow(
+                                  color: neo.hardShadow,
+                                  offset: const Offset(3.5, 3.5),
+                                  blurRadius: 0,
+                                ),
+                              ]
+                            : neo.blockShadow,
+                      ),
                 child: _MaybeBlur(
                   on: glass,
                   child: LayoutBuilder(

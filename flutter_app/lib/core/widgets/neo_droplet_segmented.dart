@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'liquid_glass.dart';
 import 'neo_liquid_droplet.dart';
 
 /// Thanh chọn khối nổi: "giọt nước" trượt giữa các lựa chọn như app Kotlin cũ.
@@ -27,7 +28,9 @@ class NeoDropletSegmented<T> extends StatelessWidget {
     return Container(
       height: height,
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
+      decoration: glassStyleOf(neo)
+          ? liquidGlassDecoration(context, radius: height)
+          : BoxDecoration(
         color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(neo.r(height)),
         border: neo.borderW <= 0

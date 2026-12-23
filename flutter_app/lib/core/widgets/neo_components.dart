@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'liquid_glass.dart';
 
 /// Tactile 3D Swiss Neo-Brutalist pressable surface.
 /// Stationary hard-edge offset shadow with physical translate depression on tap.
@@ -60,6 +61,45 @@ class _NeoBrutalistPressBoxState extends State<NeoBrutalistPressBox> {
         neo.r(widget.isCircle || widget.isPill ? 999.0 : widget.cornerRadius);
     final active = widget.enabled && widget.onTap != null;
     final shift = (_pressed && active) ? widget.pressDepth : 0.0;
+    final glassTint = (widget.containerColor == null ||
+            widget.containerColor == neo.paperSurface)
+        ? null
+        : widget.containerColor;
+
+    if (glassStyleOf(neo)) {
+      return GestureDetector(
+        onTapDown: active ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: active
+            ? (_) {
+                Future<void>.delayed(const Duration(milliseconds: 110), () {
+                  if (mounted) setState(() => _pressed = false);
+                });
+                widget.onTap?.call();
+              }
+            : null,
+        onTapCancel: active ? () => setState(() => _pressed = false) : null,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedScale(
+          scale: (_pressed && active) ? 0.96 : 1.0,
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.easeOutCubic,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: GlassSurface(
+              radius: widget.isCircle || widget.isPill ? 999 : widget.cornerRadius,
+              circle: widget.isCircle,
+              tint: glassTint,
+              pressed: _pressed && active,
+              width: widget.width,
+              height: widget.height,
+              padding: widget.padding,
+              alignment: widget.alignment,
+              child: widget.child,
+            ),
+          ),
+        ),
+      );
+    }
 
     return GestureDetector(
       onTapDown: active ? (_) => setState(() => _pressed = true) : null,
@@ -157,6 +197,19 @@ class NeoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neo = context.neo;
+    if (glassStyleOf(neo)) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: GlassSurface(
+          radius: cornerRadius,
+          tint: (backgroundColor == null || backgroundColor == neo.paperSurface)
+              ? null
+              : backgroundColor,
+          padding: padding,
+          child: child,
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(right: shadowOffset, bottom: shadowOffset),
       child: Container(
