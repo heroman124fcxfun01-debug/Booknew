@@ -8,7 +8,12 @@ class HubPill extends StatelessWidget {
     required this.labels,
     required this.index,
     required this.onChanged,
+    this.height = 42,
+    this.maxWidth = 340,
   });
+
+  final double height;
+  final double maxWidth;
 
   final List<String> labels;
   final int index;
@@ -22,9 +27,9 @@ class HubPill extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
+            constraints: const BoxConstraints(maxWidth: maxWidth),
             child: NeoDropletSegmented<int>(
-              height: 42,
+              height: height,
               values: [for (var i = 0; i < labels.length; i++) i],
               selected: index,
               labelOf: (i) => labels[i],

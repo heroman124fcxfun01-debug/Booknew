@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/neo_components.dart';
+import '../../../core/widgets/hub_pill.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
@@ -30,85 +31,46 @@ class SettingsHubScreen extends StatefulWidget {
 }
 
 class _SettingsHubScreenState extends State<SettingsHubScreen> {
-  bool _generalOpen = true;
-  bool _studioOpen = true;
-
-  Widget _section(String title, IconData icon, bool open, VoidCallback toggle,
-      Widget body) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GestureDetector(
-          onTap: toggle,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Row(
-              children: [
-                Icon(icon, size: 22),
-                const SizedBox(width: 10),
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3)),
-                const Spacer(),
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: neoRaised(context, radius: 99),
-                  child: AnimatedRotation(
-                    turns: open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    child: const Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 22),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Thu gọn thì giữ nguyên trạng thái bên trong, chỉ ẩn đi.
-        AnimatedSize(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: Offstage(
-            offstage: !open,
-            child: TickerMode(enabled: open, child: body),
-          ),
-        ),
-      ],
-    );
-  }
+  int _index = 0;
+  bool _studioVisited = false;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 120),
-        children: [
-          _section(
-            'Cài đặt chung',
-            Icons.settings_rounded,
-            _generalOpen,
-            () => setState(() => _generalOpen = !_generalOpen),
-            _GeneralSettings(
-              library: widget.library,
-              cleanbook: widget.cleanbook,
-              cloudSync: widget.cloudSync,
-            ),
+    if (_index == 1) _studioVisited = true;
+    return Column(
+      children: [
+        // Hai mục lớn: viên thuốc gọn ở trên cùng để chuyển qua lại.
+        HubPill(
+          labels: const ['Cài đặt chung', 'Studio'],
+          index: _index,
+          height: 36,
+          maxWidth: 250,
+          onChanged: (i) => setState(() => _index = i),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              ListView(
+                padding: const EdgeInsets.only(top: 8, bottom: 120),
+                children: [
+                  _GeneralSettings(
+                    library: widget.library,
+                    cleanbook: widget.cleanbook,
+                    cloudSync: widget.cloudSync,
+                  ),
+                ],
+              ),
+              _studioVisited
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 8, bottom: 120),
+                      child: widget.studio,
+                    )
+                  : const SizedBox.shrink(),
+            ],
           ),
-          _section(
-            'Studio',
-            Icons.graphic_eq_rounded,
-            _studioOpen,
-            () => setState(() => _studioOpen = !_studioOpen),
-            widget.studio,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
