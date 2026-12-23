@@ -383,8 +383,13 @@ class BooknewTheme {
             );
 
   static SwitchThemeData _neoSwitch(Color ink) => SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(Color(0xFFF4F2EE)),
-        trackOutlineColor: WidgetStatePropertyAll(ink.withValues(alpha: 0.4)),
+        // Núm tắt màu đậm, núm bật màu sáng; viền đen đậm để không lẫn nền.
+        thumbColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? const Color(0xFFF4F2EE)
+                : ink.withValues(alpha: 0.78)),
+        trackOutlineColor: WidgetStatePropertyAll(ink),
+        trackOutlineWidth: const WidgetStatePropertyAll(2),
       );
 
   // Chỉ dựng lại khi tùy chỉnh đổi: tạo mới mỗi lần vẽ lại làm Flutter chạy

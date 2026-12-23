@@ -96,17 +96,23 @@ class NeoDropletSwitch extends StatelessWidget {
               ? BooknewColors.cobaltBlue
               : cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(context.neo.r(99)),
-          border: Border.all(
-              color: context.neo.inkBorder.withValues(alpha: 0.35)),
+          border: Border.all(color: context.neo.inkBorder, width: 2),
         ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutBack,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: const SizedBox(
-            width: 28,
-            height: 28,
-            child: NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+          // Núm có viền đen đậm để nổi rõ trên nền công tắc.
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: context.neo.inkBorder, width: 2),
+            ),
+            child: ClipOval(
+              child: const NeoLiquidGlassDropletPill(child: SizedBox.expand()),
+            ),
           ),
         ),
       ),
