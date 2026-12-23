@@ -510,14 +510,6 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                           child: Column(
                             children: [
-                              NeoSurfacePillButton(
-                                text: 'Thư viện sách',
-                                height: 38,
-                                leadingIcon: Icon(Icons.auto_stories_rounded,
-                                    size: 16, color: cs.primary),
-                                onTap: widget.onOpenLibraryTab,
-                              ),
-                              const SizedBox(height: 10),
                               const Divider(height: 1, thickness: 0.6),
                               const SizedBox(height: 8),
                               Row(
