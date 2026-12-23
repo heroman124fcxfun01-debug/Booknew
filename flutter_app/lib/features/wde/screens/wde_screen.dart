@@ -396,7 +396,7 @@ class _WdeScreenState extends State<WdeScreen> {
                   // 1. Header
                   Row(
                     children: [
-                      const HangingSign(text: 'Cộng đồng', fontSize: 22),
+                      const HangingSign(text: 'Cộng đồng'),
                       const SizedBox(width: 8),
                       NeoCircleIconButton(
                         size: 30,

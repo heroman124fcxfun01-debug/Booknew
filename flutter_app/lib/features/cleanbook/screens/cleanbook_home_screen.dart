@@ -343,10 +343,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
-                                        child: HangingSign(
-                                            text: 'BOOKNEW',
-                                            fontSize: 22,
-                                            letterSpacing: 0.4),
+                                        child: HangingSign(text: 'Định dạng sách'),
                                       ),
                                     ),
                                     const SizedBox(width: 10),

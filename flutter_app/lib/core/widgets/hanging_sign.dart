@@ -8,7 +8,7 @@ class HangingSign extends StatefulWidget {
   const HangingSign({
     super.key,
     required this.text,
-    this.fontSize = 21,
+    this.fontSize = 15.5,
     this.letterSpacing = -0.3,
     this.trailing,
   });
@@ -47,7 +47,7 @@ class _HangingSignState extends State<HangingSign>
     final vPad = widget.fontSize * 0.55;
     final plate = Container(
       margin: const EdgeInsets.only(top: _rope),
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: vPad),
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: vPad),
       decoration:
           neoBoxDecoration(context, radius: 10, borderWidth: 1.8, shadowOffset: 3),
       child: Row(
