@@ -13,7 +13,7 @@ import 'ext_widgets.dart';
 class ExtReaderSettings {
   ExtReaderSettings.fromMap(Map<String, dynamic> m)
       : horizontal = m['horizontal'] == true,
-        justify = m['justify'] == true,
+        justify = m['justify'] != false,
         font = ReaderFontOption.values.asNameMap()[m['font']] ??
             ReaderFontOption.bookSerif,
         paper = AdvancedReaderTheme.values.asNameMap()[m['paper']] ??
