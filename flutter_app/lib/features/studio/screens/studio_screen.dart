@@ -34,6 +34,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _systemExpanded = true;
   bool _cloneOpen = false;
   String? _warmed;
+  bool _deviceVoicesOpen = false;
   final TextEditingController _cloneNameCtrl = TextEditingController();
   final TextEditingController _cloneDescCtrl = TextEditingController();
 
@@ -487,19 +488,53 @@ class _StudioScreenState extends State<StudioScreen> {
                 Icons.smartphone_rounded,
                 'Giọng gốc trên thiết bị (Offline)',
                 'Tìm thấy ${c.deviceVoices.length} giọng offline',
-                trailing: NeoCircleIconButton(
-                  size: 32,
-                  onTap: c.refreshDeviceVoices,
-                  child: const Icon(Icons.refresh_rounded, size: 16),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    NeoCircleIconButton(
+                      size: 32,
+                      onTap: c.refreshDeviceVoices,
+                      child: const Icon(Icons.refresh_rounded, size: 16),
+                    ),
+                    const SizedBox(width: 6),
+                    NeoCircleIconButton(
+                      size: 32,
+                      onTap: () => setState(
+                          () => _deviceVoicesOpen = !_deviceVoicesOpen),
+                      child: AnimatedRotation(
+                        turns: _deviceVoicesOpen ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: const Icon(Icons.keyboard_arrow_down_rounded,
+                            size: 20),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 6),
+              // Thu gọn: chỉ hiện giọng đang chọn; xổ ra mới thấy cả danh sách.
+              if (!_deviceVoicesOpen)
+                _voiceRow(
+                  title: s.selectedDeviceVoiceName == null
+                      ? 'Tự động (Ưu tiên chất lượng cao)'
+                      : c.deviceVoices
+                          .where((v) => v.key == s.selectedDeviceVoiceName)
+                          .map((v) => v.name)
+                          .firstWhere((_) => true,
+                              orElse: () => s.selectedDeviceVoiceName!),
+                  subtitle: 'Đang chọn · bấm mũi tên để xem các giọng khác',
+                  selected: true,
+                  onSelect: () =>
+                      setState(() => _deviceVoicesOpen = true),
+                ),
+              if (_deviceVoicesOpen)
               _voiceRow(
                 title: 'Tự động (Ưu tiên chất lượng cao)',
                 subtitle: 'Dùng giọng mặc định của máy',
                 selected: s.selectedDeviceVoiceName == null,
                 onSelect: () => c.selectDeviceVoice(null),
               ),
+              if (_deviceVoicesOpen)
               for (var i = 0; i < c.deviceVoices.length; i++) ...[
                 const Divider(height: 1),
                 _voiceRow(
