@@ -355,13 +355,17 @@ class AppAppearance extends ChangeNotifier {
 
     final sigma = _imageBlur * math.max(source.width, source.height) / 50;
     final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawImage(
-      source,
-      Offset.zero,
+    final canvas = ui.Canvas(recorder);
+    // Làm mờ cả lớp (saveLayer) thì bộ lọc chạy chắc chắn trên mọi máy.
+    canvas.saveLayer(
+      ui.Rect.fromLTWH(
+          0, 0, source.width.toDouble(), source.height.toDouble()),
       ui.Paint()
         ..imageFilter = ui.ImageFilter.blur(
             sigmaX: sigma, sigmaY: sigma, tileMode: ui.TileMode.clamp),
     );
+    canvas.drawImage(source, Offset.zero, ui.Paint());
+    canvas.restore();
     final picture = recorder.endRecording();
     final result = await picture.toImage(source.width, source.height);
     picture.dispose();

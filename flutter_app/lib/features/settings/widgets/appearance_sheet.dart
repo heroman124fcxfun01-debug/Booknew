@@ -132,13 +132,6 @@ class _AppearancePanel extends StatelessWidget {
                         onChangeEnd: appearance.setImageBlur,
                       ),
                     ],
-                    _SliderRow(
-                      label: 'Độ trong suốt của bảng mục',
-                      value: 1 - appearance.panelOpacity,
-                      min: 0,
-                      max: 1 - AppAppearance.minPanelOpacity,
-                      onChangeEnd: (v) => appearance.setPanelOpacity(1 - v),
-                    ),
                     const _Label('Phông chữ toàn app'),
                     NeoDropdown<String>(
                       values: [
