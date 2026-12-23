@@ -9,7 +9,7 @@ class BookIntro extends StatefulWidget {
   /// Giao diện app nằm phía dưới, hiện ra khi sách mở xong.
   final Widget child;
 
-  static bool _played = false;
+  static bool _played = true; // tắt màn mở đầu: vào app là thấy giao diện ngay
 
   @override
   State<BookIntro> createState() => _BookIntroState();
