@@ -171,8 +171,14 @@ class BooknewApp extends StatelessWidget {
         navigatorKey: appNavigator,
         title: 'Booknew',
         debugShowCheckedModeBanner: false,
+        navigatorObservers: [_UnfocusObserver()],
         builder: (context, child) {
-          final scaled = BookIntro(child: AppScale(child: child!));
+          // Chạm ra ngoài ô nhập thì hạ bàn phím xuống.
+          final scaled = GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: BookIntro(child: AppScale(child: child!)),
+          );
           // E-ink: toàn app đen trắng (thang xám).
           if (appearance.style != NeoStyle.eink) return scaled;
           return ColorFiltered(
@@ -193,6 +199,31 @@ class BooknewApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Mở hoặc đóng bảng/hộp thoại/trang thì hạ bàn phím: Flutter hay trả con trỏ về
+/// ô tìm kiếm cũ sau khi đóng, làm bàn phím tự bật lại.
+class _UnfocusObserver extends NavigatorObserver {
+  void _drop() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  void _dropAfterTransition() {
+    _drop();
+    Future<void>.delayed(const Duration(milliseconds: 60), _drop);
+    Future<void>.delayed(const Duration(milliseconds: 400), _drop);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _drop();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _dropAfterTransition();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _dropAfterTransition();
 }
 
 /// Chỉ dựng lại phần con khi giá trị được chọn đổi, không phải mỗi lần thư
