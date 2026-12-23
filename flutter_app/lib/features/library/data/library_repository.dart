@@ -711,6 +711,11 @@ class LibraryRepository {
   // Preferences persistence
   Future<LibraryViewMode> loadViewMode() async {
     final prefs = await SharedPreferences.getInstance();
+    // Chế độ "Bìa lớn (2 cột)" cũ đã gộp vào Bìa sách nhiều cột, giữ 2 cột.
+    if (prefs.getString(_keyViewMode) == 'grid_2_col') {
+      await prefs.setString(_keyViewMode, LibraryViewMode.grid3Col.storageKey);
+      await prefs.setInt('library_grid_columns', 2);
+    }
     return LibraryViewMode.fromStorageKey(prefs.getString(_keyViewMode));
   }
 

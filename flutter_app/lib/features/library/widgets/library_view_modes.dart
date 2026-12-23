@@ -86,16 +86,6 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
             matchedBookIds: matchedBookIds,
           ),
         );
-      case LibraryViewMode.grid2Col:
-        return _LibraryCoverGridView(
-          columns: 2,
-          books: books,
-          isMultiSelectMode: isMultiSelectMode,
-          selectedBookIds: selectedBookIds,
-          callbacks: callbacks,
-          highlightedBookId: highlightedBookId,
-          matchedBookIds: matchedBookIds,
-        );
       case LibraryViewMode.bookshelf3D:
         return LibraryShelf3D(
           books: books,

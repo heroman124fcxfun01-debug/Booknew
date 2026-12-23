@@ -57,7 +57,6 @@ final ValueNotifier<int> libraryGridColumns = ValueNotifier<int>(3);
 enum LibraryViewMode {
   list('list', 'Danh sách', Icons.view_list_rounded),
   grid3Col('grid_3_col', 'Bìa sách (nhiều cột)', Icons.view_module_rounded),
-  grid2Col('grid_2_col', 'Bìa lớn (2 cột)', Icons.grid_view_rounded),
   bookshelf3D('bookshelf_3d', 'Kệ sách 3D', Icons.view_carousel_rounded),
   cardDeck('card_deck', 'Thẻ bài', Icons.style_rounded);
 
@@ -68,7 +67,6 @@ enum LibraryViewMode {
 
   bool get isGlideSearchMode =>
       this == grid3Col ||
-      this == grid2Col ||
       this == bookshelf3D ||
       this == cardDeck;
 
