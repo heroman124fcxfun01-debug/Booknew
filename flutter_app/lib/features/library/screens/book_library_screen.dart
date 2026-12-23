@@ -852,25 +852,6 @@ filled: false,
                   ),
                 ),
                 if (useGlideNav) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: matchCount > 0
-                          ? BooknewColors.amberGoldSoft
-                          : BooknewColors.coralRedSoft,
-                      borderRadius: BorderRadius.circular(context.neo.r(999)),
-                    ),
-                    child: Text(
-                      matchCount > 0
-                          ? '${currentMatchIndex + 1}/$matchCount'
-                          : '0',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: BooknewColors.neoInkLight,
-                      ),
-                    ),
-                  ),
                   if (matchCount > 1) ...[
                     InkWell(
                       onTap: onPrevMatch,
