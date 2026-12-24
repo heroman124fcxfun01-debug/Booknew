@@ -680,33 +680,30 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                           ),
                                 const SizedBox(height: 8),
                                 if (filteredFiles.isEmpty)
-                                  ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 130),
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.history_rounded,
-                                          size: 20, color: cs.onSurfaceVariant),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _historyQuery.isEmpty
-                                            ? 'Chưa có file nào được xử lý'
-                                            : 'Không tìm thấy file phù hợp',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: cs.onSurfaceVariant,
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 6),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.history_rounded,
+                                            size: 18,
+                                            color: cs.onSurfaceVariant),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _historyQuery.isEmpty
+                                              ? 'Chưa có file nào được xử lý'
+                                              : 'Không tìm thấy file phù hợp',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            )
+                                      ],
+                                    ),
+                                  )
                                 else
                                   AnimatedSize(
                                     duration: const Duration(milliseconds: 220),
