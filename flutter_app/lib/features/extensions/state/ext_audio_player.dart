@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/ext_youtube.dart';
 import 'ext_store.dart';
+import 'yt_web_player.dart';
 
 /// Cầu nối cục bộ: trình phát không gửi được Referer/User-Agent nên nhiều máy
 /// chủ âm thanh từ chối. Cầu này nhận yêu cầu từ trình phát ở 127.0.0.1, gửi
@@ -273,6 +274,60 @@ class ExtAudioPlayer extends ChangeNotifier {
     _p.onPlayerComplete.listen((_) => _onComplete());
   }
 
+  /// Trình phát YouTube chính chủ (WebView ẩn) cho nguồn YouTube có sẵn.
+  late final YtWebPlayer _yt = YtWebPlayer(
+    onTime: (p, d) {
+      if (!_ytMode) return;
+      position = Duration(milliseconds: (p * 1000).round());
+      if (position > _maxPos) _maxPos = position;
+      if (d > 0) duration = Duration(milliseconds: (d * 1000).round());
+      _maybeSave();
+      notifyListeners();
+    },
+    onState: (st) {
+      if (!_ytMode) return;
+      final now = st == 1 || st == 3;
+      if (st == 0) {
+        playing = false;
+        _onComplete();
+      } else if (st == 1 || st == 2 || st == 3) {
+        if (now != playing) {
+          playing = now;
+          if (!now) unawaited(_save());
+        }
+        if (st == 1 && loading) loading = false;
+      }
+      notifyListeners();
+    },
+    onError: (code) {
+      if (!_ytMode) return;
+      error = YtWebPlayer.describeError(code);
+      playing = false;
+      loading = false;
+      notifyListeners();
+    },
+  );
+  bool _ytMode = false;
+
+  /// Phát một video YouTube bằng trình phát chính chủ trong WebView ẩn.
+  Future<void> _playYoutube(int i, int ms) async {
+    try {
+      await _p.stop();
+      _ytMode = true;
+      _via = 'YouTube';
+      _linkInfo = 'YouTube · ${chapters[i].url}';
+      _setPhase('Đang mở trình phát YouTube…');
+      await _yt.load(ExtYoutube.videoId(chapters[i].url),
+          startSec: ms ~/ 1000, rate: speed);
+    } catch (err) {
+      error = err is int ? YtWebPlayer.describeError(err) : '$err';
+      playing = false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   /// Chỉ tính là "hết tập" khi đã nghe gần hết thật. Trình phát báo hết tập
   /// ngay giây đầu (file rỗng/hỏng) thì không nhảy tập nữa: thử tải về máy một
   /// lần, vẫn không được thì báo lỗi và dừng.
@@ -353,6 +408,14 @@ class ExtAudioPlayer extends ChangeNotifier {
     if (forceFile) _retriedFile = true;
     duration = Duration.zero;
     notifyListeners();
+    if (e.id == ExtYoutube.id) {
+      await _playYoutube(i, ms);
+      return;
+    }
+    if (_ytMode) {
+      _ytMode = false;
+      unawaited(_yt.dispose());
+    }
     try {
       _setPhase('Đang lấy link âm thanh từ trang web…');
       final url = await _store
@@ -438,6 +501,14 @@ class ExtAudioPlayer extends ChangeNotifier {
   }
 
   Future<void> toggle() async {
+    if (_ytMode) {
+      if (playing) {
+        await _yt.pause();
+      } else {
+        await _yt.play();
+      }
+      return;
+    }
     if (playing) {
       await _p.pause();
     } else if (item != null) {
@@ -446,7 +517,11 @@ class ExtAudioPlayer extends ChangeNotifier {
   }
 
   Future<void> seek(Duration d) async {
-    await _p.seek(d);
+    if (_ytMode) {
+      await _yt.seek(d.inMilliseconds / 1000);
+    } else {
+      await _p.seek(d);
+    }
     position = d;
     notifyListeners();
   }
@@ -460,7 +535,11 @@ class ExtAudioPlayer extends ChangeNotifier {
 
   Future<void> setSpeed(double v) async {
     speed = v;
-    await _p.setPlaybackRate(v);
+    if (_ytMode) {
+      await _yt.setRate(v);
+    } else {
+      await _p.setPlaybackRate(v);
+    }
     notifyListeners();
   }
 
@@ -468,6 +547,10 @@ class ExtAudioPlayer extends ChangeNotifier {
   Future<void> stop() async {
     await _save();
     await _p.stop();
+    if (_ytMode) {
+      _ytMode = false;
+      await _yt.dispose();
+    }
     playing = false;
     item = null;
     ext = null;

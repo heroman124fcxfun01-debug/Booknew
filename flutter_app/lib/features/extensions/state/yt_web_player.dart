@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+/// Trình phát YouTube chính chủ chạy trong WebView ẩn (khung nhúng IFrame API).
+///
+/// Lấy link luồng bằng thư viện bên thứ ba ngày càng hay bị YouTube trả 403
+/// (đòi "PO token"). Trình phát của chính YouTube trong WebView tự lo mọi thứ
+/// đó nên ổn định hơn; đổi lại chỉ phát được video cho phép nhúng.
+class YtWebPlayer {
+  YtWebPlayer({
+    required this.onTime,
+    required this.onState,
+    required this.onError,
+  });
+
+  /// Vị trí hiện tại và tổng thời lượng, tính bằng giây (khoảng 2 lần/giây).
+  final void Function(double position, double duration) onTime;
+
+  /// Trạng thái của YouTube: 0 hết video, 1 đang phát, 2 tạm dừng, 3 đang đệm.
+  final void Function(int state) onState;
+
+  /// Mã lỗi của YouTube (100, 101, 150, 152, 153...).
+  final void Function(int code) onError;
+
+  // YouTube chỉ nhúng khi trang nhúng có nguồn (Referer) và nguồn đó không
+  // được giả là youtube.com (lỗi 153 khi thiếu, 152 khi giả).
+  static const _origin = 'https://com.booknew.booknew';
+
+  static const _html = '''
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;background:#000}#p{width:100vw;height:56vw}</style>
+</head><body><div id="p"></div>
+<script>
+var player=null;
+function send(o){try{window.flutter_inappwebview.callHandler('yt',o)}catch(e){}}
+var tag=document.createElement('script');
+tag.src='https://www.youtube.com/iframe_api';
+tag.onerror=function(){send({t:'apifail'})};
+document.head.appendChild(tag);
+function onYouTubeIframeAPIReady(){send({t:'api'})}
+function ytLoad(id,start,rate){
+  if(player){player.loadVideoById({videoId:id,startSeconds:start});player.setPlaybackRate(rate);return}
+  player=new YT.Player('p',{
+    host:'https://www.youtube-nocookie.com',
+    videoId:id,
+    playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,start:start,enablejsapi:1,origin:location.origin},
+    events:{
+      onReady:function(e){e.target.setPlaybackRate(rate);e.target.playVideo();send({t:'ready'})},
+      onStateChange:function(e){send({t:'state',v:e.data})},
+      onError:function(e){send({t:'error',v:e.data})}
+    }
+  });
+}
+function ytCmd(c,a){
+  if(!player)return;
+  if(c==='play')player.playVideo();
+  else if(c==='pause')player.pauseVideo();
+  else if(c==='seek')player.seekTo(a,true);
+  else if(c==='rate')player.setPlaybackRate(a);
+  else if(c==='stop')player.stopVideo();
+}
+setInterval(function(){
+  if(player&&player.getCurrentTime){send({t:'time',p:player.getCurrentTime(),d:player.getDuration()})}
+},500);
+</script></body></html>
+''';
+
+  HeadlessInAppWebView? _view;
+  InAppWebViewController? _web;
+  Completer<void>? _api;
+  Completer<void>? _ready;
+
+  void _onMessage(List<dynamic> args) {
+    if (args.isEmpty || args.first is! Map) return;
+    final m = args.first as Map;
+    switch (m['t']) {
+      case 'api':
+        if (_api?.isCompleted == false) _api!.complete();
+      case 'apifail':
+        if (_api?.isCompleted == false) {
+          _api!.completeError('Không tải được trình phát YouTube (kiểm tra mạng).');
+        }
+      case 'ready':
+        if (_ready?.isCompleted == false) _ready!.complete();
+      case 'state':
+        onState((m['v'] as num?)?.toInt() ?? -1);
+      case 'time':
+        final p = (m['p'] as num?)?.toDouble() ?? 0;
+        final d = (m['d'] as num?)?.toDouble() ?? 0;
+        onTime(p, d.isNaN ? 0 : d);
+      case 'error':
+        final code = (m['v'] as num?)?.toInt() ?? 0;
+        if (_ready?.isCompleted == false) _ready!.completeError(code);
+        onError(code);
+    }
+  }
+
+  Future<void> _ensure() async {
+    if (_view != null) return;
+    final api = Completer<void>();
+    _api = api;
+    final view = HeadlessInAppWebView(
+      initialSize: const Size(360, 203),
+      initialData: InAppWebViewInitialData(
+        data: _html,
+        baseUrl: WebUri(_origin),
+      ),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        mediaPlaybackRequiresUserGesture: false,
+        allowsInlineMediaPlayback: true,
+      ),
+      onWebViewCreated: (c) {
+        _web = c;
+        c.addJavaScriptHandler(handlerName: 'yt', callback: _onMessage);
+      },
+    );
+    _view = view;
+    try {
+      await view.run();
+      await api.future.timeout(const Duration(seconds: 20),
+          onTimeout: () => throw 'Trình phát YouTube không khởi động được (quá 20 giây).');
+    } catch (_) {
+      await dispose();
+      rethrow;
+    }
+  }
+
+  /// Mở video [id] và phát từ giây [startSec]. Xong khi trình phát báo sẵn sàng.
+  Future<void> load(String id, {int startSec = 0, double rate = 1}) async {
+    await _ensure();
+    final ready = Completer<void>();
+    _ready = ready;
+    await _web!.evaluateJavascript(
+        source: 'ytLoad(${jsonEncode(id)},$startSec,$rate)');
+    await ready.future.timeout(const Duration(seconds: 25),
+        onTimeout: () => throw 'YouTube không phản hồi (quá 25 giây).');
+  }
+
+  Future<void> _cmd(String c, [Object? arg]) async {
+    await _web?.evaluateJavascript(
+        source: 'ytCmd(${jsonEncode(c)},${jsonEncode(arg)})');
+  }
+
+  Future<void> play() => _cmd('play');
+  Future<void> pause() => _cmd('pause');
+  Future<void> seek(double seconds) => _cmd('seek', seconds);
+  Future<void> setRate(double r) => _cmd('rate', r);
+  Future<void> stop() => _cmd('stop');
+
+  /// Nhả WebView (giải phóng bộ nhớ); lần phát sau tự dựng lại.
+  Future<void> dispose() async {
+    final v = _view;
+    _view = null;
+    _web = null;
+    try {
+      await v?.dispose();
+    } catch (_) {}
+  }
+
+  /// Lời giải thích tiếng Việt cho mã lỗi của YouTube.
+  static String describeError(int code) {
+    switch (code) {
+      case 2:
+        return 'YouTube báo mã video không hợp lệ.';
+      case 5:
+        return 'Trình phát HTML5 của YouTube gặp lỗi.';
+      case 100:
+        return 'Video đã bị xóa hoặc để riêng tư.';
+      case 101:
+      case 150:
+        return 'Chủ video không cho phát ngoài YouTube (cấm nhúng).';
+      case 152:
+        return 'YouTube từ chối phát nhúng (mã 152: nguồn trang không hợp lệ).';
+      case 153:
+        return 'YouTube từ chối phát nhúng (mã 153: thiếu thông tin nguồn Referer).';
+      default:
+        return 'YouTube báo lỗi mã $code.';
+    }
+  }
+}

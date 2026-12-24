@@ -14,6 +14,9 @@ class ExtYoutube {
 
   static const id = 'builtin_youtube';
 
+  /// Mã video 11 ký tự từ link hoặc mã.
+  static String videoId(String urlOrId) => VideoId(urlOrId).value;
+
   static ExtInfo info() => ExtInfo(
         id: id,
         name: 'YouTube (nghe)',
@@ -191,7 +194,8 @@ class ExtYoutube {
     return t.length > 70 ? '${t.substring(0, 70)}…' : t;
   }
 
-  /// Link luồng chỉ có âm thanh.
+  /// Link luồng chỉ có âm thanh. Màn nghe hiện dùng trình phát YouTube chính chủ
+  /// ([YtWebPlayer]) nên không gọi hàm này; giữ lại làm đường dự phòng.
   Future<String> _audio(String url) async {
     final done = Completer<AudioOnlyStreamInfo>();
     final errs = <String, String>{};
