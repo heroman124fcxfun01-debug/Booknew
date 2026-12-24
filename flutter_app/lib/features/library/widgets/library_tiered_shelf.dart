@@ -265,37 +265,79 @@ class LibraryTieredShelf extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 7),
             child: Column(
-            children: [
-              Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
-              const SizedBox(height: 4),
-              Expanded(
-                child: RotatedBox(
-                  quarterTurns: 1,
-                  child: Text(
-                    b.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.0,
+              children: [
+                _goldBands(),
+                const SizedBox(height: 4),
+                // Nhãn tên sách dán trên gáy.
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.26),
+                        borderRadius: BorderRadius.circular(2),
+                        border: Border.all(
+                            color: const Color(0x99E0B96A), width: 0.8),
+                      ),
+                      child: RotatedBox(
+                        quarterTurns: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Center(
+                            child: Text(
+                              b.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                height: 1.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
-            ],
-          ),
+                const SizedBox(height: 4),
+                _goldBands(),
+              ],
+            ),
           ),
           const Positioned.fill(child: BookSpineShading()),
         ],
       ),
     );
     if (lean != 0) {
+      // Lộ mặt bìa mỏng bên cạnh gáy để thấy độ dày cuốn sách.
+      book = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: w - 1,
+            top: 2,
+            bottom: 0,
+            width: 5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  Color.lerp(c1, Colors.black, 0.55)!,
+                  Color.lerp(c1, Colors.black, 0.75)!,
+                ]),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(2)),
+                border: Border.all(
+                    color: Colors.black.withValues(alpha: 0.55), width: 0.8),
+              ),
+            ),
+          ),
+          book,
+        ],
+      );
       // Nghiêng quanh góc dưới-trái, đầu sách tựa vào cuốn bên cạnh.
       book = Transform.rotate(
           angle: lean, alignment: Alignment.bottomLeft, child: book);
@@ -309,6 +351,15 @@ class LibraryTieredShelf extends StatelessWidget {
         child: Align(alignment: Alignment.bottomLeft, child: book),
       ),
     );
+  }
+
+  /// Hai vạch vàng đồng trang trí ở đầu/chân gáy.
+  Widget _goldBands() {
+    const line = SizedBox(
+        height: 1.5,
+        width: double.infinity,
+        child: ColoredBox(color: Color(0xCCE0B96A)));
+    return const Column(children: [line, SizedBox(height: 2), line]);
   }
 
   Widget _face(LibraryBook b, double w, double h) {
