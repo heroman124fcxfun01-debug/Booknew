@@ -706,8 +706,8 @@ class _FlatBookPainter extends CustomPainter {
     final light = Color.lerp(color, Colors.white, 0.22)!;
     final dark = Color.lerp(color, Colors.black, 0.45)!;
     final deep = Color.lerp(color, Colors.black, 0.62)!;
-    const down = Alignment.topCenter;
-    const up = Alignment.bottomCenter;
+    const gTop = Alignment.topCenter;
+    const gBottom = Alignment.bottomCenter;
 
     canvas.save();
     if (flip) {
@@ -745,8 +745,8 @@ class _FlatBookPainter extends CustomPainter {
       pages,
       Paint()
         ..shader = const LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [
             Color(0xFFE9DCBE),
             Color(0xFFFAF2DB),
@@ -770,8 +770,8 @@ class _FlatBookPainter extends CustomPainter {
       topShadow,
       Paint()
         ..shader = const LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [Color(0x61000000), Color(0x00000000)],
         ).createShader(topShadow),
     );
@@ -798,8 +798,8 @@ class _FlatBookPainter extends CustomPainter {
       topBoard,
       Paint()
         ..shader = LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [light, color, dark],
           stops: const [0, 0.35, 1],
         ).createShader(topBoard),
@@ -809,8 +809,8 @@ class _FlatBookPainter extends CustomPainter {
       bottomBoard,
       Paint()
         ..shader = LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [dark, deep],
         ).createShader(bottomBoard),
     );
@@ -832,8 +832,8 @@ class _FlatBookPainter extends CustomPainter {
       spine,
       Paint()
         ..shader = LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [
             Color.lerp(color, Colors.black, 0.25)!,
             light,
@@ -894,8 +894,8 @@ class _FlatBookPainter extends CustomPainter {
         r,
         Paint()
           ..shader = const LinearGradient(
-            begin: down,
-            end: up,
+            begin: gTop,
+            end: gBottom,
             colors: [Color(0x66000000), Color(0x00000000)],
           ).createShader(r),
       );
@@ -906,8 +906,8 @@ class _FlatBookPainter extends CustomPainter {
       all,
       Paint()
         ..shader = const LinearGradient(
-          begin: down,
-          end: up,
+          begin: gTop,
+          end: gBottom,
           colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x2E000000)],
           stops: [0, 0.4, 1],
         ).createShader(all),

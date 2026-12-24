@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/services/background_keeper.dart';
 import '../../../core/services/media_bridge.dart';
 import '../data/ext_youtube.dart';
+import 'dns_check.dart';
 import 'ext_store.dart';
 import 'yt_web_player.dart';
 
@@ -498,9 +499,21 @@ class ExtAudioPlayer extends ChangeNotifier {
       await _p.resume();
     } catch (err) {
       final px = ExtAudioProxy.instance.lastError;
-      error = '$err'
-          '${px.isEmpty || '$err'.contains(px) ? '' : '\n(cầu nối: $px)'}'
-          '${_linkInfo.isEmpty ? '' : '\n$_linkInfo'}';
+      final dns = RegExp(r"Failed host lookup: '([^']+)'")
+          .firstMatch('$err $px')
+          ?.group(1);
+      if (dns != null) {
+        // Không tìm được máy chủ: hỏi DNS công cộng để nói rõ lý do.
+        _setPhase('Máy không tìm thấy $dns, đang hỏi DNS công cộng…');
+        final why = await DnsCheck.explain(dns);
+        error = 'Máy không tìm thấy địa chỉ máy chủ âm thanh "$dns" (lỗi DNS).\n'
+            '$why'
+            '${_linkInfo.isEmpty ? '' : '\n$_linkInfo'}';
+      } else {
+        error = '$err'
+            '${px.isEmpty || '$err'.contains(px) ? '' : '\n(cầu nối: $px)'}'
+            '${_linkInfo.isEmpty ? '' : '\n$_linkInfo'}';
+      }
       unawaited(_p.stop());
     } finally {
       loading = false;
