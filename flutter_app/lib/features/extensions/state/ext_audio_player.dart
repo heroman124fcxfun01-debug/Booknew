@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../data/ext_youtube.dart';
 import 'ext_store.dart';
 
 /// Cầu nối cục bộ: trình phát không gửi được Referer/User-Agent nên nhiều máy
@@ -111,7 +112,15 @@ class ExtAudioProxy {
     final sink = file.openWrite();
     var got = 0;
     try {
-      if (uri.host.endsWith('googlevideo.com') && total > 0) {
+      final lib = ExtYoutube.instance.streamFor(url);
+      if (lib != null) {
+        // YouTube: dùng bộ tải của thư viện (tự lấy lại link nếu bị từ chối).
+        await for (final data in lib.timeout(const Duration(seconds: 40))) {
+          sink.add(data);
+          got += data.length;
+          onProgress(got, total);
+        }
+      } else if (uri.host.endsWith('googlevideo.com') && total > 0) {
         var errors = 0;
         while (got < total) {
           final end = got + _chunk - 1 > total - 1 ? total - 1 : got + _chunk - 1;

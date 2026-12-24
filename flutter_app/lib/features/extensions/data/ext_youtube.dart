@@ -143,23 +143,59 @@ class ExtYoutube {
     ];
   }
 
+  /// Các "máy khách" YouTube thử lần lượt (giống app Catweb đang chạy được):
+  /// loại mặc định của thư viện hay bị YouTube từ chối (HTTP 403).
+  static final List<YoutubeApiClient> _clients = [
+    YoutubeApiClient.androidVr,
+    YoutubeApiClient.ios,
+    YoutubeApiClient.tvSimplyEmbedded,
+  ];
+
+  /// Luồng đã chọn theo link, để lúc phải tải về máy thì dùng đúng bộ tải của
+  /// thư viện (tự lấy lại link khi YouTube từ chối giữa chừng).
+  final Map<String, AudioOnlyStreamInfo> _picked = {};
+
+  /// Bộ tải của thư viện cho link [url] do [_audio] trả; null nếu không phải link YouTube.
+  Stream<List<int>>? streamFor(String url) {
+    final info = _picked[url];
+    return info == null ? null : _yt.videos.streamsClient.get(info);
+  }
+
   /// Link luồng chỉ có âm thanh. Ưu tiên m4a (phát được trên mọi máy Android),
   /// chọn mức bitrate vừa phải để mở nhanh.
   Future<String> _audio(String url) async {
-    final manifest = await _yt.videos.streamsClient.getManifest(VideoId(url));
-    final all = manifest.audioOnly.toList();
-    if (all.isEmpty) throw 'Video này không có luồng âm thanh.';
-    final mp4 = all.where((s) => s.container == StreamContainer.mp4).toList();
-    final pool = mp4.isNotEmpty ? mp4 : all;
-    pool.sort((a, b) =>
-        a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond));
-    var pick = pool.first;
-    for (final s in pool) {
-      if (s.bitrate.bitsPerSecond <= 160000) pick = s;
+    final errs = <String>{};
+    for (final c in _clients) {
+      try {
+        final manifest = await _yt.videos.streamsClient
+            .getManifest(VideoId(url), ytClients: [c])
+            .timeout(const Duration(seconds: 15));
+        final all = manifest.audioOnly.toList();
+        if (all.isEmpty) {
+          errs.add('không có luồng âm thanh');
+          continue;
+        }
+        final mp4 = all.where((s) => s.container == StreamContainer.mp4).toList();
+        final pool = mp4.isNotEmpty ? mp4 : all;
+        pool.sort((a, b) =>
+            a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond));
+        var pick = pool.first;
+        for (final s in pool) {
+          if (s.bitrate.bitsPerSecond <= 160000) pick = s;
+        }
+        // Kèm tổng dung lượng + kiểu tệp sau dấu # để cầu nối cắt đoạn range đúng.
+        final mime =
+            pick.container == StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm';
+        final out =
+            '${pick.url}#n=${pick.size.totalBytes}&t=${Uri.encodeQueryComponent(mime)}';
+        if (_picked.length > 20) _picked.clear();
+        _picked[out] = pick;
+        return out;
+      } catch (e) {
+        errs.add(e.toString().split('\n').first);
+      }
     }
-    // Kèm tổng dung lượng + kiểu tệp sau dấu # để cầu nối cắt đoạn range đúng.
-    final mime = pick.container == StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm';
-    return '${pick.url}#n=${pick.size.totalBytes}&t=${Uri.encodeQueryComponent(mime)}';
+    throw 'YouTube không trả link âm thanh (${errs.join(' | ')})';
   }
 
   String _fmt(Object? d) {
