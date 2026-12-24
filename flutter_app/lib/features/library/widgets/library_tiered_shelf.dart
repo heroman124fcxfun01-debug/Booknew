@@ -44,7 +44,7 @@ class LibraryTieredShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      final media = MediaQuery.of(context).size;
+      final media = MediaQuery.sizeOf(context);
       final totalH = box.hasBoundedHeight ? box.maxHeight : media.height * 0.7;
       final usable = math.max(240.0, totalH - _dockRoom - 8);
       final tierH = (usable - _tiers * _plank) / _tiers;
@@ -81,7 +81,8 @@ class LibraryTieredShelf extends StatelessWidget {
         }
       }
 
-      return Padding(
+      return RepaintBoundary(
+          child: Padding(
         padding: EdgeInsets.fromLTRB(0, 4, 0, box.hasBoundedHeight ? _dockRoom : 0),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -110,7 +111,7 @@ class LibraryTieredShelf extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ));
     });
   }
 
@@ -201,9 +202,11 @@ class LibraryTieredShelf extends StatelessWidget {
             children: [
               // Ván lưng tối của tầng, hai đèn rọi gắn trên trần hắt ánh sáng xuống.
               Positioned.fill(
-                child: CustomPaint(
-                    painter: _TierLightPainter(
-                        rightInset: face != null ? faceW + 10 : 0)),
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                      painter: _TierLightPainter(
+                          rightInset: face != null ? faceW + 10 : 0)),
+                ),
               ),
               Positioned.fill(
                 child: Row(
@@ -253,7 +256,7 @@ class LibraryTieredShelf extends StatelessWidget {
         gradient: LinearGradient(colors: [c1, c2]),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x59000000), blurRadius: 5, offset: Offset(3, 1)),
+              color: Color(0x59000000), blurRadius: 3, offset: Offset(2, 1)),
         ],
         border: Border.all(
             color: selected
