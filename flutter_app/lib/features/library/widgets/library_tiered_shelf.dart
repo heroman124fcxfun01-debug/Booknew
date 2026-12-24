@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/library_models.dart';
 import 'library_book_cover.dart';
+import 'book_spine_shading.dart';
 
 /// Kệ sách gỗ 3 tầng: sách đứng xếp gáy, chỉ hiện những cuốn đầu danh sách
 /// vừa trong 3 tầng (không cuộn). Cuốn mới đọc gần nhất đặt quay bìa ra ngoài
@@ -247,38 +248,50 @@ class LibraryTieredShelf extends StatelessWidget {
     Widget book = Container(
       width: w,
       height: height,
-      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
         gradient: LinearGradient(colors: [c1, c2]),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x59000000), blurRadius: 5, offset: Offset(3, 1)),
+        ],
         border: Border.all(
             color: selected
                 ? const Color(0xFFFFC53D)
                 : Colors.black.withValues(alpha: 0.55),
             width: selected ? 2 : 1),
       ),
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
-          const SizedBox(height: 4),
-          Expanded(
-            child: RotatedBox(
-              quarterTurns: 1,
-              child: Text(
-                b.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.0,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+            children: [
+              Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
+              const SizedBox(height: 4),
+              Expanded(
+                child: RotatedBox(
+                  quarterTurns: 1,
+                  child: Text(
+                    b.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.0,
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 4),
+              Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
+            ],
           ),
-          const SizedBox(height: 4),
-          Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
+          ),
+          const Positioned.fill(child: BookSpineShading()),
         ],
       ),
     );

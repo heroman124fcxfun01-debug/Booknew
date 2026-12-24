@@ -1,3 +1,4 @@
+import 'book_spine_shading.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -526,8 +527,12 @@ class _Spine extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: context.neo.inkBorder, width: 1.2),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
         children: [
           band,
           const SizedBox(height: 3),
@@ -549,6 +554,10 @@ class _Spine extends StatelessWidget {
           band,
           const SizedBox(height: 3),
           band,
+        ],
+      ),
+          ),
+          const Positioned.fill(child: BookSpineShading()),
         ],
       ),
     );
