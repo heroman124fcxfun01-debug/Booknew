@@ -79,14 +79,19 @@ class ExtAudioPlayer extends ChangeNotifier {
     duration = Duration.zero;
     notifyListeners();
     try {
-      final url = await _store.chapterAudioUrl(e, chapters[i]);
+      final url = await _store
+          .chapterAudioUrl(e, chapters[i])
+          .timeout(const Duration(seconds: 40),
+              onTimeout: () => throw 'Trang web trả link âm thanh quá chậm.');
       await _p.stop();
-      await _p.setSourceUrl(url);
+      await _p.setSourceUrl(url).timeout(const Duration(seconds: 30),
+          onTimeout: () => throw 'Không mở được file âm thanh (quá 30 giây): $url');
       await _p.setPlaybackRate(speed);
       if (ms > 0) await _p.seek(Duration(milliseconds: ms));
       await _p.resume();
     } catch (err) {
       error = '$err';
+      unawaited(_p.stop());
     } finally {
       loading = false;
       notifyListeners();

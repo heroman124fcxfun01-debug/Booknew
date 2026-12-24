@@ -472,8 +472,14 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                               // Chỉ hiện lúc sách nói Kho mở rộng đang phát;
                               // bấm là dừng hẳn và ẩn đi.
                               if (ExtAudioPlayer.instance.playing)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
+                                SafeArea(
+                                  top: false,
+                                  left: false,
+                                  bottom: false,
+                                  // Cùng lề phải với đĩa nhạc để nằm thẳng cột.
+                                  child: Padding(
+                                  padding: const EdgeInsets.only(
+                                      bottom: 3, right: 16),
                                   child: GestureDetector(
                                     onTap: ExtAudioPlayer.instance.stop,
                                     child: Container(
@@ -492,6 +498,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                                           Icons.play_arrow_rounded,
                                           size: 24),
                                     ),
+                                  ),
                                   ),
                                 ),
                               disc!,
