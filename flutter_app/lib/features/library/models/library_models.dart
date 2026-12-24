@@ -58,6 +58,7 @@ enum LibraryViewMode {
   list('list', 'Danh sách', Icons.view_list_rounded),
   grid3Col('grid_3_col', 'Bìa sách (nhiều cột)', Icons.view_module_rounded),
   bookshelf3D('bookshelf_3d', 'Kệ sách 3D', Icons.view_carousel_rounded),
+  tieredShelf('tiered_shelf', 'Kệ sách tầng', Icons.table_rows_rounded),
   cardDeck('card_deck', 'Thẻ bài', Icons.style_rounded);
 
   const LibraryViewMode(this.storageKey, this.label, this.icon);

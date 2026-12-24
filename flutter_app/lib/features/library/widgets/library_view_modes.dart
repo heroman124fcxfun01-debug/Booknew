@@ -7,6 +7,7 @@ import '../../../core/widgets/neo_components.dart';
 import '../models/library_models.dart';
 import 'library_book_cover.dart';
 import 'library_shelf3d.dart';
+import 'library_tiered_shelf.dart';
 
 /// Callbacks shared across all 5 Library book display view modes.
 class LibraryBookCallbacks {
@@ -88,6 +89,16 @@ class LibraryBooksDisplaySwitch extends StatelessWidget {
         );
       case LibraryViewMode.bookshelf3D:
         return LibraryShelf3D(
+          books: books,
+          selectedBookIds: selectedBookIds,
+          highlightedBookId: highlightedBookId,
+          onTapBook: (b) => isMultiSelectMode
+              ? callbacks.onToggleSelect(b.id)
+              : callbacks.onOpenBook(b),
+          onMenu: (b) => _showBookActionSheet(context, b, callbacks),
+        );
+      case LibraryViewMode.tieredShelf:
+        return LibraryTieredShelf(
           books: books,
           selectedBookIds: selectedBookIds,
           highlightedBookId: highlightedBookId,
