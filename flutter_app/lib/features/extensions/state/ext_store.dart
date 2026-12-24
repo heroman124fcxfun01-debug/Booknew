@@ -22,7 +22,7 @@ import '../data/ext_health.dart';
 /// (Quản lý nguồn → Thêm nguồn từ link) hoặc tự tạo macro.
 const kExtRepos = <({String key, String name, String url})>[];
 
-const _readableTypes = {'novel', 'chinese_novel', 'comic'};
+const _readableTypes = {'novel', 'chinese_novel', 'comic', 'audio'};
 
 /// Nhiều kho không đánh dấu 18+, nên lọc thêm theo tên và địa chỉ nguồn.
 final _adultHint = RegExp(
@@ -70,6 +70,9 @@ class ExtInfo {
   final Map<String, String> userConfig;
 
   bool get isComic => type == 'comic';
+
+  /// Sách nói: bước 'chap' của macro trả về link âm thanh thay cho chữ.
+  bool get isAudio => type == 'audio';
 
   /// Số trang gửi yêu cầu cùng lúc (người dùng chỉnh trong bảng thông tin).
   int get threads =>
@@ -131,6 +134,7 @@ class ExtItem {
     this.addedAt = 0,
     this.openedAt = 0,
     this.linkLost = false,
+    this.audioMs = 0,
   });
 
   final String extId;
@@ -148,6 +152,9 @@ class ExtItem {
   /// Lần mở gần nhất không đọc được trang truyện (link mất, bị chặn...).
   bool linkLost;
 
+  /// Sách nói: vị trí đang nghe trong chương [chapterIndex], mili giây.
+  int audioMs;
+
   String get key => '$extId|$url';
 
   Map<String, dynamic> toJson() => {
@@ -163,6 +170,7 @@ class ExtItem {
         'addedAt': addedAt,
         'openedAt': openedAt,
         'linkLost': linkLost,
+        'audioMs': audioMs,
       };
 
   factory ExtItem.fromJson(Map<String, dynamic> j) => ExtItem(
@@ -178,6 +186,7 @@ class ExtItem {
         addedAt: int.tryParse('${j['addedAt']}') ?? 0,
         openedAt: int.tryParse('${j['openedAt']}') ?? 0,
         linkLost: j['linkLost'] == true,
+        audioMs: int.tryParse('${j['audioMs']}') ?? 0,
       );
 }
 
@@ -1209,6 +1218,23 @@ class ExtStore extends ChangeNotifier {
     final lines = extParagraphs('${r['data'] ?? ''}');
     if (lines.isEmpty) throw const ExtError('Chương trống hoặc bị khóa.');
     return lines;
+  }
+
+  /// Link âm thanh của một chương sách nói (chuỗi, hoặc danh sách/đối tượng có link).
+  Future<String> chapterAudioUrl(ExtInfo ext, ExtChapter chapter) async {
+    final r = await _run(ext, _script(ext, 'chap'), [chapter.url]);
+    final d = r['data'];
+    String url = '';
+    if (d is List && d.isNotEmpty) {
+      final e = d.first;
+      url = e is Map ? '${e['link'] ?? e['url'] ?? ''}' : '$e';
+    } else if (d is Map) {
+      url = '${d['link'] ?? d['url'] ?? ''}';
+    } else {
+      url = '${d ?? ''}'.trim();
+    }
+    if (url.isEmpty) throw const ExtError('Không lấy được link âm thanh.');
+    return joinExtUrl(url, ext.source);
   }
 
   Future<List<String>> chapterImages(ExtInfo ext, ExtChapter chapter) async {

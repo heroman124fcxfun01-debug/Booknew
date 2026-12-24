@@ -1,3 +1,4 @@
+import 'ext_audio_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -178,7 +179,7 @@ class _ExtBrowseScreenState extends State<ExtBrowseScreen> {
         child: Column(
           children: [
             ExtHeader(title: widget.ext.name, actions: [
-              ExtKindBadge(widget.ext.isComic),
+              ExtKindBadge(widget.ext.isComic, audio: widget.ext.isAudio),
               if (widget.ext.scripts['genre'] != null)
                 NeoCircleIconButton(
                     onTap: _genres, child: const Icon(Icons.category_rounded, size: 18)),
@@ -410,6 +411,17 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
   void _read(int index) {
     final chapters = _chapters;
     if (chapters == null || chapters.isEmpty) return;
+    if (widget.ext.isAudio) {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ExtAudioScreen(
+          ext: widget.ext,
+          item: item,
+          chapters: chapters,
+          start: index.clamp(0, chapters.length - 1),
+        ),
+      ));
+      return;
+    }
     Navigator.of(context).push(ReadingPageRoute<void>(
       builder: (_) => ExtReaderScreen(
         ext: widget.ext,
@@ -461,11 +473,13 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                 next ? 'Đã lưu đọc online' : 'Đã bỏ lưu đọc online');
           },
         ),
-        WdeMenuEntry('Tải truyện', Icons.download_rounded,
-            const Color(0xFFD9A648), () {
-          setState(() => _menu = false);
-          _download();
-        }),
+        // Sách nói chỉ nghe trực tuyến, chưa hỗ trợ tải về.
+        if (!widget.ext.isAudio)
+          WdeMenuEntry('Tải truyện', Icons.download_rounded,
+              const Color(0xFFD9A648), () {
+            setState(() => _menu = false);
+            _download();
+          }),
       ];
 
   @override
@@ -516,7 +530,7 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                             style: const TextStyle(
                                 fontSize: 12.5, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
-                        Center(child: ExtKindBadge(widget.ext.isComic)),
+                        Center(child: ExtKindBadge(widget.ext.isComic, audio: widget.ext.isAudio)),
                         const SizedBox(height: 6),
                         Text(
                           [
@@ -532,9 +546,11 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                         ExtDownloadBanner(library: widget.library),
                         NeoBlockButton(
                           text: item.chapterIndex > 0
-                              ? 'Đọc tiếp chương ${item.chapterIndex + 1}'
-                              : 'Đọc ngay',
-                          icon: Icons.menu_book_rounded,
+                              ? '${widget.ext.isAudio ? 'Nghe' : 'Đọc'} tiếp chương ${item.chapterIndex + 1}'
+                              : (widget.ext.isAudio ? 'Nghe ngay' : 'Đọc ngay'),
+                          icon: widget.ext.isAudio
+                              ? Icons.headphones_rounded
+                              : Icons.menu_book_rounded,
                           enabled: chapters?.isNotEmpty == true,
                           onTap: () => _read(item.chapterIndex),
                         ),

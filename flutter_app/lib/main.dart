@@ -1,3 +1,4 @@
+import 'features/extensions/state/ext_audio_player.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -462,7 +463,41 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                             },
                           ),
                         ),
-                        AnimatedSize(
+                        ListenableBuilder(
+                          listenable: ExtAudioPlayer.instance,
+                          builder: (context, disc) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              // Chỉ hiện lúc sách nói Kho mở rộng đang phát;
+                              // bấm là dừng hẳn và ẩn đi.
+                              if (ExtAudioPlayer.instance.playing)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: GestureDetector(
+                                    onTap: ExtAudioPlayer.instance.stop,
+                                    child: Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                        border: Border.all(
+                                            color: const Color(0xFF111118),
+                                            width: 2),
+                                      ),
+                                      child: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 24),
+                                    ),
+                                  ),
+                                ),
+                              disc!,
+                            ],
+                          ),
+                          child: AnimatedSize(
                           duration: const Duration(milliseconds: 320),
                           curve: Curves.easeOutCubic,
                           alignment: Alignment.centerRight,
@@ -474,6 +509,7 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                                       session.controller!.isPlaying,
                                   onOpen: () => _openLibraryBookById(book.id),
                                 ),
+                        ),
                         ),
                       ],
                     ),

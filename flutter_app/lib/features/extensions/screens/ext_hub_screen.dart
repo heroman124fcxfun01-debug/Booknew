@@ -496,7 +496,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     }
     return [
       ('Trang nguồn', ext.source),
-      ('Loại', ext.isComic ? 'Truyện tranh' : 'Truyện chữ'),
+      ('Loại', ext.isAudio ? 'Sách nói' : (ext.isComic ? 'Truyện tranh' : 'Truyện chữ')),
       if (ext.author.isNotEmpty) ('Tác giả', ext.author),
       ('Phiên bản', '${ext.version}'),
       if (ext.locale.isNotEmpty) ('Ngôn ngữ', ext.locale),
@@ -506,8 +506,13 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     ];
   }
 
-  bool _ofKind(bool comic) =>
-      _kindFilter.isEmpty || comic == (_kindFilter == 'comic');
+  bool _ofKind(ExtInfo? e) {
+    if (_kindFilter.isEmpty) return true;
+    final kind = e == null
+        ? 'text'
+        : (e.isAudio ? 'audio' : (e.isComic ? 'comic' : 'text'));
+    return kind == _kindFilter;
+  }
 
   Widget _kindRow() => Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -516,9 +521,10 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
           runSpacing: 8,
           children: [
             for (final (kind, label) in const [
-              ('', 'Cả hai'),
+              ('', 'Tất cả'),
               ('text', 'Truyện chữ'),
               ('comic', 'Truyện tranh'),
+              ('audio', 'Sách nói'),
             ])
               ExtPill(
                   label: label,
@@ -601,7 +607,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     }
     final list = [
       for (final e in store.ordered)
-        if (_ofKind(e.isComic) && _matches('${e.name} ${e.source}')) e,
+        if (_ofKind(e) && _matches('${e.name} ${e.source}')) e,
     ];
     return [
       _kindRow(),
@@ -613,7 +619,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         _card(
           leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
           title: e.name,
-          badge: ExtKindBadge(e.isComic),
+          badge: ExtKindBadge(e.isComic, audio: e.isAudio),
           subtitle: _meta(e, [Uri.tryParse(e.source)?.host ?? e.source]),
           problem: store.broken[e.id],
           onTap: () => _open(e),
@@ -688,11 +694,11 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()))
       else
         for (final e in items)
-          if ((store.showAdult || !e.nsfw) && _ofKind(e.isComic) && _matches(e.name))
+          if ((store.showAdult || !e.nsfw) && _ofKind(e) && _matches(e.name))
             _card(
               leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
               title: e.name,
-              badge: ExtKindBadge(e.isComic),
+              badge: ExtKindBadge(e.isComic, audio: e.isAudio),
               subtitle: _meta(e, [e.author, 'bản ${e.version}']),
               problem: store.broken[e.id],
               trailing: _storeButton(e),
@@ -727,7 +733,9 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         id: i.key,
         title: i.title,
         author: i.author.isEmpty ? 'Chưa rõ tác giả' : i.author,
-        sourceType: store.extOf(i)?.isComic == true ? 'TRANH' : 'CHỮ',
+        sourceType: store.extOf(i)?.isAudio == true
+            ? 'NÓI'
+            : (store.extOf(i)?.isComic == true ? 'TRANH' : 'CHỮ'),
         genre: store.isExpired(i) ? kExpiredSource : _sourceName(i),
         coverPath: store.coverFile(i),
         chapterCount: i.chapterCount,
@@ -751,7 +759,7 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     for (final i in _saved) {
       if (_shelfKind == 'online' && !i.online) continue;
       if (_shelfKind == 'favorite' && !i.favorite) continue;
-      if (!_ofKind(store.extOf(i)?.isComic == true)) continue;
+      if (!_ofKind(store.extOf(i))) continue;
       if (_shelfSource.isNotEmpty && _sourceName(i) != _shelfSource) continue;
       if (_shelfAuthor.isNotEmpty && i.author != _shelfAuthor) continue;
       if (!_matches('${i.title} ${i.author} ${_sourceName(i)}')) continue;
@@ -916,13 +924,15 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         ('favorite', 'Yêu thích', Icons.favorite_rounded),
         ('text', 'Truyện chữ', Icons.menu_book_rounded),
         ('comic', 'Truyện tranh', Icons.photo_library_rounded),
+        ('audio', 'Sách nói', Icons.headphones_rounded),
       ])
         NeoMenuItem(
           label,
           v == current ? Icons.check_circle_rounded : icon,
           () => setState(() {
             _shelfKind = (v == 'online' || v == 'favorite') ? v : '';
-            _kindFilter = (v == 'text' || v == 'comic') ? v : '';
+            _kindFilter =
+                (v == 'text' || v == 'comic' || v == 'audio') ? v : '';
           }),
           color: v == current ? BooknewColors.cobaltBlue : null,
           tintText: v == current,

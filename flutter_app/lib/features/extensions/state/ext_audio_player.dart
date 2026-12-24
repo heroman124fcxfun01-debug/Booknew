@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+
+import 'ext_store.dart';
+
+/// Trình phát sách nói của Kho mở rộng. Một bộ phát dùng chung cho cả app nên
+/// thoát khỏi màn nghe vẫn phát tiếp; tiến độ (chương + giây) lưu vào tủ truyện.
+class ExtAudioPlayer extends ChangeNotifier {
+  ExtAudioPlayer._() {
+    _p.onPositionChanged.listen((d) {
+      position = d;
+      _maybeSave();
+      notifyListeners();
+    });
+    _p.onDurationChanged.listen((d) {
+      duration = d;
+      notifyListeners();
+    });
+    _p.onPlayerStateChanged.listen((s) {
+      final now = s == PlayerState.playing;
+      if (now != playing) {
+        playing = now;
+        if (!now) unawaited(_save());
+        notifyListeners();
+      }
+    });
+    _p.onPlayerComplete.listen((_) {
+      if (index + 1 < chapters.length) {
+        unawaited(playChapter(index + 1));
+      }
+    });
+  }
+
+  static final ExtAudioPlayer instance = ExtAudioPlayer._();
+
+  final AudioPlayer _p = AudioPlayer();
+  final ExtStore _store = ExtStore.instance;
+
+  ExtInfo? ext;
+  ExtItem? item;
+  List<ExtChapter> chapters = const [];
+  int index = 0;
+  bool loading = false;
+  bool playing = false;
+  String? error;
+  Duration position = Duration.zero;
+  Duration duration = Duration.zero;
+  double speed = 1.0;
+  int _lastSaveMs = 0;
+
+  bool isCurrent(ExtItem i) => item?.key == i.key;
+
+  /// Bắt đầu nghe [i] từ chương [start] (vị trí cũ nếu là chương đang nghe dở).
+  Future<void> open(ExtInfo e, ExtItem i, List<ExtChapter> list, int start) async {
+    if (isCurrent(i) && index == start && (playing || loading)) return;
+    final resume = i.chapterIndex == start ? i.audioMs : 0;
+    ext = e;
+    item = i;
+    chapters = list;
+    // Nghe là lưu lên tủ truyện dạng bìa.
+    if (i.addedAt == 0) i.addedAt = DateTime.now().millisecondsSinceEpoch;
+    i.online = true;
+    _store.shelf[i.key] = i;
+    unawaited(_store.saveShelf());
+    await playChapter(start, ms: resume);
+  }
+
+  Future<void> playChapter(int i, {int ms = 0}) async {
+    final e = ext, it = item;
+    if (e == null || it == null || i < 0 || i >= chapters.length) return;
+    index = i;
+    it.chapterIndex = i;
+    it.audioMs = ms;
+    loading = true;
+    error = null;
+    position = Duration(milliseconds: ms);
+    duration = Duration.zero;
+    notifyListeners();
+    try {
+      final url = await _store.chapterAudioUrl(e, chapters[i]);
+      await _p.stop();
+      await _p.setSourceUrl(url);
+      await _p.setPlaybackRate(speed);
+      if (ms > 0) await _p.seek(Duration(milliseconds: ms));
+      await _p.resume();
+    } catch (err) {
+      error = '$err';
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggle() async {
+    if (playing) {
+      await _p.pause();
+    } else if (item != null) {
+      await _p.resume();
+    }
+  }
+
+  Future<void> seek(Duration d) async {
+    await _p.seek(d);
+    position = d;
+    notifyListeners();
+  }
+
+  Future<void> skip(int seconds) async {
+    final t = position + Duration(seconds: seconds);
+    await seek(t < Duration.zero
+        ? Duration.zero
+        : (duration > Duration.zero && t > duration ? duration : t));
+  }
+
+  Future<void> setSpeed(double v) async {
+    speed = v;
+    await _p.setPlaybackRate(v);
+    notifyListeners();
+  }
+
+  /// Dừng hẳn: lưu tiến độ rồi nhả trình phát. Muốn nghe lại phải vào lại truyện.
+  Future<void> stop() async {
+    await _save();
+    await _p.stop();
+    playing = false;
+    item = null;
+    ext = null;
+    chapters = const [];
+    position = Duration.zero;
+    duration = Duration.zero;
+    notifyListeners();
+  }
+
+  void _maybeSave() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastSaveMs < 5000) return;
+    _lastSaveMs = now;
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    final it = item;
+    if (it == null) return;
+    it.chapterIndex = index;
+    it.audioMs = position.inMilliseconds;
+    it.openedAt = DateTime.now().millisecondsSinceEpoch;
+    _store.shelf[it.key] = it;
+    await _store.saveShelf();
+  }
+}

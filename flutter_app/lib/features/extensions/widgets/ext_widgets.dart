@@ -71,19 +71,22 @@ class ExtHeader extends StatelessWidget {
 
 /// Nhãn phân biệt truyện tranh / truyện chữ.
 class ExtKindBadge extends StatelessWidget {
-  const ExtKindBadge(this.comic, {super.key});
+  const ExtKindBadge(this.comic, {super.key, this.audio = false});
 
   final bool comic;
+  final bool audio;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: comic ? const Color(0xFFD32F2F) : const Color(0xFF2B56C5),
+        color: audio
+            ? const Color(0xFF257157)
+            : (comic ? const Color(0xFFD32F2F) : const Color(0xFF2B56C5)),
         borderRadius: BorderRadius.circular(99),
       ),
-      child: Text(comic ? 'TRANH' : 'CHỮ',
+      child: Text(audio ? 'NÓI' : (comic ? 'TRANH' : 'CHỮ'),
           style: const TextStyle(
               color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
     );
