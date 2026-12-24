@@ -12,7 +12,7 @@ enum _AudiobookSubTab { all, collections }
 
 /// Complete External Audiobooks ("Sách nói") tab inside Book Library.
 /// Ported from `LibraryAudiobooksSection.kt`:
-/// - "+ Thêm sách nói" amber 3D pill
+/// - Một hàng: Tất cả · Bộ sưu tập · Thêm
 /// - 2 sub-tabs: "Tất cả" & "Bộ sưu tập"
 /// - Independent Audiobook Collections CRUD
 /// - Audiobook cards with styled covers, progress, 3-dot overflow menu
@@ -72,61 +72,6 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
 
     return Column(
       children: [
-        // Top action row: "+ Thêm sách nói" + counter
-        Row(
-          children: [
-            Expanded(
-              child: NeoBrutalistPressBox(
-              onTap: c.isImportingAudiobook ? null : c.pickAndImportAudiobooks,
-              isPill: true,
-              height: 34,
-              shadowOffset: 2.5,
-              pressDepth: 1.8,
-              containerColor: BooknewColors.amberGold,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (c.isImportingAudiobook)
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: BooknewColors.neoInkLight,
-                      ),
-                    )
-                  else
-                    const Icon(Icons.add_rounded,
-                        size: 15, color: BooknewColors.neoInkLight),
-                  const SizedBox(width: 5),
-                  Text(
-                    c.isImportingAudiobook ? 'Đang thêm...' : 'Thêm sách nói',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: BooknewColors.neoInkLight,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              _subTab == _AudiobookSubTab.collections && activeCol == null
-                  ? '${c.audiobookCollections.length} bộ sưu tập'
-                  : '${filteredItems.length} sách nói',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
         // 2 raised 3D sub-tab buttons: "Tất cả" & "Bộ sưu tập"
         Row(
           children: [
@@ -174,6 +119,32 @@ class _LibraryAudiobooksSectionState extends State<LibraryAudiobooksSection> {
                         : cs.onSurface,
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: NeoBrutalistPressBox(
+                onTap:
+                    c.isImportingAudiobook ? null : c.pickAndImportAudiobooks,
+                isPill: true,
+                height: 34,
+                shadowOffset: 2,
+                containerColor: BooknewColors.cobaltBlue,
+                child: c.isImportingAudiobook
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Thêm',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],
