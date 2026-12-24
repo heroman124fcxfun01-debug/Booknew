@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import 'ext_store.dart';
 
@@ -62,6 +63,7 @@ class ExtAudioProxy {
         ..headers['User-Agent'] =
             'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36'
         ..headers['Accept'] = '*/*'
+        ..headers['Accept-Encoding'] = 'identity'
         ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
       if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
       final range = req.headers.value(HttpHeaders.rangeHeader);
@@ -69,12 +71,15 @@ class ExtAudioProxy {
       final res = await _client.send(out).timeout(const Duration(seconds: 25));
       if (res.statusCode >= 400) lastError = 'Máy chủ trả HTTP ${res.statusCode}';
       req.response.statusCode = res.statusCode;
+      final encoded = (res.headers['content-encoding'] ?? '').isNotEmpty;
       for (final k in const [
         'content-type',
         'content-length',
         'content-range',
         'accept-ranges',
       ]) {
+        // Nếu thân bị nén thì độ dài gốc không còn đúng: bỏ để khỏi cắt ngang.
+        if (encoded && k == 'content-length') continue;
         final v = res.headers[k];
         if (v != null) req.response.headers.set(k, v);
       }
@@ -86,6 +91,77 @@ class ExtAudioProxy {
         req.response.statusCode = 502;
         await req.response.close();
       } catch (_) {}
+    }
+  }
+
+  /// Tải trọn file về [file] (không qua trình phát): dùng khi phát trực tiếp
+  /// qua cầu nối bị lỗi. [onProgress] nhận số byte đã tải và tổng (0 nếu chưa rõ).
+  Future<void> downloadTo(File file, String url, String referer,
+      void Function(int got, int total) onProgress) async {
+    var target = url;
+    var total = 0;
+    final hash = target.indexOf('#');
+    if (hash >= 0) {
+      total = int.tryParse(
+              Uri.splitQueryString(target.substring(hash + 1))['n'] ?? '') ??
+          0;
+      target = target.substring(0, hash);
+    }
+    final uri = Uri.parse(target);
+    final sink = file.openWrite();
+    var got = 0;
+    try {
+      if (uri.host.endsWith('googlevideo.com') && total > 0) {
+        var errors = 0;
+        while (got < total) {
+          final end = got + _chunk - 1 > total - 1 ? total - 1 : got + _chunk - 1;
+          final http.Request out;
+          if (uri.queryParameters['c'] == 'ANDROID') {
+            out = http.Request('GET', uri)..headers['Range'] = 'bytes=$got-$end';
+          } else {
+            out = http.Request(
+                'GET',
+                uri.replace(queryParameters: {
+                  ...uri.queryParameters,
+                  'range': '$got-$end',
+                }));
+          }
+          out.headers['User-Agent'] = _agent;
+          out.headers['Cookie'] = 'CONSENT=YES+cb';
+          try {
+            final res =
+                await _client.send(out).timeout(const Duration(seconds: 25));
+            if (res.statusCode >= 400) throw 'YouTube trả HTTP ${res.statusCode}';
+            await for (final data in res.stream.timeout(const Duration(seconds: 30))) {
+              sink.add(data);
+              got += data.length;
+              onProgress(got, total);
+            }
+            errors = 0;
+          } catch (e) {
+            if (++errors > 4) rethrow;
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+          }
+        }
+      } else {
+        final out = http.Request('GET', uri)
+          ..headers['User-Agent'] =
+              'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36'
+          ..headers['Accept'] = '*/*'
+          ..headers['Accept-Encoding'] = 'identity'
+          ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
+        if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
+        final res = await _client.send(out).timeout(const Duration(seconds: 30));
+        if (res.statusCode >= 400) throw 'Máy chủ trả HTTP ${res.statusCode}';
+        final len = res.contentLength ?? 0;
+        await for (final data in res.stream.timeout(const Duration(seconds: 30))) {
+          sink.add(data);
+          got += data.length;
+          onProgress(got, len);
+        }
+      }
+    } finally {
+      await sink.close();
     }
   }
 
@@ -155,6 +231,8 @@ class ExtAudioProxy {
   }
 }
 
+/// Trình phát sách nói của Kho mở rộng. Một bộ phát dùng chung cho cả app nên
+/// thoát khỏi màn nghe vẫn phát tiếp; tiến độ (chương + giây) lưu vào tủ truyện.
 class ExtAudioPlayer extends ChangeNotifier {
   ExtAudioPlayer._() {
     _p.onPositionChanged.listen((d) {
@@ -235,11 +313,26 @@ class ExtAudioPlayer extends ChangeNotifier {
           .chapterAudioUrl(e, chapters[i])
           .timeout(const Duration(seconds: 40),
               onTimeout: () => throw 'Trang web trả link âm thanh quá chậm.');
-      _setPhase('Đã có link, đang mở file âm thanh…');
       await _p.stop();
-      final local = await ExtAudioProxy.instance.wrap(url, e.source);
-      await _p.setSourceUrl(local).timeout(const Duration(seconds: 30),
-          onTimeout: () => throw 'Không mở được file âm thanh (quá 30 giây): $url');
+      try {
+        _setPhase('Đã có link, đang mở file âm thanh…');
+        final local = await ExtAudioProxy.instance.wrap(url, e.source);
+        await _p.setSourceUrl(local).timeout(const Duration(seconds: 15),
+            onTimeout: () => throw 'quá 15 giây');
+      } catch (direct) {
+        // Phát trực tiếp lỗi: tải file về máy rồi phát từ bộ nhớ.
+        final why = ExtAudioProxy.instance.lastError;
+        _setPhase('Phát trực tiếp lỗi (${why.isEmpty ? direct : why}), đang tải file về máy…');
+        final file = await _cacheFile(url);
+        await ExtAudioProxy.instance.downloadTo(file, url, e.source, (got, total) {
+          final mb = (got / 1048576).toStringAsFixed(1);
+          phase = total > 0
+              ? 'Đang tải file về máy: $mb / ${(total / 1048576).toStringAsFixed(1)} MB…'
+              : 'Đang tải file về máy: $mb MB…';
+          notifyListeners();
+        });
+        await _p.setSource(DeviceFileSource(file.path));
+      }
       await _p.setPlaybackRate(speed);
       if (ms > 0) await _p.seek(Duration(milliseconds: ms));
       await _p.resume();
@@ -251,6 +344,21 @@ class ExtAudioPlayer extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Tệp tạm cho bản tải về; chỉ giữ vài tệp gần nhất.
+  Future<File> _cacheFile(String url) async {
+    final dir = Directory('${(await getTemporaryDirectory()).path}/ext_audio');
+    await dir.create(recursive: true);
+    final files = dir.listSync().whereType<File>().toList()
+      ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    for (final f in files.skip(2)) {
+      try {
+        f.deleteSync();
+      } catch (_) {}
+    }
+    final suffix = url.contains('#') ? (url.contains('webm') ? 'webm' : 'm4a') : 'mp3';
+    return File('${dir.path}/${url.hashCode & 0x7fffffff}.$suffix');
   }
 
   void _setPhase(String v) {
