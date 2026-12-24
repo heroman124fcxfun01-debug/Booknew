@@ -484,8 +484,10 @@ class ExtAudioPlayer extends ChangeNotifier {
         try {
           _setPhase('Đã có link, đang mở file âm thanh…');
           final local = await ExtAudioProxy.instance.wrap(url, e.source);
-          await _p.setSourceUrl(local).timeout(const Duration(seconds: 15),
-              onTimeout: () => throw 'quá 15 giây');
+          // Máy chủ sách nói mới đôi lúc trả byte đầu chậm (đo được tới ~11 giây),
+          // nên cho 30 giây trước khi chuyển sang cách tải cả file về máy.
+          await _p.setSourceUrl(local).timeout(const Duration(seconds: 30),
+              onTimeout: () => throw 'quá 30 giây');
           _via = 'cầu nối';
         } catch (direct) {
           // Phát trực tiếp lỗi: tải file về máy rồi phát từ bộ nhớ.
