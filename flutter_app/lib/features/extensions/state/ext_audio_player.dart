@@ -43,6 +43,9 @@ class ExtAudioPlayer extends ChangeNotifier {
   List<ExtChapter> chapters = const [];
   int index = 0;
   bool loading = false;
+  /// Bước đang chờ khi loading, kèm giờ bắt đầu để hiện số giây đã chờ.
+  String phase = '';
+  int phaseSince = 0;
   bool playing = false;
   String? error;
   Duration position = Duration.zero;
@@ -79,10 +82,12 @@ class ExtAudioPlayer extends ChangeNotifier {
     duration = Duration.zero;
     notifyListeners();
     try {
+      _setPhase('Đang lấy link âm thanh từ trang web…');
       final url = await _store
           .chapterAudioUrl(e, chapters[i])
           .timeout(const Duration(seconds: 40),
               onTimeout: () => throw 'Trang web trả link âm thanh quá chậm.');
+      _setPhase('Đã có link, đang mở file âm thanh…');
       await _p.stop();
       await _p.setSourceUrl(url).timeout(const Duration(seconds: 30),
           onTimeout: () => throw 'Không mở được file âm thanh (quá 30 giây): $url');
@@ -96,6 +101,12 @@ class ExtAudioPlayer extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  void _setPhase(String v) {
+    phase = v;
+    phaseSince = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
   }
 
   Future<void> toggle() async {

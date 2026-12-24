@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -99,9 +100,16 @@ class _ExtAudioScreenState extends State<ExtAudioScreen> {
                 ),
               const SizedBox(height: 6),
               if (mine && player.loading)
-                const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    child: LumiaDots())
+                Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Column(children: [
+                      const LumiaDots(),
+                      if (player.phase.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: _PhaseText(player.phase, player.phaseSince),
+                        ),
+                    ]))
               else ...[
                 Slider(
                   value: mine ? pos.toDouble() : 0,
@@ -184,5 +192,33 @@ class _ExtAudioScreenState extends State<ExtAudioScreen> {
         },
       ),
     );
+  }
+}
+
+/// Hiện bước đang chờ và số giây đã chờ.
+class _PhaseText extends StatefulWidget {
+  const _PhaseText(this.text, this.since);
+  final String text;
+  final int since;
+
+  @override
+  State<_PhaseText> createState() => _PhaseTextState();
+}
+
+class _PhaseTextState extends State<_PhaseText> {
+  late final Timer _t =
+      Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = (DateTime.now().millisecondsSinceEpoch - widget.since) ~/ 1000;
+    return Text('${widget.text} ${s}s',
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600));
   }
 }
