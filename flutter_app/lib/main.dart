@@ -467,13 +467,13 @@ class _BooknewHomeShellState extends State<BooknewHomeShell> {
                           listenable: ExtAudioPlayer.instance,
                           builder: (context, disc) => Column(
                             mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               // Chỉ hiện lúc sách nói Kho mở rộng đang phát;
                               // bấm là dừng hẳn và ẩn đi.
                               if (ExtAudioPlayer.instance.playing)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.only(bottom: 3),
                                   child: GestureDetector(
                                     onTap: ExtAudioPlayer.instance.stop,
                                     child: Container(
