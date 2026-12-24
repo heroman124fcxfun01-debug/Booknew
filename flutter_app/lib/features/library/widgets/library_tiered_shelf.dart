@@ -137,11 +137,14 @@ class LibraryTieredShelf extends StatelessWidget {
   }
 
   Widget _flatStack(List<LibraryBook> group) {
+    // Cuốn đầu danh sách nằm trên cùng; mỗi cuốn dưới bị cuốn trên đổ bóng.
+    final order = group.reversed.toList();
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final b in group.reversed)
+        for (var i = 0; i < order.length; i++)
           Builder(builder: (ctx) {
+            final b = order[i];
             final h = _h(b.id);
             final pal = _palettes[h % _palettes.length];
             final c1 = _spineColor(b, pal);
@@ -152,7 +155,17 @@ class LibraryTieredShelf extends StatelessWidget {
               onLongPress: () => onMenu(b),
               child: Transform.translate(
                 offset: Offset(((h % 9) - 4).toDouble(), 0),
-                child: _flatBook(b, c1, 84.0 + (h % 26), 26.0 + (h % 9), selected),
+                child: _flatBook(
+                  b,
+                  c1,
+                  84.0 + (h % 26),
+                  26.0 + (h % 9),
+                  selected,
+                  // Sách xếp chồng quay gáy bên trái hoặc bên phải cho tự nhiên.
+                  flip: ((h >> 5) & 1) == 1,
+                  shadeTop: i > 0,
+                  seed: h >> 3,
+                ),
               ),
             );
           }),
@@ -160,134 +173,53 @@ class LibraryTieredShelf extends StatelessWidget {
     );
   }
 
-  /// Cuốn sách nằm ngang: gáy tròn bên trái có vạch vàng và nhãn tên, bên phải
-  /// là khối trang giấy, trên dưới có hai mép bìa.
+  /// Cuốn sách nằm ngang nhìn chếch ở góc: một bên là gáy (gân vàng, nhãn
+  /// tên), bên kia là đầu sách với hai tấm bìa kẹp khối giấy có vạch trang.
   Widget _flatBook(
-      LibraryBook b, Color c1, double w, double h, bool selected) {
-    final dark = Color.lerp(c1, Colors.black, 0.45)!;
-    final edge = selected
-        ? const Color(0xFFFFC53D)
-        : Colors.black.withValues(alpha: 0.6);
-    const goldLine = SizedBox(
-        width: 1.4,
-        height: double.infinity,
-        child: ColoredBox(color: Color(0xCCE0B96A)));
-    final spineW = w * 0.5;
-    return Container(
+      LibraryBook b, Color c1, double w, double h, bool selected,
+      {required bool flip, required bool shadeTop, required int seed}) {
+    final sw = w * _FlatBookPainter.spineFrac;
+    return SizedBox(
       width: w,
       height: h,
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.horizontal(
-            left: Radius.circular(6), right: Radius.circular(2)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x66000000), blurRadius: 3, offset: Offset(1, 2)),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _FlatBookPainter(
+                color: c1,
+                flip: flip,
+                shadeTop: shadeTop,
+                selected: selected,
+                seed: seed,
+              ),
+            ),
+          ),
+          // Tên sách nằm trong nhãn trên gáy (nhãn do bộ vẽ tạo ra).
+          Positioned(
+            left: flip ? w - sw + 10.5 : 10.5,
+            top: 3.6,
+            width: sw - 21,
+            height: h - 7.2,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  b.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.0),
+                ),
+              ),
+            ),
+          ),
         ],
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: const BorderRadius.horizontal(
-            left: Radius.circular(6), right: Radius.circular(2)),
-        border: Border.all(color: edge, width: selected ? 2 : 1),
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.horizontal(
-            left: Radius.circular(6), right: Radius.circular(2)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const CustomPaint(painter: _FlatPagesPainter()),
-            // Hai mép bìa trên và dưới.
-            Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 5,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [c1, dark])))),
-            Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 5,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [dark, dark])))),
-            // Gáy sách.
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: spineW,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color.lerp(c1, Colors.white, 0.12)!, c1, dark],
-                    stops: const [0, 0.35, 1],
-                  ),
-                  border: const Border(
-                      right: BorderSide(color: Color(0x88000000), width: 1)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(5, 2, 3, 2),
-                  child: Row(
-                    children: [
-                      goldLine,
-                      const SizedBox(width: 2),
-                      goldLine,
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.26),
-                            borderRadius: BorderRadius.circular(2),
-                            border: Border.all(
-                                color: const Color(0x99E0B96A), width: 0.8),
-                          ),
-                          child: Center(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 3),
-                              child: Text(
-                                b.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    height: 1.0),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      goldLine,
-                      const SizedBox(width: 2),
-                      goldLine,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // Ánh sáng tròn trên toàn cuốn.
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x33000000)],
-                    stops: [0, 0.4, 1],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -741,28 +673,263 @@ class _PagesPainter extends CustomPainter {
   bool shouldRepaint(_PagesPainter o) => false;
 }
 
-/// Khối trang giấy nhìn từ cạnh: nền kem và các vạch ngang mảnh.
-class _FlatPagesPainter extends CustomPainter {
-  const _FlatPagesPainter();
+/// Vẽ cuốn sách nằm ngang nhìn chếch ở góc (không gồm chữ):
+/// gáy bìa vải có gân vàng và nhãn; đầu sách có tấm bìa trên và dưới kẹp khối
+/// giấy với các vạch trang, bìa nhô ra hơn giấy một chút ở mép ngoài.
+class _FlatBookPainter extends CustomPainter {
+  const _FlatBookPainter({
+    required this.color,
+    required this.flip,
+    required this.shadeTop,
+    required this.selected,
+    required this.seed,
+  });
+
+  final Color color;
+
+  /// true: gáy ở bên phải (vẽ phản chiếu).
+  final bool flip;
+
+  /// true: có cuốn khác nằm ngay trên, đổ bóng xuống bìa trên.
+  final bool shadeTop;
+  final bool selected;
+  final int seed;
+
+  /// Phần chiều ngang dành cho gáy.
+  static const spineFrac = 0.56;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final sw = w * spineFrac;
+    final bt = math.max(3.8, h * 0.16); // độ dày tấm bìa
+    final light = Color.lerp(color, Colors.white, 0.22)!;
+    final dark = Color.lerp(color, Colors.black, 0.45)!;
+    final deep = Color.lerp(color, Colors.black, 0.62)!;
+    const down = Alignment.topCenter;
+    const up = Alignment.bottomCenter;
+
+    canvas.save();
+    if (flip) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    final body = RRect.fromRectAndCorners(
+      Rect.fromLTWH(0, 0, w, h),
+      topLeft: const Radius.circular(5),
+      bottomLeft: const Radius.circular(5),
+      topRight: const Radius.circular(2),
+      bottomRight: const Radius.circular(2),
+    );
+
+    // Bóng đổ xuống kệ.
+    canvas.drawRRect(
+      body.shift(const Offset(0.5, 1.8)),
+      Paint()
+        ..color = const Color(0x59000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8),
+    );
+
+    canvas.save();
+    canvas.clipRRect(body);
+
+    // Nền tối giữa hai tấm bìa.
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = deep);
     canvas.drawRect(
-        Offset.zero & size,
+        Rect.fromLTWH(w - 1.8, bt, 1.8, h - 2 * bt),
+        Paint()..color = Color.lerp(color, Colors.black, 0.5)!);
+
+    // Khối giấy: nền kem, vạch trang mảnh, bóng của bìa trên và của gáy.
+    final pages = Rect.fromLTRB(sw + 1.0, bt, w - 1.8, h - bt);
+    canvas.drawRect(
+      pages,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: down,
+          end: up,
+          colors: [
+            Color(0xFFE9DCBE),
+            Color(0xFFFAF2DB),
+            Color(0xFFF3E8CC),
+            Color(0xFFDCCBA4),
+          ],
+          stops: [0, 0.18, 0.7, 1],
+        ).createShader(pages),
+    );
+    final rnd = math.Random(seed);
+    final line = Paint()..strokeWidth = 0.45;
+    for (var y = pages.top + 1.0;
+        y < pages.bottom - 0.4;
+        y += 1.2 + 0.25 * rnd.nextDouble()) {
+      line.color =
+          Color.fromRGBO(107, 84, 51, 0.10 + 0.14 * rnd.nextDouble());
+      canvas.drawLine(Offset(pages.left, y), Offset(pages.right, y), line);
+    }
+    final topShadow = Rect.fromLTWH(pages.left, pages.top, pages.width, 3.2);
+    canvas.drawRect(
+      topShadow,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: down,
+          end: up,
+          colors: [Color(0x61000000), Color(0x00000000)],
+        ).createShader(topShadow),
+    );
+    final joint = Rect.fromLTWH(pages.left, pages.top, 6, pages.height);
+    canvas.drawRect(
+      joint,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0x4D000000), Color(0x00000000)],
+        ).createShader(joint),
+    );
+    final tip = Rect.fromLTRB(pages.right - 3, pages.top, pages.right, pages.bottom);
+    canvas.drawRect(
+      tip,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0x00000000), Color(0x384D331A)],
+        ).createShader(tip),
+    );
+
+    // Tấm bìa trên (đón sáng từ đèn) và bìa dưới (tối hơn).
+    final topBoard = Rect.fromLTWH(sw, 0, w - sw, bt);
+    canvas.drawRect(
+      topBoard,
+      Paint()
+        ..shader = LinearGradient(
+          begin: down,
+          end: up,
+          colors: [light, color, dark],
+          stops: const [0, 0.35, 1],
+        ).createShader(topBoard),
+    );
+    final bottomBoard = Rect.fromLTWH(sw, h - bt, w - sw, bt);
+    canvas.drawRect(
+      bottomBoard,
+      Paint()
+        ..shader = LinearGradient(
+          begin: down,
+          end: up,
+          colors: [dark, deep],
+        ).createShader(bottomBoard),
+    );
+    final seam = Paint()
+      ..color = const Color(0x8C000000)
+      ..strokeWidth = 0.6;
+    canvas.drawLine(Offset(sw, bt), Offset(w, bt), seam);
+    canvas.drawLine(Offset(sw, h - bt), Offset(w, h - bt), seam);
+    canvas.drawLine(
+        Offset(sw, 0.6),
+        Offset(w, 0.6),
+        Paint()
+          ..color = const Color(0x61FFFFFF)
+          ..strokeWidth = 0.7);
+
+    // Gáy: bìa vải bo tròn, sáng ở trên, tối dần xuống dưới.
+    final spine = Rect.fromLTWH(0, 0, sw, h);
+    canvas.drawRect(
+      spine,
+      Paint()
+        ..shader = LinearGradient(
+          begin: down,
+          end: up,
+          colors: [
+            Color.lerp(color, Colors.black, 0.25)!,
+            light,
+            color,
+            dark,
+            deep,
+          ],
+          stops: const [0, 0.2, 0.5, 0.85, 1],
+        ).createShader(spine),
+    );
+    final cloth = Paint()..strokeWidth = 0.4;
+    final rnd2 = math.Random(seed + 7);
+    for (var y = 1.0; y < h; y += 1.6) {
+      cloth.color =
+          Color.fromRGBO(255, 255, 255, 0.035 + 0.03 * rnd2.nextDouble());
+      canvas.drawLine(Offset(0, y), Offset(sw, y), cloth);
+    }
+    // Gân gáy mạ vàng ở hai đầu.
+    final gold = Paint()
+      ..strokeWidth = 0.9
+      ..color = const Color(0xD9E0B86B);
+    final goldShadow = Paint()
+      ..strokeWidth = 0.9
+      ..color = const Color(0x59000000);
+    for (final gx in [4.4, 7.2, sw - 7.2, sw - 4.4]) {
+      canvas.drawLine(Offset(gx + 0.9, 1.2), Offset(gx + 0.9, h - 1.2), goldShadow);
+      canvas.drawLine(Offset(gx, 1.2), Offset(gx, h - 1.2), gold);
+    }
+    // Nhãn dán tên sách.
+    final label = RRect.fromLTRBR(
+        10.5, 3.6, sw - 10.5, h - 3.6, const Radius.circular(2));
+    canvas.drawRRect(label, Paint()..color = const Color(0x4D000000));
+    canvas.drawRRect(
+        label,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6
+          ..color = const Color(0x99E0B86B));
+
+    // Cạnh góc giữa gáy và đầu sách.
+    canvas.drawLine(
+        Offset(sw, 0),
+        Offset(sw, h),
+        Paint()
+          ..color = const Color(0x80000000)
+          ..strokeWidth = 0.9);
+    canvas.drawLine(
+        Offset(sw + 0.9, bt),
+        Offset(sw + 0.9, h - bt),
+        Paint()
+          ..color = const Color(0x29FFFFFF)
+          ..strokeWidth = 0.6);
+
+    // Cuốn nằm trên đổ bóng xuống mép trên cuốn này.
+    if (shadeTop) {
+      final r = Rect.fromLTWH(0, 0, w, 4);
+      canvas.drawRect(
+        r,
         Paint()
           ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFBF4E2), Color(0xFFE2D6B8)],
-          ).createShader(Offset.zero & size));
-    final line = Paint()
-      ..color = const Color(0x558C7A60)
-      ..strokeWidth = 0.5;
-    for (var y = 4.0; y < size.height - 3; y += 1.7) {
-      canvas.drawLine(Offset(size.width * 0.55, y), Offset(size.width, y), line);
+            begin: down,
+            end: up,
+            colors: [Color(0x66000000), Color(0x00000000)],
+          ).createShader(r),
+      );
     }
+    // Ánh sáng tròn trên toàn cuốn.
+    final all = Rect.fromLTWH(0, 0, w, h);
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: down,
+          end: up,
+          colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x2E000000)],
+          stops: [0, 0.4, 1],
+        ).createShader(all),
+    );
+    canvas.restore();
+
+    // Viền ngoài (vàng khi đang chọn).
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = selected ? 2 : 0.9
+        ..color = selected ? const Color(0xFFFFC53D) : const Color(0x9E000000),
+    );
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_FlatPagesPainter o) => false;
+  bool shouldRepaint(_FlatBookPainter o) =>
+      o.color != color ||
+      o.flip != flip ||
+      o.shadeTop != shadeTop ||
+      o.selected != selected ||
+      o.seed != seed;
 }
