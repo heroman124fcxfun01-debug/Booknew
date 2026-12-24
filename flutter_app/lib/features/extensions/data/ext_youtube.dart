@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -108,45 +109,341 @@ class ExtYoutube {
   }
 
   Future<Map<String, dynamic>> _detail(String url) async {
-    if (url.contains('/playlist')) {
-      final p = await _yt.playlists.get(PlaylistId(url));
+    // Thiếu thông tin phụ (tên, ảnh, mô tả) không được làm hỏng cả mục lục:
+    // lỗi thì trả bản tối thiểu, app giữ tên và ảnh từ kết quả tìm kiếm.
+    final base = <String, dynamic>{'url': url, 'type': 'audio'};
+    try {
+      if (url.contains('/playlist')) {
+        final p = await _yt.playlists
+            .get(PlaylistId(url))
+            .timeout(const Duration(seconds: 20));
+        return {
+          ...base,
+          'name': p.title,
+          'author': p.author,
+          'cover': p.thumbnails.highResUrl,
+          'description': p.description,
+        };
+      }
+      final v = await _yt.videos
+          .get(VideoId(url))
+          .timeout(const Duration(seconds: 20));
       return {
-        'name': p.title,
-        'author': p.author,
-        'cover': p.thumbnails.highResUrl,
-        'description': p.description,
-        'url': url,
-        'type': 'audio',
+        ...base,
+        'name': v.title,
+        'author': v.author,
+        'cover': v.thumbnails.highResUrl,
+        'description': v.description,
       };
+    } catch (_) {
+      return base;
     }
-    final v = await _yt.videos.get(VideoId(url));
-    return {
-      'name': v.title,
-      'author': v.author,
-      'cover': v.thumbnails.highResUrl,
-      'description': v.description,
-      'url': url,
-      'type': 'audio',
-    };
   }
 
   Future<List<Map<String, dynamic>>> _toc(String url) async {
-    if (url.contains('/playlist')) {
-      final vids =
-          await _yt.playlists.getVideos(PlaylistId(url)).take(500).toList();
-      return [
-        for (final v in vids)
-          {
-            'name': v.title,
-            'url': 'https://www.youtube.com/watch?v=${v.id.value}',
-            'description': _fmt(v.duration),
-          },
-      ];
+    if (url.contains('/playlist')) return _playlistToc(url);
+    var name = 'Phát video';
+    var dur = '';
+    try {
+      final v = await _yt.videos
+          .get(VideoId(url))
+          .timeout(const Duration(seconds: 20));
+      name = v.title;
+      dur = _fmt(v.duration);
+    } catch (_) {
+      // Không lấy được tên thì vẫn cho phát: trình phát YouTube tự xử lý.
     }
-    final v = await _yt.videos.get(VideoId(url));
     return [
-      {'name': v.title, 'url': url, 'description': _fmt(v.duration)},
+      {'name': name, 'url': url, 'description': dur},
     ];
+  }
+
+  // ------------------------------------------------------------- playlist
+
+  /// Danh sách video của playlist. Từ tháng 6/2026 YouTube đổi cách trả dữ liệu
+  /// playlist nên thư viện có thể trả rỗng mà không báo lỗi: khi đó tự đọc trang
+  /// playlist của YouTube (hiểu cả kiểu cũ lẫn kiểu mới).
+  Future<List<Map<String, dynamic>>> _playlistToc(String url) async {
+    var libWhy = '';
+    try {
+      final vids = await _yt.playlists
+          .getVideos(PlaylistId(url))
+          .take(500)
+          .toList()
+          .timeout(const Duration(seconds: 30));
+      if (vids.isNotEmpty) {
+        return [
+          for (final v in vids)
+            {
+              'name': v.title,
+              'url': 'https://www.youtube.com/watch?v=${v.id.value}',
+              'description': _fmt(v.duration),
+            },
+        ];
+      }
+      libWhy = 'trả rỗng';
+    } catch (e) {
+      libWhy = _short(e);
+    }
+    try {
+      final list = await _playlistFromWeb(url);
+      if (list.isNotEmpty) return list;
+      throw 'không thấy video nào';
+    } catch (e) {
+      throw 'Không lấy được danh sách video của playlist '
+          '(thư viện: $libWhy; đọc trang: ${_short(e)}).';
+    }
+  }
+
+  static const _webUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  static const _webKey = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+  static const _webVer = '2.20260601.00.00';
+  static const _webHeaders = <String, String>{
+    'User-Agent': _webUa,
+    'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8',
+    // Bỏ qua trang "đồng ý cookie" của YouTube (khu vực châu Âu).
+    'Cookie': 'SOCS=CAI; CONSENT=YES+1',
+  };
+
+  /// Đọc playlist thẳng từ YouTube: trang web trước, không được thì gọi dữ liệu
+  /// (browse), rồi lật tiếp các trang sau bằng mã trang kế.
+  Future<List<Map<String, dynamic>>> _playlistFromWeb(String url) async {
+    final id = _listId(url);
+    if (id == null) throw 'link không có mã danh sách phát';
+    final out = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    var key = _webKey;
+    var ver = _webVer;
+    String? token;
+    String? pageWhy;
+    try {
+      final res = await http
+          .get(Uri.parse('https://www.youtube.com/playlist?list=$id&hl=vi'),
+              headers: _webHeaders)
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200) throw 'HTTP ${res.statusCode}';
+      final html = utf8.decode(res.bodyBytes, allowMalformed: true);
+      key = RegExp(r'"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"')
+              .firstMatch(html)
+              ?.group(1) ??
+          key;
+      ver = RegExp(r'"INNERTUBE_CLIENT_VERSION"\s*:\s*"([\d.]+)"')
+              .firstMatch(html)
+              ?.group(1) ??
+          ver;
+      final data = jsonAfter(html, 'ytInitialData');
+      if (data == null) throw 'trang không có dữ liệu';
+      token = collectPlaylist(data, out, seen);
+    } catch (e) {
+      pageWhy = _short(e);
+    }
+    if (out.isEmpty) {
+      try {
+        final j = await _browse(key, ver, {'browseId': 'VL$id'});
+        token = collectPlaylist(j, out, seen) ?? token;
+      } catch (e) {
+        throw 'trang: ${pageWhy ?? 'không có video'}; api: ${_short(e)}';
+      }
+    }
+    for (var page = 0; token != null && page < 8; page++) {
+      final before = out.length;
+      final old = token;
+      try {
+        final j = await _browse(key, ver, {'continuation': token});
+        token = collectPlaylist(j, out, seen);
+      } catch (_) {
+        break; // Giữ phần đã lấy được.
+      }
+      // Không thêm được video nào mà mã trang cũng không đổi thì dừng, khỏi lặp.
+      if (out.length == before && token == old) break;
+    }
+    return out;
+  }
+
+  Future<Object?> _browse(
+      String key, String ver, Map<String, Object?> extra) async {
+    final r = await http
+        .post(
+          Uri.parse(
+              'https://www.youtube.com/youtubei/v1/browse?key=$key&prettyPrint=false'),
+          headers: {
+            ..._webHeaders,
+            'Content-Type': 'application/json',
+            'Origin': 'https://www.youtube.com',
+            'X-Youtube-Client-Name': '1',
+            'X-Youtube-Client-Version': ver,
+          },
+          body: jsonEncode({
+            'context': {
+              'client': {
+                'clientName': 'WEB',
+                'clientVersion': ver,
+                'hl': 'vi',
+                'gl': 'VN',
+              },
+            },
+            ...extra,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    if (r.statusCode != 200) throw 'HTTP ${r.statusCode}';
+    return jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+  }
+
+  /// Mã danh sách phát lấy thẳng từ link (thư viện hay từ chối mã có tiền tố lạ).
+  static String? _listId(String url) {
+    final m = RegExp(r'[?&]list=([\w-]+)').firstMatch(url);
+    if (m != null) return m.group(1);
+    return RegExp(r'^[\w-]{10,}$').hasMatch(url) ? url : null;
+  }
+
+  /// Đối tượng JSON đứng sau `name = ` trong mã trang (ví dụ `ytInitialData`).
+  static Object? jsonAfter(String html, String name) {
+    final m = RegExp(name + r'["\]\s]*=\s*\{').firstMatch(html);
+    if (m == null) return null;
+    final start = m.end - 1;
+    var depth = 0;
+    var inStr = false;
+    var esc = false;
+    for (var i = start; i < html.length; i++) {
+      final c = html.codeUnitAt(i);
+      if (inStr) {
+        if (esc) {
+          esc = false;
+        } else if (c == 0x5C) {
+          esc = true;
+        } else if (c == 0x22) {
+          inStr = false;
+        }
+      } else if (c == 0x22) {
+        inStr = true;
+      } else if (c == 0x7B) {
+        depth++;
+      } else if (c == 0x7D) {
+        depth--;
+        if (depth == 0) return jsonDecode(html.substring(start, i + 1));
+      }
+    }
+    return null;
+  }
+
+  /// Gom video trong dữ liệu playlist của YouTube vào [out] (kiểu cũ
+  /// `playlistVideoRenderer` và kiểu mới `lockupViewModel`) và trả mã trang kế
+  /// tiếp nếu có (nằm trong `continuationItemRenderer` / `continuationItemViewModel`).
+  static String? collectPlaylist(
+      Object? root, List<Map<String, dynamic>> out, Set<String> seen) {
+    String? next;
+    void walk(Object? x) {
+      if (x is List) {
+        for (final e in x) {
+          walk(e);
+        }
+      } else if (x is Map) {
+        final old = x['playlistVideoRenderer'];
+        if (old is Map) {
+          _addOld(old, out, seen);
+          return;
+        }
+        final lock = x['lockupViewModel'];
+        if (lock is Map) {
+          _addLockup(lock, out, seen);
+          return;
+        }
+        for (final e in x.entries) {
+          if (e.key == 'continuationItemRenderer' ||
+              e.key == 'continuationItemViewModel') {
+            next = _token(e.value) ?? next;
+          } else {
+            walk(e.value);
+          }
+        }
+      }
+    }
+
+    // Trang đầu: chỉ đọc cột chính (bỏ cột bên) để khỏi lẫn video gợi ý.
+    Object? main;
+    if (root is Map) {
+      final c = root['contents'];
+      final two = c is Map ? c['twoColumnBrowseResultsRenderer'] : null;
+      main = two is Map ? two['tabs'] : null;
+    }
+    final before = out.length;
+    walk(main ?? root);
+    if (main != null && out.length == before) walk(root);
+    return next;
+  }
+
+  static void _addOld(Map pv, List<Map<String, dynamic>> out, Set<String> seen) {
+    final id = pv['videoId'];
+    if (id is! String || pv['isPlayable'] == false) return;
+    final secs = int.tryParse('${pv['lengthSeconds'] ?? ''}');
+    _push(out, seen, id, _text(pv['title']),
+        secs == null ? _text(pv['lengthText']) : _fmt(Duration(seconds: secs)));
+  }
+
+  static void _addLockup(
+      Map lock, List<Map<String, dynamic>> out, Set<String> seen) {
+    final id = lock['contentId'];
+    if (id is! String) return;
+    final meta = lock['metadata'];
+    final lm = meta is Map ? meta['lockupMetadataViewModel'] : null;
+    final t = lm is Map ? lm['title'] : null;
+    final title = t is Map ? '${t['content'] ?? ''}'.trim() : '';
+    _push(out, seen, id, title, _findTime(lock['contentImage']));
+  }
+
+  static void _push(List<Map<String, dynamic>> out, Set<String> seen, String id,
+      String title, String dur) {
+    if (id.length != 11 || !seen.add(id)) return;
+    // "[Video riêng tư]", "[Private video]"…: video đã bị ẩn hoặc xóa, không phát được.
+    if (dur.isEmpty && RegExp(r'^\[[^\]]+\]$').hasMatch(title)) return;
+    out.add({
+      'name': title.isEmpty ? id : title,
+      'url': 'https://www.youtube.com/watch?v=$id',
+      'description': dur,
+    });
+  }
+
+  /// Chữ của một ô văn bản YouTube (`simpleText` hoặc ghép các `runs`).
+  static String _text(Object? t) {
+    if (t is Map) {
+      final s = t['simpleText'];
+      if (s is String) return s.trim();
+      final runs = t['runs'];
+      if (runs is List) {
+        return runs.map((r) => r is Map ? '${r['text'] ?? ''}' : '').join().trim();
+      }
+    }
+    return '';
+  }
+
+  static final _timeRe = RegExp(r'^\d{1,2}(:\d{2}){1,2}$');
+
+  /// Chuỗi thời lượng ("12:34", "1:02:03") nằm đâu đó trong [x]; không có thì "".
+  static String _findTime(Object? x) {
+    if (x is String) return _timeRe.hasMatch(x.trim()) ? x.trim() : '';
+    final children = x is Map ? x.values : (x is List ? x : const []);
+    for (final e in children) {
+      final t = _findTime(e);
+      if (t.isNotEmpty) return t;
+    }
+    return '';
+  }
+
+  /// Mã trang kế (`continuationCommand.token`) nằm đâu đó trong [x].
+  static String? _token(Object? x) {
+    if (x is Map) {
+      final c = x['continuationCommand'];
+      if (c is Map && c['token'] is String) return c['token'] as String;
+    }
+    final children = x is Map ? x.values : (x is List ? x : const []);
+    for (final e in children) {
+      final t = _token(e);
+      if (t != null) return t;
+    }
+    return null;
   }
 
   /// Các "máy khách" YouTube, hỏi song song, cái nào có link dùng được trước thì dùng.
@@ -228,7 +525,7 @@ class ExtYoutube {
     return out;
   }
 
-  String _fmt(Object? d) {
+  static String _fmt(Object? d) {
     if (d == null) return '';
     if (d is Duration) {
       String two(int n) => n.toString().padLeft(2, '0');
