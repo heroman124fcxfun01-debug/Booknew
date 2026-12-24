@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart' show Size;
@@ -28,6 +29,72 @@ class YtWebPlayer {
   // YouTube chỉ nhúng khi trang nhúng có nguồn (Referer) và nguồn đó không
   // được giả là youtube.com (lỗi 153 khi thiếu, 152 khi giả).
   static const _origin = 'https://com.booknew.booknew';
+
+  /// Chặn quảng cáo cho riêng người dùng (dùng cá nhân trên máy mình).
+  /// Chạy trong MỌI khung của trang, kể cả khung nhúng của YouTube:
+  /// 1) bỏ phần "adPlacements/playerAds/adSlots" khỏi dữ liệu trình phát,
+  /// 2) nếu vẫn lọt quảng cáo thì tua thẳng tới cuối và bấm "Bỏ qua",
+  /// 3) ẩn lớp quảng cáo phủ lên video.
+  static const _adScript = r'''
+(function(){
+  var h=location.hostname;
+  if(!/(^|\.)youtube(-nocookie)?\.com$/.test(h))return;
+  if(window.__bnAd)return;window.__bnAd=1;
+  var K=['adPlacements','playerAds','adSlots','adBreakHeartbeatParams','adBreakParams'];
+  function clean(o,d){
+    try{
+      if(!o||typeof o!=='object'||(d||0)>3)return o;
+      for(var i=0;i<K.length;i++){if(K[i] in o)delete o[K[i]];}
+      if(o.playerResponse)clean(o.playerResponse,(d||0)+1);
+    }catch(e){}
+    return o;
+  }
+  var jp=JSON.parse;
+  JSON.parse=function(){return clean(jp.apply(this,arguments),0);};
+  if(window.Response&&Response.prototype.json){
+    var rj=Response.prototype.json;
+    Response.prototype.json=function(){
+      return rj.apply(this,arguments).then(function(o){return clean(o,0);});
+    };
+  }
+  function tick(){
+    try{
+      var p=document.querySelector('.html5-video-player');
+      var v=document.querySelector('video');
+      var ad=p&&(p.classList.contains('ad-showing')||p.classList.contains('ad-interrupting'));
+      if(ad&&v&&isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;
+      var b=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');
+      if(b)b.click();
+      var c=document.querySelector('.ytp-ad-overlay-close-button');
+      if(c)c.click();
+    }catch(e){}
+  }
+  setInterval(tick,250);
+  try{
+    var st=document.createElement('style');
+    st.textContent='.video-ads,.ytp-ad-module,.ytp-ad-overlay-container,.ytp-ad-image-overlay,.ytp-ad-player-overlay{display:none!important}';
+    (document.head||document.documentElement).appendChild(st);
+  }catch(e){}
+})();
+''';
+
+  /// Chặn ở mức mạng các địa chỉ quảng cáo/theo dõi quảng cáo.
+  static final _blockers = <ContentBlocker>[
+    for (final f in const [
+      r'.*doubleclick\.net.*',
+      r'.*googlesyndication\.com.*',
+      r'.*googleadservices\.com.*',
+      r'.*youtube\.com/pagead/.*',
+      r'.*google\.com/pagead/.*',
+      r'.*youtube\.com/api/stats/ads.*',
+      r'.*youtube\.com/ptracking.*',
+      r'.*youtube\.com/get_midroll.*',
+    ])
+      ContentBlocker(
+        trigger: ContentBlockerTrigger(urlFilter: f),
+        action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+      ),
+  ];
 
   static const _html = '''
 <!doctype html><html><head><meta charset="utf-8">
@@ -110,10 +177,19 @@ setInterval(function(){
         data: _html,
         baseUrl: WebUri(_origin),
       ),
+      initialUserScripts: UnmodifiableListView<UserScript>([
+        UserScript(
+          source: _adScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+          allowedOriginRules: {'*'},
+        ),
+      ]),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
+        contentBlockers: _blockers,
       ),
       onWebViewCreated: (c) {
         _web = c;
