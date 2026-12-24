@@ -38,7 +38,9 @@ class ExtAudioProxy {
         ..headers['User-Agent'] = _agent
         ..headers['Accept'] = '*/*'
         ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
-      if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
+      if (referer.isNotEmpty && !Uri.parse(target).host.endsWith('googlevideo.com')) {
+        out.headers['Referer'] = '$referer/';
+      }
       final range = req.headers.value(HttpHeaders.rangeHeader);
       if (range != null) out.headers['Range'] = range;
       final res = await _client.send(out).timeout(const Duration(seconds: 25));

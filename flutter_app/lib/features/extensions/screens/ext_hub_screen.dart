@@ -854,10 +854,46 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
     );
   }
 
+  /// Tự đặt tên truyện trong tủ; để trống thì trả về tên gốc của trang.
+  Future<void> _renameStory(ExtItem i) async {
+    final ctl = TextEditingController(text: i.title);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đổi tên'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Tên truyện'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, ctl.text),
+              child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (name == null) return;
+    setState(() {
+      final t = name.trim();
+      if (t.isEmpty) {
+        i.titleLocked = false;
+      } else {
+        i.title = t;
+        i.titleLocked = true;
+      }
+    });
+    await store.saveShelf();
+  }
+
   List<NeoMenuItem> _storyMenu(ExtItem i) {
     final ext = store.extOf(i);
     return [
       NeoMenuItem('Mở truyện', Icons.menu_book_rounded, () => _openStory(i)),
+      NeoMenuItem('Đổi tên', Icons.edit_rounded, () => _renameStory(i)),
       NeoMenuItem(i.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
           i.favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, () {
         i.favorite = !i.favorite;

@@ -17,6 +17,7 @@ import '../../library/state/library_controller.dart';
 import '../../../core/services/background_keeper.dart';
 import '../../wde/data/wde_html_scraper.dart';
 import '../data/ext_health.dart';
+import '../data/ext_youtube.dart';
 
 /// Booknew không kèm sẵn kho nào: người dùng tự dán link kho được chia sẻ
 /// (Quản lý nguồn → Thêm nguồn từ link) hoặc tự tạo macro.
@@ -135,6 +136,7 @@ class ExtItem {
     this.openedAt = 0,
     this.linkLost = false,
     this.audioMs = 0,
+    this.titleLocked = false,
   });
 
   final String extId;
@@ -155,6 +157,9 @@ class ExtItem {
   /// Sách nói: vị trí đang nghe trong chương [chapterIndex], mili giây.
   int audioMs;
 
+  /// Người dùng tự đặt tên: lần lấy thông tin sau không ghi đè tên nữa.
+  bool titleLocked;
+
   String get key => '$extId|$url';
 
   Map<String, dynamic> toJson() => {
@@ -171,6 +176,7 @@ class ExtItem {
         'openedAt': openedAt,
         'linkLost': linkLost,
         'audioMs': audioMs,
+        'titleLocked': titleLocked,
       };
 
   factory ExtItem.fromJson(Map<String, dynamic> j) => ExtItem(
@@ -187,6 +193,7 @@ class ExtItem {
         openedAt: int.tryParse('${j['openedAt']}') ?? 0,
         linkLost: j['linkLost'] == true,
         audioMs: int.tryParse('${j['audioMs']}') ?? 0,
+        titleLocked: j['titleLocked'] == true,
       );
 }
 
@@ -363,6 +370,16 @@ class ExtStore extends ChangeNotifier {
         }
         installed.add(ExtInfo.fromJson(json));
       } catch (_) {}
+    }
+    // Nguồn YouTube có sẵn trong app: tạo thư mục + meta để dùng chung mọi chức năng.
+    if (!installed.any((e) => e.id == ExtYoutube.id)) {
+      final yt = ExtYoutube.info();
+      try {
+        final dir = Directory('${root.path}/${yt.id}');
+        await dir.create(recursive: true);
+        await File('${dir.path}/meta.json').writeAsString(jsonEncode(yt.toJson()));
+      } catch (_) {}
+      installed.add(yt);
     }
     installed.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final file = File('${root.path}/shelf.json');
@@ -1019,6 +1036,8 @@ class ExtStore extends ChangeNotifier {
   /// xếp hàng sẽ được bỏ qua thay vì chạy rồi mới tới lượt yêu cầu mới.
   Future<Map<String, dynamic>> _run(ExtInfo ext, String script, List<String> args,
       {bool Function()? stale}) {
+    // Nguồn có sẵn chạy bằng Dart, không xếp hàng sau các macro JavaScript.
+    if (ext.id == ExtYoutube.id) return ExtYoutube.instance.run(script, args);
     final next = _runQueue.then((_) async {
       if (stale?.call() == true) throw const ExtError('Đã bỏ qua.');
       final dir = '${(await _root()).path}/${ext.id}';
@@ -1167,7 +1186,7 @@ class ExtStore extends ChangeNotifier {
       return v.isEmpty ? old : v;
     }
 
-    item.title = pick('name', item.title);
+    if (!item.titleLocked) item.title = pick('name', item.title);
     item.author = pick('author', item.author);
     item.cover = joinExtUrl(pick('cover', item.cover), host);
     item.description = extParagraphs('${d['description'] ?? ''}').join('\n');
