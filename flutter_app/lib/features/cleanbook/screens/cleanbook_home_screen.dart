@@ -55,6 +55,7 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
   bool _pendingDialogVisible = false;
   bool _searchOpen = false;
   bool _optionsOpen = false;
+  bool _filesExpanded = false;
   final GlobalKey _optionsKey = GlobalKey();
 
   /// Chạm bất kỳ chỗ nào ngoài khối cài đặt làm sạch thì thu gọn lại.
@@ -625,6 +626,22 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                   ],
+                                  if (filteredFiles.length > 1) ...[
+                                    NeoCircleIconButton(
+                                      size: 34,
+                                      onTap: () => setState(
+                                          () => _filesExpanded = !_filesExpanded),
+                                      child: AnimatedRotation(
+                                        turns: _filesExpanded ? 0.5 : 0,
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        child: const Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 20),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   NeoCircleIconButton(
                                     size: 34,
                                     onTap: () => setState(() {
@@ -691,15 +708,28 @@ class _CleanbookHomeScreenState extends State<CleanbookHomeScreen> {
                               ),
                             )
                                 else
-                                  Column(
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: Alignment.topCenter,
+                                    child: Column(
                                     children: [
+                                      // Mặc định chỉ hiện file gần nhất; mũi tên
+                                      // mới xổ ra hết (đang tìm kiếm thì hiện hết).
                                       for (var idx = 0;
-                                          idx < filteredFiles.length;
+                                          idx <
+                                              ((_filesExpanded ||
+                                                      _historyQuery
+                                                          .trim()
+                                                          .isNotEmpty)
+                                                  ? filteredFiles.length
+                                                  : 1);
                                           idx++) ...[
                                         if (idx > 0) const SizedBox(height: 8),
                                         buildFileTile(idx),
                                       ],
                                     ],
+                                  ),
                                   ),
                               ],
                             ),
