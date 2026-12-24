@@ -13,7 +13,7 @@ const _sections = <({String title, List<String> lines, String code})>[
       'Bên trong gồm plugin.json, thư mục src/ chứa các tệp .js và icon.png '
           '(không bắt buộc). Nén cả thư mục cũng được.',
       'plugin.json bắt buộc có "name" và "source" (địa chỉ trang). "type" là '
-          'novel, chinese_novel hoặc comic; bỏ trống là novel.',
+          'novel, chinese_novel, comic hoặc audio (sách nói); bỏ trống là novel.',
       'Script bắt buộc: detail, toc, chap, và ít nhất một trong home, genre, '
           'search. page không bắt buộc.',
       'Mỗi tệp script có hàm execute(...) trả về Response.success(dữ liệu). '
@@ -41,7 +41,8 @@ const _sections = <({String title, List<String> lines, String code})>[
       'Script được home, genre gọi và search: [{name, link, cover, description}].',
       'detail: {name, author, cover, description}.',
       'toc: [{name, url}].',
-      'chap: truyện chữ trả HTML; truyện tranh trả danh sách link ảnh.',
+      'chap: truyện chữ trả HTML; truyện tranh trả danh sách link ảnh; sách nói '
+          'trả link âm thanh (mp3, m4a...).',
     ],
     code: '',
   ),
