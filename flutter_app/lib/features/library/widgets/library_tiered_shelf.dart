@@ -62,7 +62,7 @@ class LibraryTieredShelf extends StatelessWidget {
       recent ??= books.isEmpty ? null : books.first;
       final rest = [for (final b in books) if (b.id != recent?.id) b];
 
-      final faceH = tierH * 0.96;
+      final faceH = tierH * 0.78;
       final faceW = faceH * 50 / 72;
 
       // Chia sách vào từng tầng cho tới khi hết chỗ. Có cuốn đứng, cuốn nghiêng
