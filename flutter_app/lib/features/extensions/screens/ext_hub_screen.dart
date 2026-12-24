@@ -516,21 +516,27 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
 
   Widget _kindRow() => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (kind, label) in const [
-              ('', 'Tất cả'),
-              ('text', 'Truyện chữ'),
-              ('comic', 'Truyện tranh'),
-              ('audio', 'Sách nói'),
-            ])
-              ExtPill(
-                  label: label,
-                  selected: _kindFilter == kind,
-                  onTap: () => setState(() => _kindFilter = kind)),
-          ],
+        // Luôn một dòng: hẹp quá thì thu nhỏ vừa khít, không xuống dòng.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (kind, label) in const [
+                ('', 'Tất cả'),
+                ('text', 'Truyện chữ'),
+                ('comic', 'Truyện tranh'),
+                ('audio', 'Sách nói'),
+              ]) ...[
+                ExtPill(
+                    label: label,
+                    selected: _kindFilter == kind,
+                    onTap: () => setState(() => _kindFilter = kind)),
+                if (kind != 'audio') const SizedBox(width: 8),
+              ],
+            ],
+          ),
         ),
       );
 
