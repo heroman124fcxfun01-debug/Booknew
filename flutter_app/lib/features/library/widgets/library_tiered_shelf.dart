@@ -125,7 +125,7 @@ class LibraryTieredShelf extends StatelessWidget {
       final group = list.sublist(at, at + n);
       return _Item(n, 84.0 + (h % 30), (ctx) => _flatStack(group));
     }
-    final w = 22.0;
+    final w = 27.5;
     final height = tierH * (0.48 + (h % 40) * 0.012);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
