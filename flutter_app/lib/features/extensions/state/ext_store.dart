@@ -1037,7 +1037,14 @@ class ExtStore extends ChangeNotifier {
   Future<Map<String, dynamic>> _run(ExtInfo ext, String script, List<String> args,
       {bool Function()? stale}) {
     // Nguồn có sẵn chạy bằng Dart, không xếp hàng sau các macro JavaScript.
-    if (ext.id == ExtYoutube.id) return ExtYoutube.instance.run(script, args);
+    if (ext.id == ExtYoutube.id) {
+      // Giống macro thường: mã khác 0 là lỗi, không được coi nội dung lỗi là dữ liệu
+      // (trước đây thông báo lỗi bị lấy làm link âm thanh nên hiện "HTTP 404 youtube.com").
+      return ExtYoutube.instance.run(script, args).then((r) {
+        if (r['code'] != 0) throw ExtError('${r['data'] ?? 'YouTube báo lỗi.'}');
+        return r;
+      });
+    }
     final next = _runQueue.then((_) async {
       if (stale?.call() == true) throw const ExtError('Đã bỏ qua.');
       final dir = '${(await _root()).path}/${ext.id}';
