@@ -172,7 +172,7 @@ class LibraryTieredShelf extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 8,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                         height: 1.0),
@@ -269,7 +269,7 @@ class LibraryTieredShelf extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: w < 20 ? 9 : 10,
+                  fontSize: 8,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                   height: 1.0,
