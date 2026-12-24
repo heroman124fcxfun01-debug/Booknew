@@ -659,7 +659,13 @@ class ExtStore extends ChangeNotifier {
       {String referer = '', int limit = 6 * 1024 * 1024}) async {
     final uri = WdeHtmlScraper.validateSafePublicHttpUrl(url);
     final res = await _client
-        .get(uri, headers: referer.isEmpty ? null : {'Referer': '$referer/'})
+        .get(uri, headers: {
+          // Nhiều trang chặn ảnh khi không có User-Agent của trình duyệt.
+          'User-Agent':
+              'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          if (referer.isNotEmpty) 'Referer': '$referer/',
+        })
         .timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw ExtError('Tải lỗi (HTTP ${res.statusCode})');
     if (res.bodyBytes.length > limit) throw const ExtError('Tệp quá lớn.');
