@@ -825,8 +825,7 @@ class _ManualEditorScreenState extends State<ManualEditorScreen>
         title: _metadata.title,
         author: _metadata.author,
       );
-      await widget.cleanbookController
-          .applyCoverToLibraryBook(widget.libraryBookId!, _metadata);
+      // Giữ nguyên bìa sách ngoài Thư viện, không ghi đè theo bìa trong bản sửa.
       await widget.cleanbookController.discardDrafts(widget.libraryBookId!);
       _hasUnsavedChanges = false;
       widget.onLibraryBookUpdated?.call();
