@@ -47,8 +47,8 @@ class LibraryTieredShelf extends StatelessWidget {
       final totalH = box.hasBoundedHeight ? box.maxHeight : media.height * 0.7;
       final usable = math.max(240.0, totalH - _dockRoom - 8);
       final tierH = (usable - _tiers * _plank) / _tiers;
-      final width = box.maxWidth - 24;
-      final inner = width - 16;
+      final width = box.maxWidth;
+      final inner = width - 12;
 
       // Cuốn mới đọc gần nhất (nếu chưa đọc cuốn nào thì lấy cuốn đầu danh sách).
       LibraryBook? recent;
@@ -65,32 +65,33 @@ class LibraryTieredShelf extends StatelessWidget {
       final faceH = tierH * 0.93;
       final faceW = faceH * 50 / 72;
 
-      // Chia sách vào từng tầng cho tới khi hết chỗ.
-      final tiers = <List<LibraryBook>>[for (var i = 0; i < _tiers; i++) []];
+      // Chia sách vào từng tầng cho tới khi hết chỗ. Có cuốn đứng, cuốn nghiêng
+      // tựa vào cuốn bên cạnh, và chồng sách nằm ngang.
+      final tiers = <List<_Item>>[for (var i = 0; i < _tiers; i++) []];
       var next = 0;
       for (var t = 0; t < _tiers; t++) {
         var room = inner - (t == 0 && recent != null ? faceW + 10 : 0);
         while (next < rest.length) {
-          final w = _spineW(rest[next]) + 2;
-          if (w > room) break;
-          room -= w;
-          tiers[t].add(rest[next]);
-          next++;
+          final item = _makeItem(rest, next, tierH);
+          if (item.width > room) break;
+          room -= item.width;
+          tiers[t].add(item);
+          next += item.count;
         }
       }
 
       return Padding(
-        padding: EdgeInsets.fromLTRB(12, 4, 12, box.hasBoundedHeight ? _dockRoom : 0),
+        padding: EdgeInsets.fromLTRB(0, 4, 0, box.hasBoundedHeight ? _dockRoom : 0),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF1F1109), width: 2.5),
-            gradient: const LinearGradient(
+            border: const Border.symmetric(
+                horizontal: BorderSide(color: Color(0xFF1F1109), width: 2.5)),
+            gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [Color(0xFF6B4423), Color(0xFF4A2C14)],
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
                   color: Color(0x66000000),
                   blurRadius: 8,
@@ -98,7 +99,7 @@ class LibraryTieredShelf extends StatelessWidget {
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
             child: Column(
               children: [
                 for (var t = 0; t < _tiers; t++)
@@ -112,9 +113,84 @@ class LibraryTieredShelf extends StatelessWidget {
     });
   }
 
-  double _spineW(LibraryBook b) => 20.0 + (_h(b.id) % 12);
+  /// Dựng một mục trên tầng: cuốn đứng, cuốn nghiêng hoặc chồng sách nằm.
+  _Item _makeItem(List<LibraryBook> list, int at, double tierH) {
+    final b = list[at];
+    final h = _h(b.id);
+    final left = list.length - at;
+    if (h % 8 == 0 && left >= 2) {
+      final n = (h % 16 == 0 && left >= 3) ? 3 : 2;
+      final group = list.sublist(at, at + n);
+      return _Item(n, 70.0 + (h % 26), (ctx) => _flatStack(group));
+    }
+    final w = 13.0 + (h % 29);
+    final height = tierH * (0.5 + (h % 45) / 100);
+    if (h % 6 == 1 && left >= 2) {
+      const lean = 0.17;
+      final extra = height * 0.17;
+      return _Item(1, w + extra,
+          (ctx) => _spine(ctx, b, w, height, lean: lean));
+    }
+    return _Item(1, w + 2, (ctx) => _spine(ctx, b, w, height));
+  }
 
-  Widget _tier(BuildContext context, double tierH, List<LibraryBook> list,
+  Widget _flatStack(List<LibraryBook> group) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final b in group.reversed)
+          Builder(builder: (ctx) {
+            final h = _h(b.id);
+            final pal = _palettes[h % _palettes.length];
+            final c1 = _spineColor(b, pal);
+            final selected =
+                selectedBookIds.contains(b.id) || b.id == highlightedBookId;
+            return GestureDetector(
+              onTap: () => onTapBook(b),
+              onLongPress: () => onMenu(b),
+              child: Transform.translate(
+                offset: Offset(((h % 9) - 4).toDouble(), 0),
+                child: Container(
+                  width: 62.0 + (h % 22),
+                  height: 13.0 + (h % 8),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(2),
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [c1, Color.lerp(c1, Colors.black, 0.4)!]),
+                    border: Border.all(
+                        color: selected
+                            ? const Color(0xFFFFC53D)
+                            : Colors.black.withValues(alpha: 0.55),
+                        width: selected ? 2 : 1),
+                  ),
+                  child: Text(
+                    b.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.0),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Color _spineColor(LibraryBook b, List<Color> pal) {
+    final accent = b.coverAccentArgb == null ? null : Color(b.coverAccentArgb!);
+    return accent != null && accent.computeLuminance() < 0.7 ? accent : pal[0];
+  }
+
+  Widget _tier(BuildContext context, double tierH, List<_Item> list,
       LibraryBook? face, double faceW, double faceH) {
     return Column(
       children: [
@@ -140,10 +216,7 @@ class LibraryTieredShelf extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final b in list) ...[
-                    _spine(context, b, tierH),
-                    const SizedBox(width: 2),
-                  ],
+                  for (final it in list) it.build(context),
                   const Spacer(),
                   if (face != null) _face(face, faceW, faceH),
                 ],
@@ -171,54 +244,63 @@ class LibraryTieredShelf extends StatelessWidget {
     );
   }
 
-  Widget _spine(BuildContext context, LibraryBook b, double tierH) {
+  Widget _spine(BuildContext context, LibraryBook b, double w, double height,
+      {double lean = 0}) {
     final h = _h(b.id);
     final pal = _palettes[h % _palettes.length];
-    final accent = b.coverAccentArgb == null ? null : Color(b.coverAccentArgb!);
-    final c1 = accent != null && accent.computeLuminance() < 0.7 ? accent : pal[0];
+    final c1 = _spineColor(b, pal);
     final c2 = Color.lerp(c1, Colors.black, 0.4)!;
-    final height = tierH * (0.74 + (h % 18) / 100);
     final selected = selectedBookIds.contains(b.id) || b.id == highlightedBookId;
-    return GestureDetector(
-      onTap: () => onTapBook(b),
-      onLongPress: () => onMenu(b),
-      child: Container(
-        width: _spineW(b),
-        height: height,
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
-          gradient: LinearGradient(colors: [c1, c2]),
-          border: Border.all(
-              color: selected
-                  ? const Color(0xFFFFC53D)
-                  : Colors.black.withValues(alpha: 0.55),
-              width: selected ? 2 : 1),
-        ),
-        child: Column(
-          children: [
-            Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
-            const SizedBox(height: 4),
-            Expanded(
-              child: RotatedBox(
-                quarterTurns: 1,
-                child: Text(
-                  b.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    height: 1.0,
-                  ),
+    Widget book = Container(
+      width: w,
+      height: height,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+        gradient: LinearGradient(colors: [c1, c2]),
+        border: Border.all(
+            color: selected
+                ? const Color(0xFFFFC53D)
+                : Colors.black.withValues(alpha: 0.55),
+            width: selected ? 2 : 1),
+      ),
+      child: Column(
+        children: [
+          Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
+          const SizedBox(height: 4),
+          Expanded(
+            child: RotatedBox(
+              quarterTurns: 1,
+              child: Text(
+                b.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: w < 20 ? 9 : 10,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.0,
                 ),
               ),
             ),
-            const SizedBox(height: 4),
-            Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
-          ],
-        ),
+          ),
+          const SizedBox(height: 4),
+          Container(height: 2, color: Colors.white.withValues(alpha: 0.35)),
+        ],
+      ),
+    );
+    if (lean != 0) {
+      // Nghiêng quanh góc dưới-trái, đầu sách tựa vào cuốn bên cạnh.
+      book = Transform.rotate(
+          angle: lean, alignment: Alignment.bottomLeft, child: book);
+    }
+    return GestureDetector(
+      onTap: () => onTapBook(b),
+      onLongPress: () => onMenu(b),
+      child: SizedBox(
+        width: lean != 0 ? w + height * lean : w + 2,
+        height: height,
+        child: Align(alignment: Alignment.bottomLeft, child: book),
       ),
     );
   }
@@ -253,4 +335,12 @@ class LibraryTieredShelf extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Một mục trên tầng kệ: [count] cuốn, chiếm [width] bề ngang.
+class _Item {
+  _Item(this.count, this.width, this.build);
+  final int count;
+  final double width;
+  final Widget Function(BuildContext) build;
 }
