@@ -30,6 +30,27 @@ class YtWebPlayer {
   // được giả là youtube.com (lỗi 153 khi thiếu, 152 khi giả).
   static const _origin = 'https://com.booknew.booknew';
 
+  /// Cho trình phát YouTube tưởng trang vẫn đang hiện, để không tự tạm dừng
+  /// khi tắt màn hình hoặc thoát ra màn hình chính (nghe nền).
+  static const _bgScript = r'''
+(function(){
+  var h=location.hostname;
+  if(!/(^|\.)youtube(-nocookie)?\.com$/.test(h))return;
+  if(window.__bnBg)return;window.__bnBg=1;
+  try{
+    var vis=function(o,k,v){try{Object.defineProperty(o,k,{configurable:true,get:function(){return v;}});}catch(e){}};
+    vis(document,'hidden',false);vis(document,'webkitHidden',false);
+    vis(document,'visibilityState','visible');vis(document,'webkitVisibilityState','visible');
+    var stop=function(e){e.stopImmediatePropagation();};
+    ['visibilitychange','webkitvisibilitychange','pagehide','freeze'].forEach(function(t){
+      window.addEventListener(t,stop,true);
+      document.addEventListener(t,stop,true);
+    });
+    document.hasFocus=function(){return true;};
+  }catch(e){}
+})();
+''';
+
   /// Chặn quảng cáo cho riêng người dùng (dùng cá nhân trên máy mình).
   /// Chạy trong MỌI khung của trang, kể cả khung nhúng của YouTube:
   /// 1) bỏ phần "adPlacements/playerAds/adSlots" khỏi dữ liệu trình phát,
@@ -178,6 +199,12 @@ setInterval(function(){
         baseUrl: WebUri(_origin),
       ),
       initialUserScripts: UnmodifiableListView<UserScript>([
+        UserScript(
+          source: _bgScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: false,
+          allowedOriginRules: {'*'},
+        ),
         UserScript(
           source: _adScript,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,

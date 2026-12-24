@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/services/background_keeper.dart';
+import '../../../core/services/media_bridge.dart';
 import '../data/ext_youtube.dart';
 import 'ext_store.dart';
 import 'yt_web_player.dart';
@@ -353,6 +355,57 @@ class ExtAudioPlayer extends ChangeNotifier {
   }
 
   static final ExtAudioPlayer instance = ExtAudioPlayer._();
+
+  String _mediaSig = '';
+
+  @override
+  void notifyListeners() {
+    _syncMedia();
+    super.notifyListeners();
+  }
+
+  /// Đưa trạng thái nghe lên thanh thông báo và màn khóa, đồng thời giữ app
+  /// chạy nền (dịch vụ có thông báo) khi đang nghe hoặc đang tải, để tắt màn
+  /// hình hay thoát ra màn hình chính vẫn nghe tiếp.
+  void _syncMedia() {
+    final it = item;
+    final active = it != null && error == null;
+    final title = it?.title ?? '';
+    final chapter = it != null && index >= 0 && index < chapters.length
+        ? chapters[index].title
+        : '';
+    final sig = '$active|$playing|$loading|$title|$chapter';
+    if (sig == _mediaSig) return;
+    _mediaSig = sig;
+    MediaBridge.update(
+      'extaudio',
+      active: active,
+      playing: playing,
+      title: title,
+      subtitle: chapter,
+      onAction: _onMediaAction,
+    );
+    BackgroundKeeper.set('extaudio', active && (playing || loading));
+  }
+
+  /// Nút trên thông báo, màn khóa và tai nghe.
+  void _onMediaAction(String action) {
+    switch (action) {
+      case 'toggle':
+        unawaited(toggle());
+      case 'next':
+        if (index + 1 < chapters.length) unawaited(playChapter(index + 1));
+      case 'prev':
+        // Nghe quá vài giây thì về đầu tập, bấm lần nữa mới lùi tập.
+        if (position > const Duration(seconds: 5) || index == 0) {
+          unawaited(seek(Duration.zero));
+        } else {
+          unawaited(playChapter(index - 1));
+        }
+      case 'stop':
+        unawaited(stop());
+    }
+  }
 
   final AudioPlayer _p = AudioPlayer();
   final ExtStore _store = ExtStore.instance;
