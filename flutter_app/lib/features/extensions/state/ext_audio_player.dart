@@ -70,7 +70,7 @@ class ExtAudioProxy {
       final range = req.headers.value(HttpHeaders.rangeHeader);
       if (range != null) out.headers['Range'] = range;
       final res = await _client.send(out).timeout(const Duration(seconds: 25));
-      if (res.statusCode >= 400) lastError = 'Máy chủ trả HTTP ${res.statusCode}';
+      if (res.statusCode >= 400) lastError = 'Máy chủ trả HTTP ${res.statusCode} (${uri.host})';
       req.response.statusCode = res.statusCode;
       final encoded = (res.headers['content-encoding'] ?? '').isNotEmpty;
       for (final k in const [
@@ -161,13 +161,21 @@ class ExtAudioProxy {
           ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
         if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
         final res = await _client.send(out).timeout(const Duration(seconds: 30));
-        if (res.statusCode >= 400) throw 'Máy chủ trả HTTP ${res.statusCode}';
+        if (res.statusCode >= 400) {
+          throw 'Máy chủ trả HTTP ${res.statusCode} (${uri.host})';
+        }
+        final ct = (res.headers['content-type'] ?? '').toLowerCase();
+        if (ct.startsWith('text/') || ct.contains('json')) {
+          throw 'Máy chủ trả trang chữ ($ct) thay vì âm thanh (${uri.host})';
+        }
         final len = res.contentLength ?? 0;
         await for (final data in res.stream.timeout(const Duration(seconds: 30))) {
           sink.add(data);
           got += data.length;
           onProgress(got, len);
         }
+        if (got < 20000) throw 'File âm thanh quá nhỏ ($got byte)';
+        if (len > 0 && got < len) throw 'Tải thiếu ($got/$len byte)';
       }
     } finally {
       await sink.close();
@@ -246,6 +254,7 @@ class ExtAudioPlayer extends ChangeNotifier {
   ExtAudioPlayer._() {
     _p.onPositionChanged.listen((d) {
       position = d;
+      if (d > _maxPos) _maxPos = d;
       _maybeSave();
       notifyListeners();
     });
@@ -261,11 +270,31 @@ class ExtAudioPlayer extends ChangeNotifier {
         notifyListeners();
       }
     });
-    _p.onPlayerComplete.listen((_) {
-      if (index + 1 < chapters.length) {
-        unawaited(playChapter(index + 1));
-      }
-    });
+    _p.onPlayerComplete.listen((_) => _onComplete());
+  }
+
+  /// Chỉ tính là "hết tập" khi đã nghe gần hết thật. Trình phát báo hết tập
+  /// ngay giây đầu (file rỗng/hỏng) thì không nhảy tập nữa: thử tải về máy một
+  /// lần, vẫn không được thì báo lỗi và dừng.
+  void _onComplete() {
+    if (loading) return;
+    final d = duration;
+    final heard = _maxPos;
+    final real = heard.inSeconds >= 5 &&
+        (d == Duration.zero || heard >= d - const Duration(seconds: 3));
+    if (real) {
+      if (index + 1 < chapters.length) unawaited(playChapter(index + 1));
+      return;
+    }
+    if (_via == 'cầu nối' && !_retriedFile) {
+      unawaited(playChapter(index, ms: heard.inMilliseconds, forceFile: true));
+      return;
+    }
+    playing = false;
+    error = 'Phát dừng sớm ở giây ${heard.inSeconds}'
+        '${d > Duration.zero ? '/${d.inSeconds}' : ''} (nguồn: $_via), '
+        'không tự chuyển tập.\n$_linkInfo';
+    notifyListeners();
   }
 
   static final ExtAudioPlayer instance = ExtAudioPlayer._();
@@ -287,6 +316,10 @@ class ExtAudioPlayer extends ChangeNotifier {
   Duration duration = Duration.zero;
   double speed = 1.0;
   int _lastSaveMs = 0;
+  Duration _maxPos = Duration.zero;
+  String _via = '';
+  String _linkInfo = '';
+  bool _retriedFile = false;
 
   bool isCurrent(ExtItem i) => item?.key == i.key;
 
@@ -305,7 +338,7 @@ class ExtAudioPlayer extends ChangeNotifier {
     await playChapter(start, ms: resume);
   }
 
-  Future<void> playChapter(int i, {int ms = 0}) async {
+  Future<void> playChapter(int i, {int ms = 0, bool forceFile = false}) async {
     final e = ext, it = item;
     if (e == null || it == null || i < 0 || i >= chapters.length) return;
     index = i;
@@ -314,6 +347,10 @@ class ExtAudioPlayer extends ChangeNotifier {
     loading = true;
     error = null;
     position = Duration(milliseconds: ms);
+    _maxPos = Duration.zero;
+    _linkInfo = '';
+    if (!forceFile) _retriedFile = false;
+    if (forceFile) _retriedFile = true;
     duration = Duration.zero;
     notifyListeners();
     try {
@@ -323,36 +360,60 @@ class ExtAudioPlayer extends ChangeNotifier {
           .timeout(const Duration(seconds: 40),
               onTimeout: () => throw 'Trang web trả link âm thanh quá chậm.');
       await _p.stop();
-      try {
-        _setPhase('Đã có link, đang mở file âm thanh…');
-        final local = await ExtAudioProxy.instance.wrap(url, e.source);
-        await _p.setSourceUrl(local).timeout(const Duration(seconds: 15),
-            onTimeout: () => throw 'quá 15 giây');
-      } catch (direct) {
-        // Phát trực tiếp lỗi: tải file về máy rồi phát từ bộ nhớ.
-        final why = ExtAudioProxy.instance.lastError;
-        _setPhase('Phát trực tiếp lỗi (${why.isEmpty ? direct : why}), đang tải file về máy…');
-        final file = await _cacheFile(url);
-        await ExtAudioProxy.instance.downloadTo(file, url, e.source, (got, total) {
-          final mb = (got / 1048576).toStringAsFixed(1);
-          phase = total > 0
-              ? 'Đang tải file về máy: $mb / ${(total / 1048576).toStringAsFixed(1)} MB…'
-              : 'Đang tải file về máy: $mb MB…';
-          notifyListeners();
-        });
-        await _p.setSource(DeviceFileSource(file.path));
+      _linkInfo = _describe(url);
+      if (forceFile) {
+        await _viaFile(url, e);
+      } else {
+        try {
+          _setPhase('Đã có link, đang mở file âm thanh…');
+          final local = await ExtAudioProxy.instance.wrap(url, e.source);
+          await _p.setSourceUrl(local).timeout(const Duration(seconds: 15),
+              onTimeout: () => throw 'quá 15 giây');
+          _via = 'cầu nối';
+        } catch (direct) {
+          // Phát trực tiếp lỗi: tải file về máy rồi phát từ bộ nhớ.
+          final why = ExtAudioProxy.instance.lastError;
+          _setPhase('Phát trực tiếp lỗi (${why.isEmpty ? direct : why}), đang tải file về máy…');
+          await _viaFile(url, e);
+        }
       }
       await _p.setPlaybackRate(speed);
       if (ms > 0) await _p.seek(Duration(milliseconds: ms));
       await _p.resume();
     } catch (err) {
       final px = ExtAudioProxy.instance.lastError;
-      error = px.isEmpty ? '$err' : '$err\n(cầu nối: $px)';
+      error = '$err'
+          '${px.isEmpty || '$err'.contains(px) ? '' : '\n(cầu nối: $px)'}'
+          '${_linkInfo.isEmpty ? '' : '\n$_linkInfo'}';
       unawaited(_p.stop());
     } finally {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Tải trọn file về máy rồi phát từ file đó.
+  Future<void> _viaFile(String url, ExtInfo e) async {
+    final file = await _cacheFile(url);
+    await ExtAudioProxy.instance.downloadTo(file, url, e.source, (got, total) {
+      final mb = (got / 1048576).toStringAsFixed(1);
+      phase = total > 0
+          ? 'Đang tải file về máy: $mb / ${(total / 1048576).toStringAsFixed(1)} MB…'
+          : 'Đang tải file về máy: $mb MB…';
+      notifyListeners();
+    });
+    await _p.setSource(DeviceFileSource(file.path));
+    _via = 'tệp tải về';
+  }
+
+  /// Mô tả link (loại + tên máy chủ + đuôi đường dẫn) để hiện khi lỗi, không lộ tham số.
+  String _describe(String url) {
+    final t = url.contains('#') ? url.substring(0, url.indexOf('#')) : url;
+    final u = Uri.tryParse(t);
+    if (u == null) return 'link: ?';
+    final kind = ExtYoutube.instance.streamFor(url) != null ? 'YouTube' : 'link thường';
+    final path = u.path.length > 40 ? '…${u.path.substring(u.path.length - 40)}' : u.path;
+    return '$kind · ${u.host}$path';
   }
 
   /// Tệp tạm cho bản tải về; chỉ giữ vài tệp gần nhất.
