@@ -123,7 +123,7 @@ class LibraryTieredShelf extends StatelessWidget {
       final group = list.sublist(at, at + n);
       return _Item(n, 84.0 + (h % 30), (ctx) => _flatStack(group));
     }
-    final w = 8.0 + (h % 15);
+    final w = 19.0 + (h % 4);
     final height = tierH * (0.48 + (h % 40) * 0.012);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
@@ -202,13 +202,15 @@ class LibraryTieredShelf extends StatelessWidget {
               const Positioned.fill(
                 child: CustomPaint(painter: _TierLightPainter()),
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final it in list) it.build(context),
-                  const Spacer(),
-                  if (face != null) _face(face, faceW, faceH),
-                ],
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final it in list) it.build(context),
+                    const Spacer(),
+                    if (face != null) _face(face, faceW, faceH),
+                  ],
+                ),
               ),
             ],
           ),
