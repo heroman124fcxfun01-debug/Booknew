@@ -1,9 +1,67 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import 'ext_store.dart';
+
+/// Cầu nối cục bộ: trình phát không gửi được Referer/User-Agent nên nhiều máy
+/// chủ âm thanh từ chối. Cầu này nhận yêu cầu từ trình phát ở 127.0.0.1, gửi
+/// lên máy chủ thật kèm đủ tiêu đề trình duyệt (và Range để tua được).
+class ExtAudioProxy {
+  ExtAudioProxy._();
+  static final ExtAudioProxy instance = ExtAudioProxy._();
+
+  static const _agent =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+
+  HttpServer? _server;
+  final http.Client _client = http.Client();
+
+  Future<String> wrap(String url, String referer) async {
+    if (_server == null) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen(_handle, onError: (_) {});
+      _server = server;
+    }
+    final q = Uri(queryParameters: {'u': url, 'r': referer}).query;
+    return 'http://127.0.0.1:${_server!.port}/a.mp3?$q';
+  }
+
+  Future<void> _handle(HttpRequest req) async {
+    try {
+      final target = req.uri.queryParameters['u'] ?? '';
+      final referer = req.uri.queryParameters['r'] ?? '';
+      final out = http.Request(req.method == 'HEAD' ? 'HEAD' : 'GET', Uri.parse(target))
+        ..headers['User-Agent'] = _agent
+        ..headers['Accept'] = '*/*'
+        ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
+      if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
+      final range = req.headers.value(HttpHeaders.rangeHeader);
+      if (range != null) out.headers['Range'] = range;
+      final res = await _client.send(out).timeout(const Duration(seconds: 25));
+      req.response.statusCode = res.statusCode;
+      for (final k in const [
+        'content-type',
+        'content-length',
+        'content-range',
+        'accept-ranges',
+      ]) {
+        final v = res.headers[k];
+        if (v != null) req.response.headers.set(k, v);
+      }
+      await req.response.addStream(res.stream);
+      await req.response.close();
+    } catch (_) {
+      try {
+        req.response.statusCode = 502;
+        await req.response.close();
+      } catch (_) {}
+    }
+  }
+}
 
 /// Trình phát sách nói của Kho mở rộng. Một bộ phát dùng chung cho cả app nên
 /// thoát khỏi màn nghe vẫn phát tiếp; tiến độ (chương + giây) lưu vào tủ truyện.
@@ -89,7 +147,8 @@ class ExtAudioPlayer extends ChangeNotifier {
               onTimeout: () => throw 'Trang web trả link âm thanh quá chậm.');
       _setPhase('Đã có link, đang mở file âm thanh…');
       await _p.stop();
-      await _p.setSourceUrl(url).timeout(const Duration(seconds: 30),
+      final local = await ExtAudioProxy.instance.wrap(url, e.source);
+      await _p.setSourceUrl(local).timeout(const Duration(seconds: 30),
           onTimeout: () => throw 'Không mở được file âm thanh (quá 30 giây): $url');
       await _p.setPlaybackRate(speed);
       if (ms > 0) await _p.seek(Duration(milliseconds: ms));

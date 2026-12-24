@@ -125,6 +125,10 @@ jobs:
           # Đặt tên hiển thị ứng dụng thành Booknew
           xml = re.sub(r'android:label="[^"]*"', 'android:label="Booknew"', xml)
 
+          # Cho phép http tới 127.0.0.1: cầu nối sách nói (ExtAudioProxy) phát qua đó
+          if "usesCleartextTraffic" not in xml:
+              xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+
           # Bổ sung quyền Internet, bộ nhớ & truy vấn TTS Android 11+
           perms = [
               '    <uses-permission android:name="android.permission.INTERNET" />',
