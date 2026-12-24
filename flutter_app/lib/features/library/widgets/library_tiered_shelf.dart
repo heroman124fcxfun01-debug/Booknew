@@ -25,7 +25,7 @@ class LibraryTieredShelf extends StatelessWidget {
 
   static const _tiers = 3;
   static const _plank = 10.0;
-  static const _dockRoom = 112.0;
+  static const _dockRoom = 84.0;
 
   static const _palettes = <List<Color>>[
     [Color(0xFF2B56C5), Color(0xFF1A378A)],
@@ -62,7 +62,7 @@ class LibraryTieredShelf extends StatelessWidget {
       recent ??= books.isEmpty ? null : books.first;
       final rest = [for (final b in books) if (b.id != recent?.id) b];
 
-      final faceH = tierH * 0.93;
+      final faceH = tierH * 0.8;
       final faceW = faceH * 50 / 72;
 
       // Chia sách vào từng tầng cho tới khi hết chỗ. Có cuốn đứng, cuốn nghiêng
@@ -124,7 +124,7 @@ class LibraryTieredShelf extends StatelessWidget {
       return _Item(n, 70.0 + (h % 26), (ctx) => _flatStack(group));
     }
     final w = 13.0 + (h % 29);
-    final height = tierH * (0.5 + (h % 45) / 100);
+    final height = tierH * (0.4 + (h % 40) / 100);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
       final extra = height * 0.17;
@@ -198,20 +198,9 @@ class LibraryTieredShelf extends StatelessWidget {
           height: tierH,
           child: Stack(
             children: [
-              // Ván lưng tối của tầng, có quầng đèn hắt từ trên xuống.
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -1.1),
-                      radius: 1.0,
-                      colors: [
-                        const Color(0xFFFFD58A).withValues(alpha: 0.28),
-                        const Color(0xFF2C170A),
-                      ],
-                    ),
-                  ),
-                ),
+              // Ván lưng tối của tầng, hai đèn rọi gắn trên trần hắt ánh sáng xuống.
+              const Positioned.fill(
+                child: CustomPaint(painter: _TierLightPainter()),
               ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -343,4 +332,69 @@ class _Item {
   final int count;
   final double width;
   final Widget Function(BuildContext) build;
+}
+
+class _TierLightPainter extends CustomPainter {
+  const _TierLightPainter();
+
+  static const _warm = Color(0xFFFFD58A);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    // Nền gỗ tối phía sau sách.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF3B200E), Color(0xFF241208)],
+        ).createShader(Offset.zero & size),
+    );
+    for (final fx in const [0.27, 0.73]) {
+      final cx = size.width * fx;
+      // Chùm sáng hình nón loe dần xuống dưới.
+      final cone = Path()
+        ..moveTo(cx - 12, 8)
+        ..lineTo(cx + 12, 8)
+        ..lineTo(cx + size.height * 0.5, size.height)
+        ..lineTo(cx - size.height * 0.5, size.height)
+        ..close();
+      canvas.drawPath(
+        cone,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              _warm.withValues(alpha: 0.55),
+              _warm.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromLTWH(cx - size.height * 0.5, 0,
+              size.height, size.height))
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+      );
+      // Thân đèn rọi + bóng đèn sáng.
+      final body = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(cx, 4), width: 30, height: 8),
+          const Radius.circular(4));
+      canvas.drawRRect(body, Paint()..color = const Color(0xFF15100B));
+      canvas.drawRRect(
+          body,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = const Color(0xFFB99A6B));
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, 7.5), width: 18, height: 4),
+        Paint()
+          ..color = const Color(0xFFFFF3CF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TierLightPainter o) => false;
 }
