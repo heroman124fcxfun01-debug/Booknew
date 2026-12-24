@@ -62,7 +62,7 @@ class LibraryTieredShelf extends StatelessWidget {
       recent ??= books.isEmpty ? null : books.first;
       final rest = [for (final b in books) if (b.id != recent?.id) b];
 
-      final faceH = tierH * 0.8;
+      final faceH = tierH * 0.96;
       final faceW = faceH * 50 / 72;
 
       // Chia sách vào từng tầng cho tới khi hết chỗ. Có cuốn đứng, cuốn nghiêng
@@ -121,10 +121,10 @@ class LibraryTieredShelf extends StatelessWidget {
     if (h % 8 == 0 && left >= 2) {
       final n = (h % 16 == 0 && left >= 3) ? 3 : 2;
       final group = list.sublist(at, at + n);
-      return _Item(n, 70.0 + (h % 26), (ctx) => _flatStack(group));
+      return _Item(n, 84.0 + (h % 30), (ctx) => _flatStack(group));
     }
-    final w = 13.0 + (h % 29);
-    final height = tierH * (0.4 + (h % 40) / 100);
+    final w = 8.0 + (h % 15);
+    final height = tierH * (0.48 + (h % 40) * 0.012);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
       final extra = height * 0.17;
@@ -151,8 +151,8 @@ class LibraryTieredShelf extends StatelessWidget {
               child: Transform.translate(
                 offset: Offset(((h % 9) - 4).toDouble(), 0),
                 child: Container(
-                  width: 62.0 + (h % 22),
-                  height: 13.0 + (h % 8),
+                  width: 74.0 + (h % 26),
+                  height: 16.0 + (h % 9),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
@@ -172,7 +172,7 @@ class LibraryTieredShelf extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 8.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                         height: 1.0),
