@@ -1,3 +1,4 @@
+import '../../../core/widgets/lumia_dots.dart';
 import 'dart:async';
 import '../../../core/services/reading_stats.dart';
 import 'dart:typed_data';
@@ -339,7 +340,7 @@ class _ComicReaderViewState extends State<ComicReaderView> {
               ),
             )
           else if (_pages.isEmpty)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: LumiaDots())
           else
             // Bắt đầu lướt là ẩn thanh nút, chạm thì hiện lại.
             Listener(

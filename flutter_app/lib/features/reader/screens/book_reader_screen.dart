@@ -1,3 +1,4 @@
+import '../../../core/widgets/lumia_dots.dart';
 import '../state/reader_audio_session.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1545,8 +1546,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
                       bottom: isAudioActive ? _listenBarSpace : 0),
                   child: _loading
                     ? Center(
-                        child: CircularProgressIndicator(
-                            color: _settings.theme.accentColor),
+                        child: LumiaDots(color: _settings.theme.accentColor),
                       )
                     : _paged
                         ? LayoutBuilder(
