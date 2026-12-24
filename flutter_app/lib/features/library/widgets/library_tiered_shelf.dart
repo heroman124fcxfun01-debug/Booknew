@@ -152,38 +152,143 @@ class LibraryTieredShelf extends StatelessWidget {
               onLongPress: () => onMenu(b),
               child: Transform.translate(
                 offset: Offset(((h % 9) - 4).toDouble(), 0),
-                child: Container(
-                  width: 74.0 + (h % 26),
-                  height: 16.0 + (h % 9),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(2),
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [c1, Color.lerp(c1, Colors.black, 0.4)!]),
-                    border: Border.all(
-                        color: selected
-                            ? const Color(0xFFFFC53D)
-                            : Colors.black.withValues(alpha: 0.55),
-                        width: selected ? 2 : 1),
-                  ),
-                  child: Text(
-                    b.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.0),
-                  ),
-                ),
+                child: _flatBook(b, c1, 74.0 + (h % 26), 16.0 + (h % 9), selected),
               ),
             );
           }),
       ],
+    );
+  }
+
+  /// Cuốn sách nằm ngang: gáy tròn bên trái có vạch vàng và nhãn tên, bên phải
+  /// là khối trang giấy, trên dưới có hai mép bìa.
+  Widget _flatBook(
+      LibraryBook b, Color c1, double w, double h, bool selected) {
+    final dark = Color.lerp(c1, Colors.black, 0.45)!;
+    final edge = selected
+        ? const Color(0xFFFFC53D)
+        : Colors.black.withValues(alpha: 0.6);
+    const goldLine = SizedBox(
+        width: 1.4,
+        height: double.infinity,
+        child: ColoredBox(color: Color(0xCCE0B96A)));
+    final spineW = w * 0.62;
+    return Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(6), right: Radius.circular(2)),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x66000000), blurRadius: 3, offset: Offset(1, 2)),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(6), right: Radius.circular(2)),
+        border: Border.all(color: edge, width: selected ? 2 : 1),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(6), right: Radius.circular(2)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const CustomPaint(painter: _FlatPagesPainter()),
+            // Hai mép bìa trên và dưới.
+            Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 3,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [c1, dark])))),
+            Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [dark, dark])))),
+            // Gáy sách.
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: spineW,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color.lerp(c1, Colors.white, 0.12)!, c1, dark],
+                    stops: const [0, 0.35, 1],
+                  ),
+                  border: const Border(
+                      right: BorderSide(color: Color(0x88000000), width: 1)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 2, 3, 2),
+                  child: Row(
+                    children: [
+                      goldLine,
+                      const SizedBox(width: 2),
+                      goldLine,
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.26),
+                            borderRadius: BorderRadius.circular(2),
+                            border: Border.all(
+                                color: const Color(0x99E0B96A), width: 0.8),
+                          ),
+                          child: Center(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 3),
+                              child: Text(
+                                b.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    height: 1.0),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      goldLine,
+                      const SizedBox(width: 2),
+                      goldLine,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Ánh sáng tròn trên toàn cuốn.
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x33FFFFFF), Color(0x00FFFFFF), Color(0x33000000)],
+                    stops: [0, 0.4, 1],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -634,4 +739,30 @@ class _PagesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PagesPainter o) => false;
+}
+
+/// Khối trang giấy nhìn từ cạnh: nền kem và các vạch ngang mảnh.
+class _FlatPagesPainter extends CustomPainter {
+  const _FlatPagesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFBF4E2), Color(0xFFE2D6B8)],
+          ).createShader(Offset.zero & size));
+    final line = Paint()
+      ..color = const Color(0x558C7A60)
+      ..strokeWidth = 0.5;
+    for (var y = 4.0; y < size.height - 3; y += 1.7) {
+      canvas.drawLine(Offset(size.width * 0.55, y), Offset(size.width, y), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlatPagesPainter o) => false;
 }
