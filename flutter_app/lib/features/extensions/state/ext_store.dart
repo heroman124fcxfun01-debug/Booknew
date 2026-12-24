@@ -17,6 +17,7 @@ import '../../library/state/library_controller.dart';
 import '../../../core/services/background_keeper.dart';
 import '../../wde/data/wde_html_scraper.dart';
 import '../data/ext_health.dart';
+import '../data/ext_link_fix.dart';
 import '../data/ext_youtube.dart';
 
 /// Booknew không kèm sẵn kho nào: người dùng tự dán link kho được chia sẻ
@@ -1266,7 +1267,8 @@ class ExtStore extends ChangeNotifier {
       url = '${d ?? ''}'.trim();
     }
     if (url.isEmpty) throw const ExtError('Không lấy được link âm thanh.');
-    return joinExtUrl(url, ext.source);
+    // Một số nguồn (Kênh Sách Nói) còn trả link máy chủ cũ đã ngừng: đổi sang máy chủ mới.
+    return ExtLinkFix.apply(joinExtUrl(url, ext.source));
   }
 
   Future<List<String>> chapterImages(ExtInfo ext, ExtChapter chapter) async {
