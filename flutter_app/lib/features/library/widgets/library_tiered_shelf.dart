@@ -123,10 +123,10 @@ class LibraryTieredShelf extends StatelessWidget {
     if (h % 8 == 0 && left >= 2) {
       final n = (h % 16 == 0 && left >= 3) ? 3 : 2;
       final group = list.sublist(at, at + n);
-      return _Item(n, 84.0 + (h % 30), (ctx) => _flatStack(group));
+      return _Item(n, 94.0 + (h % 30), (ctx) => _flatStack(group));
     }
     final w = 27.5;
-    final height = tierH * (0.48 + (h % 40) * 0.012);
+    final height = tierH * (0.64 + (h % 40) * 0.0085);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
       final extra = height * 0.17;
@@ -152,7 +152,7 @@ class LibraryTieredShelf extends StatelessWidget {
               onLongPress: () => onMenu(b),
               child: Transform.translate(
                 offset: Offset(((h % 9) - 4).toDouble(), 0),
-                child: _flatBook(b, c1, 74.0 + (h % 26), 16.0 + (h % 9), selected),
+                child: _flatBook(b, c1, 84.0 + (h % 26), 26.0 + (h % 9), selected),
               ),
             );
           }),
@@ -172,7 +172,7 @@ class LibraryTieredShelf extends StatelessWidget {
         width: 1.4,
         height: double.infinity,
         child: ColoredBox(color: Color(0xCCE0B96A)));
-    final spineW = w * 0.62;
+    final spineW = w * 0.5;
     return Container(
       width: w,
       height: h,
@@ -201,7 +201,7 @@ class LibraryTieredShelf extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: 0,
-                height: 3,
+                height: 5,
                 child: DecoratedBox(
                     decoration: BoxDecoration(
                         gradient: LinearGradient(colors: [c1, dark])))),
@@ -209,7 +209,7 @@ class LibraryTieredShelf extends StatelessWidget {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: 3,
+                height: 5,
                 child: DecoratedBox(
                     decoration: BoxDecoration(
                         gradient: LinearGradient(colors: [dark, dark])))),
