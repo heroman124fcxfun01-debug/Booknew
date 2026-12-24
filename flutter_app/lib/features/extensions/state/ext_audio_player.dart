@@ -14,36 +14,60 @@ class ExtAudioProxy {
   ExtAudioProxy._();
   static final ExtAudioProxy instance = ExtAudioProxy._();
 
+  // Giống thư viện lấy luồng YouTube: googlevideo chỉ trả file cho yêu cầu
+  // giống trình duyệt máy tính và có tham số range.
   static const _agent =
-      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.18 Safari/537.36';
+  static const _chunk = 8 * 1024 * 1024;
 
   HttpServer? _server;
   final http.Client _client = http.Client();
 
+  /// Lỗi gần nhất của cầu nối (để hiện cho người dùng khi không phát được).
+  String lastError = '';
+
+  /// [url] có thể kèm "#n=<tổng byte>&t=<kiểu tệp>" (luồng YouTube): khi đó cầu
+  /// nối tự cắt từng đoạn range gửi lên googlevideo như thư viện YouTube.
   Future<String> wrap(String url, String referer) async {
     if (_server == null) {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen(_handle, onError: (_) {});
       _server = server;
     }
+    lastError = '';
     final q = Uri(queryParameters: {'u': url, 'r': referer}).query;
     return 'http://127.0.0.1:${_server!.port}/a.mp3?$q';
   }
 
   Future<void> _handle(HttpRequest req) async {
     try {
-      final target = req.uri.queryParameters['u'] ?? '';
+      var target = req.uri.queryParameters['u'] ?? '';
       final referer = req.uri.queryParameters['r'] ?? '';
-      final out = http.Request(req.method == 'HEAD' ? 'HEAD' : 'GET', Uri.parse(target))
-        ..headers['User-Agent'] = _agent
+      var total = 0;
+      var mime = 'audio/mp4';
+      final hash = target.indexOf('#');
+      if (hash >= 0) {
+        final meta = Uri.splitQueryString(target.substring(hash + 1));
+        total = int.tryParse(meta['n'] ?? '') ?? 0;
+        mime = meta['t'] ?? mime;
+        target = target.substring(0, hash);
+      }
+      final uri = Uri.parse(target);
+      if (uri.host.endsWith('googlevideo.com') && total > 0) {
+        await _serveYoutube(req, uri, total, mime);
+        return;
+      }
+      final out = http.Request(
+          req.method == 'HEAD' ? 'HEAD' : 'GET', uri)
+        ..headers['User-Agent'] =
+            'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36'
         ..headers['Accept'] = '*/*'
         ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.8';
-      if (referer.isNotEmpty && !Uri.parse(target).host.endsWith('googlevideo.com')) {
-        out.headers['Referer'] = '$referer/';
-      }
+      if (referer.isNotEmpty) out.headers['Referer'] = '$referer/';
       final range = req.headers.value(HttpHeaders.rangeHeader);
       if (range != null) out.headers['Range'] = range;
       final res = await _client.send(out).timeout(const Duration(seconds: 25));
+      if (res.statusCode >= 400) lastError = 'Máy chủ trả HTTP ${res.statusCode}';
       req.response.statusCode = res.statusCode;
       for (final k in const [
         'content-type',
@@ -56,17 +80,81 @@ class ExtAudioProxy {
       }
       await req.response.addStream(res.stream);
       await req.response.close();
-    } catch (_) {
+    } catch (e) {
+      lastError = '$e';
       try {
         req.response.statusCode = 502;
         await req.response.close();
       } catch (_) {}
     }
   }
+
+  /// Phục vụ một luồng googlevideo theo từng đoạn, hỗ trợ tua (Range).
+  Future<void> _serveYoutube(
+      HttpRequest req, Uri uri, int total, String mime) async {
+    var from = 0;
+    var to = total - 1;
+    final range = req.headers.value(HttpHeaders.rangeHeader);
+    final m = range == null
+        ? null
+        : RegExp(r'bytes=(\d*)-(\d*)').firstMatch(range);
+    if (m != null) {
+      if (m.group(1)!.isNotEmpty) from = int.parse(m.group(1)!);
+      if (m.group(2)!.isNotEmpty) to = int.parse(m.group(2)!);
+    }
+    if (to > total - 1) to = total - 1;
+    if (from > to) {
+      req.response.statusCode = 416;
+      await req.response.close();
+      return;
+    }
+    req.response.statusCode = m != null ? 206 : 200;
+    req.response.headers
+      ..set('content-type', mime)
+      ..set('accept-ranges', 'bytes')
+      ..set('content-length', '${to - from + 1}');
+    if (m != null) req.response.headers.set('content-range', 'bytes $from-$to/$total');
+    if (req.method == 'HEAD') {
+      await req.response.close();
+      return;
+    }
+    var pos = from;
+    var errors = 0;
+    while (pos <= to) {
+      final end = (pos + _chunk - 1) > to ? to : pos + _chunk - 1;
+      final http.Request out;
+      if (uri.queryParameters['c'] == 'ANDROID') {
+        out = http.Request('GET', uri)..headers['Range'] = 'bytes=$pos-$end';
+      } else {
+        out = http.Request(
+            'GET',
+            uri.replace(queryParameters: {
+              ...uri.queryParameters,
+              'range': '$pos-$end',
+            }));
+      }
+      out.headers['User-Agent'] = _agent;
+      out.headers['Cookie'] = 'CONSENT=YES+cb';
+      try {
+        final res = await _client.send(out).timeout(const Duration(seconds: 25));
+        if (res.statusCode >= 400) {
+          throw 'YouTube trả HTTP ${res.statusCode}';
+        }
+        await for (final data in res.stream) {
+          req.response.add(data);
+          pos += data.length;
+        }
+        errors = 0;
+      } catch (e) {
+        lastError = '$e';
+        if (++errors > 4) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    await req.response.close();
+  }
 }
 
-/// Trình phát sách nói của Kho mở rộng. Một bộ phát dùng chung cho cả app nên
-/// thoát khỏi màn nghe vẫn phát tiếp; tiến độ (chương + giây) lưu vào tủ truyện.
 class ExtAudioPlayer extends ChangeNotifier {
   ExtAudioPlayer._() {
     _p.onPositionChanged.listen((d) {
@@ -156,7 +244,8 @@ class ExtAudioPlayer extends ChangeNotifier {
       if (ms > 0) await _p.seek(Duration(milliseconds: ms));
       await _p.resume();
     } catch (err) {
-      error = '$err';
+      final px = ExtAudioProxy.instance.lastError;
+      error = px.isEmpty ? '$err' : '$err\n(cầu nối: $px)';
       unawaited(_p.stop());
     } finally {
       loading = false;

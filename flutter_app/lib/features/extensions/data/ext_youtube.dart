@@ -157,7 +157,9 @@ class ExtYoutube {
     for (final s in pool) {
       if (s.bitrate.bitsPerSecond <= 160000) pick = s;
     }
-    return pick.url.toString();
+    // Kèm tổng dung lượng + kiểu tệp sau dấu # để cầu nối cắt đoạn range đúng.
+    final mime = pick.container == StreamContainer.mp4 ? 'audio/mp4' : 'audio/webm';
+    return '${pick.url}#n=${pick.size.totalBytes}&t=${Uri.encodeQueryComponent(mime)}';
   }
 
   String _fmt(Object? d) {
