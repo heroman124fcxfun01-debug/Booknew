@@ -23,6 +23,8 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         VieNeuNative.register(flutterEngine.dartExecutor.binaryMessenger)
         ExtRuntime.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        // [KOTLIN-IOS-6] Trình phát YouTube nghe nền (kênh booknew/yt)
+        YtPlayer.register(this, flutterEngine.dartExecutor.binaryMessenger)
         //region [KOTLIN-IOS-1] Đưa app ra sau (kênh booknew/media)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "booknew/media")
             .setMethodCallHandler { call, result ->
@@ -50,6 +52,13 @@ class MainActivity : AudioServiceActivity() {
             }
         //endregion [KOTLIN-IOS-2]
     }
+
+    //region [KOTLIN-IOS-6] Đóng app thì hủy luôn trình phát YouTube
+    override fun onDestroy() {
+        YtPlayer.dispose(notify = true)
+        super.onDestroy()
+    }
+    //endregion [KOTLIN-IOS-6]
 
     //region [KOTLIN-IOS-2] Giải mã MP3/M4A sang WAV
     /** Giải mã MP3/M4A/OGG/FLAC… bằng bộ giải mã có sẵn của máy, lấy tối đa [seconds] giây đầu. */

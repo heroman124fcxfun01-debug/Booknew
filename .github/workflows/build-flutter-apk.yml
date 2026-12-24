@@ -112,6 +112,7 @@ jobs:
           cp android_native/MainActivity.kt "$DST"
           cp android_native/VieNeuNative.kt "$(dirname "$DST")/VieNeuNative.kt"
           cp android_native/ExtRuntime.kt "$(dirname "$DST")/ExtRuntime.kt"
+          cp android_native/YtPlayer.kt "$(dirname "$DST")/YtPlayer.kt"
 
       - name: Cấu hình AndroidManifest, quyền & minSdk >= 23
         run: |
@@ -246,6 +247,8 @@ jobs:
               f.write("""
           dependencies {
               // flutter_local_notifications cần thư viện java.time bù cho máy cũ
+              // [KOTLIN-IOS-6] YtPlayer.kt chèn script vào khung nhúng YouTube
+              implementation("androidx.webkit:webkit:1.12.1")
               coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
               // VieNeuNative.kt gọi thẳng ONNX Runtime (cùng bản với gói Flutter).
               implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")

@@ -11,6 +11,7 @@ Toàn bộ mã Kotlin nằm trong thư mục này. Tìm mọi chỗ (cả bên D
 | KOTLIN-IOS-3 | Tạo giọng VieNeu | VieNeuNative.kt | `booknew/vieneu`: `load`, `synthesize`, `cancel`, `close` | features/studio/vieneu/engine.dart | Tự dùng bản Dart, chậm hơn |
 | KOTLIN-IOS-4 | Phát âm thanh VieNeu liền mạch | VieNeuNative.kt | `booknew/vieneu_audio`: `start`, `write` (gọi liên tiếp được, xếp hàng theo thứ tự, Dart ghi trước ~12 giây), `position`, `stop` | features/studio/services/vieneu_bridge.dart | Tự phát từng tệp. Swift: AVAudioEngine |
 | KOTLIN-IOS-5 | Chạy tiện ích VBook, tải trước trang | ExtRuntime.kt | `booknew/ext`: `run`, `prefetch` | features/extensions/state/ext_store.dart | **Tiện ích không chạy được**, phải viết Swift |
+| KOTLIN-IOS-6 | Nghe YouTube khi thoát app, tắt màn hình | YtPlayer.kt | `booknew/yt`: `start`, `eval`, `dispose`; gọi về `message`, `gone` | features/extensions/state/yt_web_player.dart | Chạy bằng flutter_inappwebview, chưa chắc nghe nền được |
 
 Ghi chú cho KOTLIN-IOS-5: script gọi `fetch` đồng bộ. Trên WKWebView không có
 cầu đồng bộ như Android; hướng có thể thử (chưa kiểm chứng) là dùng

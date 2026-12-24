@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -125,7 +127,7 @@ class YtWebPlayer {
 </head><body><div id="p"></div>
 <script>
 var player=null;
-function send(o){try{window.flutter_inappwebview.callHandler('yt',o)}catch(e){}}
+function send(o){try{if(window.bnYt){window.bnYt.post(JSON.stringify(o))}else{window.flutter_inappwebview.callHandler('yt',o)}}catch(e){}}
 var tag=document.createElement('script');
 tag.src='https://www.youtube.com/iframe_api';
 tag.onerror=function(){send({t:'apifail'})};
@@ -158,6 +160,11 @@ setInterval(function(){
 </script></body></html>
 ''';
 
+  // [KOTLIN-IOS-6] Android: WebView riêng viết bằng Kotlin (YtPlayer.kt) để
+  // thoát app vẫn nghe. Máy khác: WebView ẩn của flutter_inappwebview.
+  static const _native = MethodChannel('booknew/yt');
+  bool _nativeOn = false;
+
   HeadlessInAppWebView? _view;
   InAppWebViewController? _web;
   Completer<void>? _api;
@@ -188,10 +195,39 @@ setInterval(function(){
     }
   }
 
+  Future<void> _onNative(MethodCall call) async {
+    if (call.method == 'message') {
+      _onMessage([jsonDecode(call.arguments as String)]);
+    } else if (call.method == 'gone') {
+      _nativeOn = false;
+      onError(5);
+    }
+  }
+
   Future<void> _ensure() async {
-    if (_view != null) return;
+    if (_view != null || _nativeOn) return;
     final api = Completer<void>();
     _api = api;
+    if (Platform.isAndroid) {
+      // [KOTLIN-IOS-6]
+      _native.setMethodCallHandler(_onNative);
+      try {
+        await _native.invokeMethod<void>('start', {
+          'html': _html,
+          'origin': _origin,
+          'scripts': [_adScript, _bgScript],
+          'block': [for (final b in _blockers) b.trigger.urlFilter],
+        });
+        _nativeOn = true;
+        await api.future.timeout(const Duration(seconds: 20),
+            onTimeout: () =>
+                throw 'Trình phát YouTube không khởi động được (quá 20 giây).');
+      } catch (_) {
+        await dispose();
+        rethrow;
+      }
+      return;
+    }
     final view = HeadlessInAppWebView(
       initialSize: const Size(360, 203),
       initialData: InAppWebViewInitialData(
@@ -239,16 +275,21 @@ setInterval(function(){
     await _ensure();
     final ready = Completer<void>();
     _ready = ready;
-    await _web!.evaluateJavascript(
-        source: 'ytLoad(${jsonEncode(id)},$startSec,$rate)');
+    await _eval('ytLoad(${jsonEncode(id)},$startSec,$rate)');
     await ready.future.timeout(const Duration(seconds: 25),
         onTimeout: () => throw 'YouTube không phản hồi (quá 25 giây).');
   }
 
-  Future<void> _cmd(String c, [Object? arg]) async {
-    await _web?.evaluateJavascript(
-        source: 'ytCmd(${jsonEncode(c)},${jsonEncode(arg)})');
+  Future<void> _eval(String js) async {
+    if (_nativeOn) {
+      await _native.invokeMethod<void>('eval', {'js': js}); // [KOTLIN-IOS-6]
+    } else {
+      await _web?.evaluateJavascript(source: js);
+    }
   }
+
+  Future<void> _cmd(String c, [Object? arg]) =>
+      _eval('ytCmd(${jsonEncode(c)},${jsonEncode(arg)})');
 
   Future<void> play() => _cmd('play');
   Future<void> pause() => _cmd('pause');
@@ -262,6 +303,10 @@ setInterval(function(){
     _view = null;
     _web = null;
     try {
+      if (_nativeOn) {
+        _nativeOn = false;
+        await _native.invokeMethod<void>('dispose'); // [KOTLIN-IOS-6]
+      }
       await v?.dispose();
     } catch (_) {}
   }
