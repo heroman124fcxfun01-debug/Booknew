@@ -199,8 +199,10 @@ class LibraryTieredShelf extends StatelessWidget {
           child: Stack(
             children: [
               // Ván lưng tối của tầng, hai đèn rọi gắn trên trần hắt ánh sáng xuống.
-              const Positioned.fill(
-                child: CustomPaint(painter: _TierLightPainter()),
+              Positioned.fill(
+                child: CustomPaint(
+                    painter: _TierLightPainter(
+                        rightInset: face != null ? faceW + 10 : 0)),
               ),
               Positioned.fill(
                 child: Row(
@@ -337,7 +339,10 @@ class _Item {
 }
 
 class _TierLightPainter extends CustomPainter {
-  const _TierLightPainter();
+  const _TierLightPainter({this.rightInset = 0});
+
+  /// Phần bên phải bị bìa sách che, đèn chỉ rọi trong phần còn lại.
+  final double rightInset;
 
   static const _warm = Color(0xFFFFD58A);
 
@@ -355,7 +360,7 @@ class _TierLightPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     for (final fx in const [0.27, 0.73]) {
-      final cx = size.width * fx;
+      final cx = (size.width - rightInset) * fx;
       // Chùm sáng hình nón loe dần xuống dưới.
       final cone = Path()
         ..moveTo(cx - 12, 8)
@@ -398,5 +403,5 @@ class _TierLightPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TierLightPainter o) => false;
+  bool shouldRepaint(_TierLightPainter o) => o.rightInset != rightInset;
 }
