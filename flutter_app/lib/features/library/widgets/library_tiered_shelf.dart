@@ -194,6 +194,15 @@ class LibraryTieredShelf extends StatelessWidget {
 
   Widget _tier(BuildContext context, double tierH, List<_Item> list,
       LibraryBook? face, double faceW, double faceH) {
+    // Vùng ngang bị bìa cuốn đang đọc che, để đèn không rọi vào sau nó.
+    var blockFrom = 0.0, blockTo = 0.0;
+    if (face != null) {
+      final at = math.min(list.length, (list.length + 1) ~/ 2);
+      for (var i = 0; i < at; i++) {
+        blockFrom += list[i].width;
+      }
+      blockTo = blockFrom + faceW + 22;
+    }
     return Column(
       children: [
         SizedBox(
@@ -205,16 +214,22 @@ class LibraryTieredShelf extends StatelessWidget {
                 child: RepaintBoundary(
                   child: CustomPaint(
                       painter: _TierLightPainter(
-                          rightInset: face != null ? faceW + 22 : 0)),
+                          blockFrom: blockFrom, blockTo: blockTo)),
                 ),
               ),
               Positioned.fill(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    for (final it in list) it.build(context),
+                    // Cuốn đang đọc đứng giữa hàng, sách tản ra hai bên.
+                    for (var i = 0; i < list.length; i++) ...[
+                      if (face != null && i == (list.length + 1) ~/ 2)
+                        _face(face, faceW, faceH),
+                      list[i].build(context),
+                    ],
+                    if (face != null && list.length <= (list.length + 1) ~/ 2)
+                      _face(face, faceW, faceH),
                     const Spacer(),
-                    if (face != null) _face(face, faceW, faceH),
                   ],
                 ),
               ),
@@ -516,10 +531,11 @@ class _Item {
 }
 
 class _TierLightPainter extends CustomPainter {
-  const _TierLightPainter({this.rightInset = 0});
+  const _TierLightPainter({this.blockFrom = 0, this.blockTo = 0});
 
-  /// Phần bên phải bị bìa sách che, đèn chỉ rọi trong phần còn lại.
-  final double rightInset;
+  /// Khoảng ngang bị bìa sách che; đèn nằm trong khoảng này sẽ dời ra ngoài.
+  final double blockFrom;
+  final double blockTo;
 
   static const _warm = Color(0xFFFFD58A);
 
@@ -537,7 +553,11 @@ class _TierLightPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     for (final fx in const [0.27, 0.73]) {
-      final cx = (size.width - rightInset) * fx;
+      var cx = size.width * fx;
+      if (blockTo > blockFrom && cx > blockFrom - 18 && cx < blockTo + 18) {
+        cx = (cx - blockFrom < blockTo - cx) ? blockFrom - 40 : blockTo + 40;
+      }
+      if (cx < 24 || cx > size.width - 24) continue;
       // Chùm sáng hình nón loe dần xuống dưới.
       final cone = Path()
         ..moveTo(cx - 12, 8)
@@ -580,7 +600,8 @@ class _TierLightPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TierLightPainter o) => o.rightInset != rightInset;
+  bool shouldRepaint(_TierLightPainter o) =>
+      o.blockFrom != blockFrom || o.blockTo != blockTo;
 }
 
 /// Khối giấy nhìn từ cạnh phải: nền kem với các đường mép trang mảnh.
