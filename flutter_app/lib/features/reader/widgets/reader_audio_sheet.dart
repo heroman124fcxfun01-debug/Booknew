@@ -391,8 +391,7 @@ class _JinglePicker extends StatelessWidget {
     final studio = StudioController.current;
     Widget picker() {
       final labels = <String, String>{
-        kJingleOff: 'Tắt',
-        kJingleAuto: 'Theo nhạc nền',
+        kJingleOff: 'Theo nhạc nền',
         ...kJingleStyles,
         for (final t in studio?.customAmbientTracks ?? const [])
           '$kJingleFile${t.filePath}': t.title,

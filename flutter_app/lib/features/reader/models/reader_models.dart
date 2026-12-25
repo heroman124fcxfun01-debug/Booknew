@@ -276,8 +276,8 @@ class AdvancedReaderSettings {
     this.ambientSound = ReaderAmbientSound.eveningPiano,
     this.ambientVolume = 0.28,
     this.ambientCustomPath,
-    this.chapterIntro = 'auto',
-    this.chapterOutro = 'auto',
+    this.chapterIntro = 'off',
+    this.chapterOutro = 'off',
     this.sleepTimerMinutes = 0,
   });
 
@@ -313,7 +313,7 @@ class AdvancedReaderSettings {
   /// Tệp nhạc tự nhập đang chọn làm nền.
   final String? ambientCustomPath;
 
-  /// Nhạc mở đầu / kết chương: 'off', 'auto', khóa phong cách hoặc 'file:…'.
+  /// Nhạc mở đầu / kết chương: 'off', khóa phong cách hoặc 'file:…'.
   final String chapterIntro;
   final String chapterOutro;
   final int sleepTimerMinutes;
@@ -519,8 +519,8 @@ class AdvancedReaderSettings {
         ),
         ambientVolume: ((j['ambientVolume'] as num?) ?? 0.28).toDouble(),
         ambientCustomPath: j['ambientCustomPath'] as String?,
-        chapterIntro: (j['chapterIntro'] as String?) ?? 'auto',
-        chapterOutro: (j['chapterOutro'] as String?) ?? 'auto',
+        chapterIntro: (j['chapterIntro'] as String?) ?? 'off',
+        chapterOutro: (j['chapterOutro'] as String?) ?? 'off',
         sleepTimerMinutes: (j['sleepTimerMinutes'] as int?) ?? 0,
       );
 
