@@ -233,6 +233,12 @@ enum ReaderAmbientSound {
   softPiano('Piano tĩnh lặng', 'soft_piano'),
   sereneMelody('Giai điệu an yên', 'serene_melody'),
   warmDream('Không gian êm dịu', 'warm_dream'),
+  coTrang('Cổ trang (đàn tranh)', 'co_trang'),
+  tienHiep('Tiên hiệp (sáo, chuông)', 'tien_hiep'),
+  saTruong('Sa trường (trống, kèn)', 'sa_truong'),
+  langMan('Lãng mạn (piano)', 'lang_man'),
+  uAm('U ám (chuông trầm)', 'u_am'),
+  loFi('Lo-fi', 'lofi'),
   custom('Nhạc tự nạp', null);
 
   const ReaderAmbientSound(this.label, this.assetKey);
@@ -270,6 +276,8 @@ class AdvancedReaderSettings {
     this.ambientSound = ReaderAmbientSound.eveningPiano,
     this.ambientVolume = 0.28,
     this.ambientCustomPath,
+    this.chapterIntro = 'auto',
+    this.chapterOutro = 'auto',
     this.sleepTimerMinutes = 0,
   });
 
@@ -304,6 +312,10 @@ class AdvancedReaderSettings {
 
   /// Tệp nhạc tự nhập đang chọn làm nền.
   final String? ambientCustomPath;
+
+  /// Nhạc mở đầu / kết chương: 'off', 'auto', khóa phong cách hoặc 'file:…'.
+  final String chapterIntro;
+  final String chapterOutro;
   final int sleepTimerMinutes;
 
   Color get resolvedBackground => theme.background;
@@ -362,6 +374,8 @@ class AdvancedReaderSettings {
     ReaderAmbientSound? ambientSound,
     double? ambientVolume,
     String? ambientCustomPath,
+    String? chapterIntro,
+    String? chapterOutro,
     int? sleepTimerMinutes,
   }) =>
       AdvancedReaderSettings(
@@ -393,6 +407,8 @@ class AdvancedReaderSettings {
         ambientSound: ambientSound ?? this.ambientSound,
         ambientVolume: ambientVolume ?? this.ambientVolume,
         ambientCustomPath: ambientCustomPath ?? this.ambientCustomPath,
+        chapterIntro: chapterIntro ?? this.chapterIntro,
+        chapterOutro: chapterOutro ?? this.chapterOutro,
         sleepTimerMinutes: sleepTimerMinutes ?? this.sleepTimerMinutes,
       );
 
@@ -425,6 +441,8 @@ class AdvancedReaderSettings {
         'ambientSound': ambientSound.name,
         'ambientVolume': ambientVolume,
         'ambientCustomPath': ambientCustomPath,
+        'chapterIntro': chapterIntro,
+        'chapterOutro': chapterOutro,
         'sleepTimerMinutes': sleepTimerMinutes,
       };
 
@@ -501,6 +519,8 @@ class AdvancedReaderSettings {
         ),
         ambientVolume: ((j['ambientVolume'] as num?) ?? 0.28).toDouble(),
         ambientCustomPath: j['ambientCustomPath'] as String?,
+        chapterIntro: (j['chapterIntro'] as String?) ?? 'auto',
+        chapterOutro: (j['chapterOutro'] as String?) ?? 'auto',
         sleepTimerMinutes: (j['sleepTimerMinutes'] as int?) ?? 0,
       );
 

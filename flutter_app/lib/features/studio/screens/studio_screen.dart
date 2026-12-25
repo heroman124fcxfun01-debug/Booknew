@@ -880,6 +880,30 @@ class _StudioScreenState extends State<StudioScreen> {
         Icons.graphic_eq_rounded,
         'Âm hưởng mềm mại, bay bổng nhẹ nhàng'
       ),
+      ReaderAmbientSound.coTrang: (
+        Icons.music_note_rounded,
+        'Đàn tranh thong thả, hợp truyện cổ trang'
+      ),
+      ReaderAmbientSound.tienHiep: (
+        Icons.air_rounded,
+        'Sáo và chuông, không khí núi tiên'
+      ),
+      ReaderAmbientSound.saTruong: (
+        Icons.whatshot_rounded,
+        'Trống trận và kèn, hợp cảnh giao chiến'
+      ),
+      ReaderAmbientSound.langMan: (
+        Icons.favorite_rounded,
+        'Piano trong trẻo cho chuyện tình'
+      ),
+      ReaderAmbientSound.uAm: (
+        Icons.dark_mode_rounded,
+        'Chuông trầm, hợp truyện ma, trinh thám'
+      ),
+      ReaderAmbientSound.loFi: (
+        Icons.headphones_rounded,
+        'Nhịp lo-fi chậm, đọc khuya'
+      ),
     };
     Widget round(IconData icon) => Container(
           width: 38,

@@ -1,3 +1,4 @@
+import '../data/chapter_jingle.dart';
 import '../../../core/widgets/fast_scrollbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'reader_cast_section.dart';

@@ -50,6 +50,7 @@ flutter:
     - assets/vieneu_turbo/voices_v3_turbo.json
     - assets/vieneu_turbo/brands.tsv
     - assets/ambient/
+    - assets/jingles/
     - assets/paper/
     - assets/backgrounds/
     - assets/covers/

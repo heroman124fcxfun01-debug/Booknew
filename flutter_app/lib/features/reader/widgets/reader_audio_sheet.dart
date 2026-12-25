@@ -195,6 +195,20 @@ Widget readerAudioBody(
                       format: (v) => '${(v * 100).round()}%',
                       onChanged: (v) => emit(local.copyWith(ambientVolume: v)),
                     ),
+                  const SizedBox(height: 10),
+                  _JinglePicker(
+                    title: 'Nhạc mở đầu chương',
+                    selected: local.chapterIntro,
+                    onChanged: (v) => emit(local.copyWith(chapterIntro: v)),
+                    onPreview: () => audioController.previewJingle('intro'),
+                  ),
+                  const SizedBox(height: 8),
+                  _JinglePicker(
+                    title: 'Nhạc kết chương',
+                    selected: local.chapterOutro,
+                    onChanged: (v) => emit(local.copyWith(chapterOutro: v)),
+                    onPreview: () => audioController.previewJingle('outro'),
+                  ),
                   const Divider(height: 26),
                   // 4. Chế độ giọng nhân vật
                   ReaderCastSection(
@@ -355,6 +369,57 @@ class _AmbientPicker extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Chọn nhạc đầu/cuối chương: có sẵn hoặc bài đã nhập từ máy.
+class _JinglePicker extends StatelessWidget {
+  const _JinglePicker({
+    required this.title,
+    required this.selected,
+    required this.onChanged,
+    required this.onPreview,
+  });
+
+  final String title;
+  final String selected;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = StudioController.current;
+    Widget picker() {
+      final labels = <String, String>{
+        kJingleOff: 'Tắt',
+        kJingleAuto: 'Theo nhạc nền',
+        ...kJingleStyles,
+        for (final t in studio?.customAmbientTracks ?? const [])
+          '$kJingleFile${t.filePath}': t.title,
+      };
+      return Row(
+        children: [
+          Expanded(
+            child: NeoDropdown<String>(
+              expand: true,
+              title: title,
+              values: [...labels.keys],
+              selected: labels.containsKey(selected) ? selected : kJingleOff,
+              labelOf: (k) => '$title: ${labels[k] ?? ''}',
+              onChanged: onChanged,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Nghe thử',
+            icon: const Icon(Icons.play_circle_outline_rounded),
+            onPressed: onPreview,
+          ),
+        ],
+      );
+    }
+
+    if (studio == null) return picker();
+    return AnimatedBuilder(animation: studio, builder: (_, __) => picker());
   }
 }
 

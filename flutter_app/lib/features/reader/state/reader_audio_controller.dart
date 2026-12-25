@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../data/chapter_jingle.dart';
 import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../studio/services/vieneu_bridge.dart';
@@ -49,6 +50,13 @@ class ReaderAudioController extends ChangeNotifier {
 
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _ambientPlayer = AudioPlayer();
+  final AudioPlayer _jinglePlayer = AudioPlayer();
+
+  /// Đang phát nhạc đầu/cuối chương; hoàn tất khi hết bài hoặc bị ngắt.
+  Completer<void>? _jingle;
+
+  /// Chương đã chèn nhạc mở đầu, để tua về đoạn đầu không phát lại.
+  List<String>? _introFor;
 
   AdvancedReaderSettings _settings;
   AdvancedReaderSettings get settings => _settings;
@@ -156,11 +164,7 @@ class ReaderAudioController extends ChangeNotifier {
         onParagraphChanged?.call(_activeParagraphIndex);
         notifyListeners();
       case 'chapterDone':
-        if (onRequestNextChapter != null) {
-          onRequestNextChapter?.call();
-        } else {
-          stop();
-        }
+        unawaited(_finishChapter());
       case 'error':
         final message = (e['message'] as String?) ?? 'Lỗi giọng VieNeu';
         // Giọng bị treo giữa chừng: tự đọc lại từ chỗ đang đọc (tối đa 2 lần liền).
@@ -219,7 +223,8 @@ class ReaderAudioController extends ChangeNotifier {
       await VieNeuBridge.call<void>('speak', {
         'unitsFor': (int p) =>
             unitsOf(paragraphs[p], p == index ? from : 0),
-        'next': nextChapter,
+        // Có nhạc đầu/cuối chương thì dừng ở cuối chương để chèn nhạc.
+        'next': _wantsJingles ? null : nextChapter,
         'count': paragraphs.length,
         'start': index,
         'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
@@ -484,6 +489,7 @@ class ReaderAudioController extends ChangeNotifier {
   String? _ambientKey;
 
   Future<void> _syncAmbientSound() async {
+    if (_jingle != null) return;
     try {
       Source? source;
       String? key;
@@ -515,6 +521,79 @@ class ReaderAudioController extends ChangeNotifier {
       await _ambientPlayer.play(source, volume: volume);
     } catch (_) {
       _ambientKey = null;
+    }
+  }
+
+  bool get _wantsJingles =>
+      _settings.chapterIntro != kJingleOff ||
+      _settings.chapterOutro != kJingleOff;
+
+  /// Phát nhạc [part] ('intro'/'outro') rồi mới trả về. Nhạc nền tạm nghỉ.
+  Future<void> _playJingle(String part) async {
+    final track = jingleTrack(
+        part,
+        part == 'intro' ? _settings.chapterIntro : _settings.chapterOutro,
+        _settings.ambientSound.assetKey ??
+            (_settings.ambientSound == ReaderAmbientSound.none
+                ? 'none'
+                : null));
+    if (track == null) return;
+    _cancelJingle();
+    final done = _jingle = Completer<void>();
+    StreamSubscription<void>? sub;
+    try {
+      final Source source;
+      if (track.startsWith(kJingleFile)) {
+        final path = track.substring(kJingleFile.length);
+        if (!await File(path).exists()) return;
+        source = DeviceFileSource(path);
+      } else {
+        source = AssetSource(track.substring('asset:'.length));
+      }
+      sub = _jinglePlayer.onPlayerComplete.listen((_) {
+        if (!done.isCompleted) done.complete();
+      });
+      await _ambientPlayer.pause();
+      if (done.isCompleted) return;
+      await _jinglePlayer.setReleaseMode(ReleaseMode.stop);
+      await _jinglePlayer.play(source, volume: 0.7);
+      // Bị ngắt đúng lúc đang mở tệp.
+      if (done.isCompleted && _jingle == null) await _jinglePlayer.stop();
+      // Bài tự nạp dài thì chỉ lấy đoạn đầu.
+      await done.future.timeout(const Duration(seconds: 15), onTimeout: () {});
+    } catch (_) {
+      // Không phát được nhạc thì đọc luôn.
+    } finally {
+      await sub?.cancel();
+      if (identical(_jingle, done)) {
+        _jingle = null;
+        _jinglePlayer.stop().ignore();
+      }
+    }
+  }
+
+  void _cancelJingle() {
+    final playing = _jingle;
+    if (playing == null) return;
+    _jingle = null;
+    if (!playing.isCompleted) playing.complete();
+    _jinglePlayer.stop().ignore();
+  }
+
+  /// Nghe thử trong bảng cài đặt, chỉ khi không đang đọc.
+  Future<void> previewJingle(String part) async {
+    if (!_isPlaying) await _playJingle(part);
+  }
+
+  /// Hết chương: phát nhạc kết rồi mới sang chương.
+  Future<void> _finishChapter() async {
+    final token = _speakToken;
+    if (longEnoughForJingle(_paragraphs)) await _playJingle('outro');
+    if (_disposed || !_isPlaying || token != _speakToken) return;
+    if (onRequestNextChapter != null) {
+      onRequestNextChapter?.call();
+    } else {
+      await stop();
     }
   }
 
@@ -601,6 +680,7 @@ class ReaderAudioController extends ChangeNotifier {
     if (_paragraphs.isEmpty) return;
     final clamped = index.clamp(0, _paragraphs.length - 1);
     _speakToken++;
+    _cancelJingle();
     final token = _speakToken;
     _activeParagraphIndex = clamped;
     _wordStart = -1;
@@ -610,6 +690,21 @@ class ReaderAudioController extends ChangeNotifier {
     _isPaused = false;
     onParagraphChanged?.call(clamped);
     notifyListeners();
+
+    // Bắt đầu một chương mới từ đầu: dạo nhạc trước khi đọc.
+    if (clamped == 0 &&
+        fromChar == 0 &&
+        !identical(_introFor, _paragraphs) &&
+        longEnoughForJingle(_paragraphs)) {
+      _introFor = _paragraphs;
+      await _stopVieNeu();
+      try {
+        await _tts.stop();
+      } catch (_) {}
+      if (token != _speakToken) return;
+      await _playJingle('intro');
+      if (_disposed || token != _speakToken) return;
+    }
     await _syncAmbientSound();
 
     if (_useVieNeu) {
@@ -712,10 +807,8 @@ class ReaderAudioController extends ChangeNotifier {
 
     if (_activeParagraphIndex + 1 < _paragraphs.length) {
       await playFromParagraph(_activeParagraphIndex + 1);
-    } else if (onRequestNextChapter != null) {
-      onRequestNextChapter?.call();
     } else {
-      await stop();
+      await _finishChapter();
     }
   }
 
@@ -735,6 +828,7 @@ class ReaderAudioController extends ChangeNotifier {
     _speakToken++;
     _isPlaying = false;
     _isPaused = true;
+    _cancelJingle();
     await _stopVieNeu();
     try {
       await _tts.stop();
@@ -750,6 +844,8 @@ class ReaderAudioController extends ChangeNotifier {
     _activeParagraphIndex = -1;
     _wordStart = -1;
     _wordEnd = -1;
+    _introFor = null;
+    _cancelJingle();
     await _stopVieNeu();
     try {
       await _tts.stop();
@@ -776,6 +872,8 @@ class ReaderAudioController extends ChangeNotifier {
     _stopVieNeu();
     _tts.stop();
     _ambientPlayer.dispose();
+    _cancelJingle();
+    _jinglePlayer.dispose();
     super.dispose();
   }
 }
