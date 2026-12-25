@@ -19,6 +19,8 @@ TAU = math.tau
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'covers')
 rng = np.random.default_rng(11)
 random.seed(11)
+# True khi vẽ bản làm khung cho ảnh bìa gốc: bỏ nhãn tên sách để khỏi ló ra.
+FRAME_ONLY = False
 
 
 def hexrgb(h):
@@ -106,6 +108,8 @@ def jewel(img, cx, cy, r, color):
 
 def plate(img, x, y, w, h, color, radius=6, border=True):
     """Nhãn da dán để đặt tên sách."""
+    if FRAME_ONLY:
+        return
     paint(img, mask(lambda c: (rrect(c, x, y, w, h, radius), c.fill())), color, 0.96)
     if border:
         def lines(c):
@@ -585,7 +589,8 @@ def marbled():
             c.set_line_width(width)
             c.rectangle(52 + inset, 58 + inset, 132 - 2 * inset, 96 - 2 * inset)
             c.stroke()
-    paint(img, mask(label), 0x5A2418)
+    if not FRAME_ONLY:
+        paint(img, mask(label), 0x5A2418)
     return img
 
 
@@ -641,7 +646,8 @@ def deco():
         for side in (-1, 1):
             diamond(c, 100 + side * 16, 68, 4)
             diamond(c, 100 + side * 16, 172, 4)
-    gilt(img, mask(crown))
+    if not FRAME_ONLY:
+        gilt(img, mask(crown))
     return img
 
 
@@ -790,8 +796,12 @@ COVERS = {
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for name, draw in COVERS.items():
-        out = np.clip(draw(), 0, 255).astype(np.uint8)
-        cv2.imwrite(os.path.join(OUT, name + '.jpg'), cv2.cvtColor(out, cv2.COLOR_RGB2BGR),
-                    [cv2.IMWRITE_JPEG_QUALITY, 86])
-        print(name)
+    for suffix, FRAME_ONLY in (('', False), ('_khung', True)):
+        for name, draw in COVERS.items():
+            rng = np.random.default_rng(11)
+            random.seed(11)
+            out = np.clip(draw(), 0, 255).astype(np.uint8)
+            cv2.imwrite(os.path.join(OUT, name + suffix + '.jpg'),
+                        cv2.cvtColor(out, cv2.COLOR_RGB2BGR),
+                        [cv2.IMWRITE_JPEG_QUALITY, 86])
+            print(name + suffix)

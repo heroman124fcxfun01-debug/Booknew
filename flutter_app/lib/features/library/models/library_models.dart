@@ -83,6 +83,17 @@ enum LibraryViewMode {
 
 /// Mẫu bìa như bản Kotlin: [keepsImage] phủ khung lên ảnh cũ, còn lại vẽ mới.
 enum BookCoverTemplate {
+  // Cùng bộ bìa cổ, nhưng làm khung quanh ảnh bìa gốc của sách.
+  peacockFrame('frm_khong_tuoc', 'Khổng tước', 0xFF0F3D2E, 0xFFE8C472, true, image: 'khong_tuoc'),
+  crimsonGiltFrame('frm_vai_do', 'Vải đỏ', 0xFF7A1220, 0xFFE8C472, true, image: 'vai_do'),
+  roseGiltFrame('frm_hoa_hong', 'Hoa hồng', 0xFF14305E, 0xFFE8C472, true, image: 'hoa_hong'),
+  gardenFrame('frm_vuon_hoa', 'Vườn hoa', 0xFF1F3B2D, 0xFFE8C472, true, image: 'vuon_hoa'),
+  persianFrame('frm_ba_tu', 'Ba Tư', 0xFF5B2B14, 0xFFE8C472, true, image: 'ba_tu'),
+  jewelledFrame('frm_dinh_ngoc', 'Đính ngọc', 0xFF4A0D2B, 0xFFE8C472, true, image: 'dinh_ngoc'),
+  marbledFrame('frm_cam_thach', 'Cẩm thạch', 0xFF17365C, 0xFFE8C472, true, image: 'cam_thach'),
+  sunburstFrame('frm_mat_troi', 'Tia nắng', 0xFF12151C, 0xFFE8C472, true, image: 'mat_troi'),
+  cranesFrame('frm_hac_vang', 'Hạc vàng', 0xFF142B4C, 0xFFE8C472, true, image: 'hac_vang'),
+  astronomyFrame('frm_thien_van', 'Thiên văn', 0xFF161A45, 0xFFE8C472, true, image: 'thien_van'),
   // Bìa đóng sách kiểu cổ: ảnh vẽ sẵn (tool/gen_covers.py), app đè tên sách.
   peacock('img_khong_tuoc', 'Khổng tước', 0xFF0F3D2E, 0xFFE8C472, false, image: 'khong_tuoc'),
   crimsonGilt('img_vai_do', 'Vải đỏ', 0xFF7A1220, 0xFFE8C472, false, image: 'vai_do'),

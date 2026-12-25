@@ -112,7 +112,8 @@ class LibraryBookCoverThumbnail extends StatelessWidget {
                 title: title,
                 author: author,
                 tint: tint,
-                image: base)
+                // Khung bìa cổ mà sách không có ảnh thì vẽ bìa đầy đủ.
+                image: chosen.image != null && !hasFile ? null : base)
             : base,
       ),
       ),
@@ -178,6 +179,55 @@ class BookCoverArt extends StatelessWidget {
     'thien_van': (Rect.fromLTWH(40, 172, 120, 56), 0xFFF3D58C),
   };
 
+  /// Ô dán ảnh bìa gốc trên từng bìa cổ, chừa lại phần hoa văn đẹp nhất.
+  static const _windows = <String, Rect>{
+    'khong_tuoc': Rect.fromLTWH(48, 118, 104, 154),
+    'vai_do': Rect.fromLTWH(37, 62, 126, 182),
+    'hoa_hong': Rect.fromLTWH(44, 58, 112, 172),
+    'vuon_hoa': Rect.fromLTWH(30, 42, 140, 206),
+    'ba_tu': Rect.fromLTWH(34, 46, 132, 198),
+    'dinh_ngoc': Rect.fromLTWH(33, 42, 134, 206),
+    'cam_thach': Rect.fromLTWH(49, 42, 136, 206),
+    'mat_troi': Rect.fromLTWH(42, 34, 116, 172),
+    'hac_vang': Rect.fromLTWH(42, 108, 116, 164),
+    'thien_van': Rect.fromLTWH(45, 126, 110, 150),
+  };
+
+  Widget _framedPhoto(String name, Widget photo) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/covers/${name}_khung.jpg',
+              fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+          Positioned.fromRect(
+            rect: _windows[name]!,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFFFEDB8),
+                    Color(0xFFC8963C),
+                    Color(0xFFF3D58C),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(3),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black54,
+                      blurRadius: 7,
+                      offset: Offset(3, 4)),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: SizedBox.expand(child: photo),
+              ),
+            ),
+          ),
+        ],
+      );
+
   Widget _bound(String name) {
     final (plate, ink) = _plates[name]!;
     final color = tint == null ? Color(ink) : Color.lerp(tint, Color(ink), 0.4)!;
@@ -228,7 +278,12 @@ class BookCoverArt extends StatelessWidget {
 
   Widget _art() {
     final bound = template.image;
-    if (bound != null) return _bound(bound);
+    if (bound != null) {
+      final photo = image;
+      return template.keepsImage && photo != null
+          ? _framedPhoto(bound, photo)
+          : _bound(bound);
+    }
     final accent = tint ?? template.accent;
     final back = template.swatch;
     final light = back.computeLuminance() > 0.5;
