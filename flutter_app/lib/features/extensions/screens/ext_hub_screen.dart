@@ -478,6 +478,24 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
               text: 'Gỡ tiện ích',
               icon: Icons.delete_outline_rounded,
               onTap: () async {
+                // Hỏi lại một lần để khỏi lỡ tay gỡ mất.
+                final ok = await showDialog<bool>(
+                  context: ctx,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Gỡ tiện ích?'),
+                    content: Text('Gỡ "${ext.name}" khỏi danh sách nguồn?'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(d, false),
+                          child: const Text('Hủy')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(d, true),
+                          child: const Text('Gỡ',
+                              style: TextStyle(color: Color(0xFFD32F2F)))),
+                    ],
+                  ),
+                );
+                if (ok != true || !ctx.mounted) return;
                 Navigator.of(ctx).pop();
                 await store.uninstall(ext);
               },
