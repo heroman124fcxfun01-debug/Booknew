@@ -67,15 +67,18 @@ class LibraryTieredShelf extends StatelessWidget {
       recent ??= books.isEmpty ? null : books.first;
       final rest = [for (final b in books) if (b.id != recent?.id) b];
 
-      final faceH = tierH * 0.78;
+      // Cao bằng cuốn gáy cao nhất trên kệ, không để bìa lọt thỏm.
+      final faceH = tierH * 0.91;
       final faceW = faceH * 50 / 72;
+      final potW = tierH * 0.3;
 
       // Chia sách vào từng tầng cho tới khi hết chỗ. Có cuốn đứng, cuốn nghiêng
       // tựa vào cuốn bên cạnh, và chồng sách nằm ngang.
       final tiers = <List<_Item>>[for (var i = 0; i < _tiers; i++) []];
       var next = 0;
       for (var t = 0; t < _tiers; t++) {
-        var room = inner - (t == 0 && recent != null ? faceW + 22 : 0);
+        var room =
+            inner - (t == 0 && recent != null ? faceW + 22 + potW : 0);
         while (next < rest.length) {
           final item = _makeItem(rest, next, tierH);
           if (item.width > room) break;
@@ -239,11 +242,11 @@ class LibraryTieredShelf extends StatelessWidget {
                     // Cuốn đang đọc đứng giữa hàng, sách tản ra hai bên.
                     for (var i = 0; i < list.length; i++) ...[
                       if (face != null && i == (list.length + 1) ~/ 2)
-                        _face(face, faceW, faceH),
+                        ..._faceWithPot(face, faceW, faceH, tierH),
                       list[i].build(context),
                     ],
                     if (face != null && list.length <= (list.length + 1) ~/ 2)
-                      _face(face, faceW, faceH),
+                      ..._faceWithPot(face, faceW, faceH, tierH),
                     const Spacer(),
                   ],
                 ),
@@ -366,6 +369,18 @@ class LibraryTieredShelf extends StatelessWidget {
       ),
     );
   }
+
+  /// Cuốn mới đọc và ống bút lông đặt ngay bên cạnh.
+  List<Widget> _faceWithPot(
+          LibraryBook b, double w, double h, double tierH) =>
+      [
+        _face(b, w, h),
+        SizedBox(
+          width: tierH * 0.3,
+          height: tierH * 0.78,
+          child: const CustomPaint(painter: _BrushPotPainter()),
+        ),
+      ];
 
   Widget _face(LibraryBook b, double w, double h) {
     final selected = selectedBookIds.contains(b.id) || b.id == highlightedBookId;
@@ -791,4 +806,115 @@ class _FlatSpinePainter extends CustomPainter {
   @override
   bool shouldRepaint(_FlatSpinePainter o) =>
       o.color != color || o.shadeTop != shadeTop || o.selected != selected;
+}
+
+/// Ống tre cắm mấy cây bút lông.
+class _BrushPotPainter extends CustomPainter {
+  const _BrushPotPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final w = size.width, h = size.height;
+    final potTop = h * 0.56, rim = w * 0.16;
+    final left = w * 0.09, right = w * 0.91;
+    final mouth = Rect.fromLTRB(left, potTop - rim / 2, right, potTop + rim / 2);
+
+    // Bóng dưới đáy ống.
+    canvas.drawOval(
+      Rect.fromLTRB(left - 2, h - rim * 0.6, right + 5, h + 1),
+      Paint()
+        ..color = const Color(0x80000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
+    // Lòng ống tối.
+    canvas.drawOval(mouth, Paint()..color = const Color(0xFF2A1A0C));
+
+    // Các cây bút: (chân, ngọn, màu cán, màu lông).
+    void brush(double from, double to, double top, Color stick, Color hair) {
+      final a = Offset(w * from, potTop + rim * 0.3);
+      final b = Offset(w * to, h * top);
+      final dir = (b - a) / (b - a).distance;
+      final side = Offset(-dir.dy, dir.dx);
+      final neck = b - dir * (h * 0.13);
+      canvas.drawLine(
+          a,
+          neck,
+          Paint()
+            ..color = stick
+            ..strokeWidth = w * 0.075
+            ..strokeCap = StrokeCap.round);
+      canvas.drawLine(
+          neck - dir * 3,
+          neck + dir * 1.5,
+          Paint()
+            ..color = const Color(0xFFCFA54E)
+            ..strokeWidth = w * 0.1);
+      final belly = w * 0.1;
+      final mid = neck + dir * (h * 0.05);
+      canvas.drawPath(
+        Path()
+          ..moveTo(neck.dx + side.dx * belly * 0.55,
+              neck.dy + side.dy * belly * 0.55)
+          ..quadraticBezierTo(mid.dx + side.dx * belly,
+              mid.dy + side.dy * belly, b.dx, b.dy)
+          ..quadraticBezierTo(
+              mid.dx - side.dx * belly,
+              mid.dy - side.dy * belly,
+              neck.dx - side.dx * belly * 0.55,
+              neck.dy - side.dy * belly * 0.55)
+          ..close(),
+        Paint()..color = hair,
+      );
+    }
+
+    brush(0.36, 0.14, 0.10, const Color(0xFF7A4A22), const Color(0xFFE8DCC0));
+    brush(0.64, 0.86, 0.14, const Color(0xFF5A2A1C), const Color(0xFF2B2420));
+    brush(0.45, 0.40, 0.01, const Color(0xFFB98A4A), const Color(0xFF6B4A34));
+    brush(0.56, 0.65, 0.07, const Color(0xFF33221A), const Color(0xFFD9CBA8));
+
+    // Thân ống tre, che phần chân bút.
+    final body = Path()
+      ..moveTo(left, potTop)
+      ..arcTo(mouth, math.pi, -math.pi, false)
+      ..lineTo(right, h - rim / 2)
+      ..arcTo(
+          Rect.fromLTRB(left, h - rim, right, h), 0, math.pi, false)
+      ..close();
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFF6E4A1E),
+            Color(0xFFD9AE62),
+            Color(0xFFA9782F),
+            Color(0xFF4F3212),
+          ],
+          stops: [0.0, 0.32, 0.64, 1.0],
+        ).createShader(Rect.fromLTRB(left, potTop, right, h)),
+    );
+    // Hai đốt tre.
+    final joint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0x993A2408);
+    for (final y in [potTop + (h - potTop) * 0.18, h - (h - potTop) * 0.18]) {
+      canvas.drawArc(Rect.fromLTRB(left, y - rim / 2, right, y + rim / 2), 0,
+          math.pi, false, joint);
+    }
+    // Miệng ống bắt sáng.
+    canvas.drawArc(
+        mouth,
+        0,
+        math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = const Color(0xFFF0D49A));
+  }
+
+  @override
+  bool shouldRepaint(_BrushPotPainter o) => false;
 }
