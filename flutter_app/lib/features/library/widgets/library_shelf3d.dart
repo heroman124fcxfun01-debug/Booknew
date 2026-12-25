@@ -821,7 +821,8 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
     if (widget.books.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, box) {
       final stageH = math.max(280.0, box.maxHeight - 96 - 118);
-      var coverW = math.min(252.0, math.max(160.0, box.maxWidth * 0.70));
+      // Hẹp hơn một chút để hai bên còn chỗ cho nghiên mực và bút lông.
+      var coverW = math.min(252.0, math.max(160.0, box.maxWidth * 0.56));
       final coverH = math.min(coverW * 72 / 50, stageH - 84);
       coverW = coverH * 50 / 72;
       final top = ((stageH - coverH) * 0.62).clamp(46.0, 128.0);
@@ -853,10 +854,17 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
               child: SizedBox(
                 height: stageH,
                 width: box.maxWidth,
-                child: AnimatedBuilder(
-                  animation: _pos,
-                  builder: (context, _) =>
-                      _stack(box.maxWidth, coverW, coverH, top),
+                child: Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Positioned.fill(child: _ScholarDesk()),
+                    AnimatedBuilder(
+                      animation: _pos,
+                      builder: (context, _) =>
+                          _stack(box.maxWidth, coverW, coverH, top),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1007,6 +1015,42 @@ class _LibraryCardDeck3DState extends State<LibraryCardDeck3D>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Bàn học thư sinh dưới chồng sách: mặt gỗ, nghiên và thỏi mực bên trái,
+/// bút lông gác giá bên phải. Ảnh sinh bằng tool/gen_desk.py.
+class _ScholarDesk extends StatelessWidget {
+  const _ScholarDesk();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: LayoutBuilder(builder: (context, box) {
+        final itemW = math.min(120.0, box.maxWidth * 0.265);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset('assets/desk/desk.jpg', fit: BoxFit.cover),
+              Positioned(
+                left: -2,
+                bottom: 18,
+                width: itemW,
+                child: Image.asset('assets/desk/inkstone.png'),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 14,
+                width: itemW,
+                child: Image.asset('assets/desk/brush.png'),
+              ),
+            ],
+          ),
+        );
+      }),
     );
   }
 }
