@@ -588,15 +588,6 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
                     fit: StackFit.expand,
                     children: [
                       ExtSourceCover(e),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: NeoCircleIconButton(
-                          size: 28,
-                          onTap: () => _manage(e),
-                          child: const Icon(Icons.more_vert_rounded, size: 16),
-                        ),
-                      ),
                       if (store.pinned.contains(e.id))
                         const Positioned(
                           top: 6,

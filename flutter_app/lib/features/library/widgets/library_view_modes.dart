@@ -449,23 +449,6 @@ class _LibraryCoverGridView extends StatelessWidget {
                                 : null,
                           ),
                         ),
-                      Positioned(
-                        right: 2,
-                        bottom: 4,
-                        child: GestureDetector(
-                          onTap: () => _showBookActionSheet(context, book, callbacks),
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(boxShadow: neoDrop(context),
-                              color: neo.paperSurface.withValues(alpha: 0.92),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: neo.inkBorder, width: 1.2),
-                            ),
-                            child: const Icon(Icons.more_vert_rounded, size: 14),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
