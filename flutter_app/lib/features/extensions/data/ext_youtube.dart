@@ -108,6 +108,117 @@ class ExtYoutube {
     return _ok(items, 'yt:$q');
   }
 
+  // --------------------------------------------- tìm playlist chứa một video
+
+  /// Tên bộ truyện đoán từ tên video: bỏ phần trong ngoặc, số tập và các số.
+  /// Trả từng khúc tên (cắt ở `|` và gạch ngang), khúc đầu thường là tên truyện.
+  static List<String> seriesParts(String title) {
+    var t = title.replaceAll(RegExp(r'[\[\(【][^\]\)】]*[\]\)】]'), ' | ');
+    t = t.replaceAll(
+        RegExp(
+            r'(tập|phần|chương|hồi|kỳ|quyển|số|episode|ep|part)\s*[.:#-]?\s*\d+(\s*[-–~]\s*\d+)?',
+            caseSensitive: false,
+            unicode: true),
+        ' | ');
+    t = t.replaceAll(RegExp(r'#?\d+(\s*[-–~/]\s*\d+)*'), ' ');
+    final edge = RegExp(r'^[\s.,;_–—-]+|[\s.,;_–—-]+$');
+    final letter = RegExp(r'\p{L}', unicode: true);
+    return [
+      for (final s in t.split(RegExp(r'\s*[|•:]\s*|\s+[-–—]\s+')))
+        if (letter.hasMatch(s))
+          s.replaceAll(RegExp(r'\s+'), ' ').replaceAll(edge, ''),
+    ];
+  }
+
+  static Set<String> _words(String s) => s
+      .toLowerCase()
+      .split(RegExp(r'[\s.,!?;:"“”|()\[\]-]+'))
+      .where((w) => w.length > 1)
+      .toSet();
+
+  /// Tìm các danh sách phát có chứa video [url]. YouTube không cho biết sẵn video
+  /// thuộc playlist nào, nên tìm theo tên bộ truyện và link trong phần mô tả rồi
+  /// mở từng danh sách ra kiểm tra. Mỗi kết quả: `name`, `link`, `count`,
+  /// `index` (vị trí video trong danh sách, -1 nếu chỉ là tên giống).
+  Future<List<Map<String, dynamic>>> findPlaylists(
+      String url, String title, String author) async {
+    final vid = videoId(url);
+    var name = title;
+    var channel = author;
+    final found = <String, String>{}; // mã playlist -> tên
+    try {
+      final v = await _yt.videos
+          .get(VideoId(vid))
+          .timeout(const Duration(seconds: 15));
+      name = v.title;
+      channel = v.author;
+      for (final m in RegExp(r'[?&]list=((?:PL|OL|FL)[\w-]{10,})')
+          .allMatches(v.description)
+          .take(3)) {
+        found[m.group(1)!] = '';
+      }
+    } catch (_) {
+      // Không lấy được mô tả thì vẫn tìm theo tên.
+    }
+    final parts = seriesParts(name);
+    final series = parts.isEmpty ? name : parts.first;
+    final queries = <String>{
+      '$series $channel'.trim(),
+      series,
+      if (parts.length > 1) parts.take(3).join(' '),
+    };
+    for (final q in queries) {
+      try {
+        final list = await _yt.search
+            .searchContent(q, filter: TypeFilters.playlist)
+            .timeout(const Duration(seconds: 15));
+        for (final r in list.whereType<SearchPlaylist>().take(6)) {
+          final old = found[r.id.value];
+          if (old == null || old.isEmpty) found[r.id.value] = r.title;
+        }
+      } catch (_) {
+        // Một lần tìm lỗi thì bỏ qua, còn lần khác.
+      }
+      if (found.length >= 10) break;
+    }
+    final want = _words(series);
+    final checked = await Future.wait([
+      for (final e in found.entries.take(10))
+        () async {
+          try {
+            final link = 'https://www.youtube.com/playlist?list=${e.key}';
+            final toc = await _playlistToc(link)
+                .timeout(const Duration(seconds: 40));
+            final index = toc.indexWhere((c) => '${c['url']}'.endsWith(vid));
+            var label = e.value;
+            if (label.isEmpty) {
+              label = '${(await _detail(link))['name'] ?? 'Danh sách phát'}';
+            }
+            final same = want.isNotEmpty &&
+                _words(label).intersection(want).length >= want.length * 0.6;
+            if (index < 0 && !same) return null;
+            return <String, dynamic>{
+              'name': label,
+              'link': link,
+              'count': toc.length,
+              'index': index,
+            };
+          } catch (_) {
+            return null;
+          }
+        }(),
+    ]);
+    final out = checked.whereType<Map<String, dynamic>>().toList();
+    // Chắc chắn chứa video thì xếp trước, rồi tới danh sách dài hơn.
+    out.sort((a, b) {
+      final ha = (a['index'] as int) >= 0 ? 0 : 1;
+      final hb = (b['index'] as int) >= 0 ? 0 : 1;
+      if (ha != hb) return ha - hb;
+      return (b['count'] as int) - (a['count'] as int);
+    });
+    return out;
+  }
+
   Future<Map<String, dynamic>> _detail(String url) async {
     // Thiếu thông tin phụ (tên, ảnh, mô tả) không được làm hỏng cả mục lục:
     // lỗi thì trả bản tối thiểu, app giữ tên và ảnh từ kết quả tìm kiếm.

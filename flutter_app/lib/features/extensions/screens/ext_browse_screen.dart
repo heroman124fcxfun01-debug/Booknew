@@ -10,6 +10,7 @@ import '../../../core/widgets/neo_controls.dart';
 import '../../library/state/library_controller.dart';
 import '../../library/widgets/book_open_route.dart';
 import '../../wde/widgets/wde_browser_widgets.dart';
+import '../data/ext_youtube.dart';
 import '../widgets/ext_job_dialog.dart';
 import 'ext_reader_screen.dart';
 import '../state/ext_store.dart';
@@ -433,6 +434,71 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
     ));
   }
 
+  bool _finding = false;
+
+  bool get _isYtVideo =>
+      widget.ext.id == ExtYoutube.id && !item.url.contains('/playlist');
+
+  /// Video YouTube đăng lẻ: tìm danh sách phát chứa nó để nghe các tập khác.
+  Future<void> _findPlaylists() async {
+    setState(() => _finding = true);
+    List<Map<String, dynamic>> lists = const [];
+    try {
+      lists = await ExtYoutube.instance
+          .findPlaylists(item.url, item.title, item.author);
+    } catch (e) {
+      if (mounted) extToast(context, e);
+    }
+    if (!mounted) return;
+    setState(() => _finding = false);
+    if (lists.isEmpty) {
+      extToast(context, 'Không tìm thấy danh sách phát nào của video này.');
+      return;
+    }
+    final pick = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final p in lists)
+              ListTile(
+                leading: Icon((p['index'] as int) >= 0
+                    ? Icons.playlist_add_check_rounded
+                    : Icons.playlist_play_rounded),
+                title: Text('${p['name']}'),
+                subtitle: Text((p['index'] as int) >= 0
+                    ? '${p['count']} video · video này là số ${(p['index'] as int) + 1}'
+                    : '${p['count']} video · tên giống, không thấy video này'),
+                onTap: () => Navigator.of(sheet).pop(p),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final link = '${pick['link']}';
+    final next = store.shelf['${widget.ext.id}|$link'] ??
+        ExtItem(
+          extId: widget.ext.id,
+          url: link,
+          title: '${pick['name']}',
+          cover: item.cover,
+          author: item.author,
+        );
+    // Mở đúng chỗ video đang xem.
+    final index = pick['index'] as int;
+    if (index >= 0 && next.chapterIndex != index) {
+      next.chapterIndex = index;
+      next.audioMs = 0;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          ExtDetailScreen(ext: widget.ext, item: next, library: widget.library),
+    ));
+  }
+
   void _download() {
     try {
       // Tải về thì phải dùng mục lục đầy đủ và mới nhất: chưa tải hết thì để
@@ -554,6 +620,17 @@ class _ExtDetailScreenState extends State<ExtDetailScreen> {
                           enabled: chapters?.isNotEmpty == true,
                           onTap: () => _read(item.chapterIndex),
                         ),
+                        if (_isYtVideo) ...[
+                          const SizedBox(height: 10),
+                          NeoBlockButton(
+                            text: _finding
+                                ? 'Đang tìm danh sách phát…'
+                                : 'Tìm danh sách phát có video này',
+                            icon: Icons.playlist_play_rounded,
+                            enabled: !_finding,
+                            onTap: _findPlaylists,
+                          ),
+                        ],
                         if (item.description.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Text(item.description,
