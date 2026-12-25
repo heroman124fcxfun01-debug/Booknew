@@ -164,7 +164,71 @@ class BookCoverArt extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontFamily: 'Literata', fontSize: 12, color: color));
 
+  /// Ô đặt tên sách trên từng bìa ảnh (khung 200x290) và màu chữ.
+  static const _plates = <String, (Rect, int)>{
+    'khong_tuoc': (Rect.fromLTWH(30, 201, 140, 60), 0xFFF3D58C),
+    'vai_do': (Rect.fromLTWH(36, 102, 128, 88), 0xFFF3D58C),
+    'hoa_hong': (Rect.fromLTWH(48, 90, 104, 110), 0xFFF3D58C),
+    'vuon_hoa': (Rect.fromLTWH(36, 98, 128, 94), 0xFF1F3B2D),
+    'ba_tu': (Rect.fromLTWH(44, 119, 112, 54), 0xFFF3D58C),
+    'dinh_ngoc': (Rect.fromLTWH(39, 192, 122, 60), 0xFFF3D58C),
+    'cam_thach': (Rect.fromLTWH(58, 64, 120, 84), 0xFF3A1E14),
+    'mat_troi': (Rect.fromLTWH(36, 80, 128, 80), 0xFFF3D58C),
+    'hac_vang': (Rect.fromLTWH(33, 152, 134, 60), 0xFFF3D58C),
+    'thien_van': (Rect.fromLTWH(40, 172, 120, 56), 0xFFF3D58C),
+  };
+
+  Widget _bound(String name) {
+    final (plate, ink) = _plates[name]!;
+    final color = tint == null ? Color(ink) : Color.lerp(tint, Color(ink), 0.4)!;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset('assets/covers/$name.jpg',
+            fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+        Positioned.fromRect(
+          rect: plate,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: plate.width,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontFamily: 'EBGaramond',
+                            fontSize: 18,
+                            height: 1.15,
+                            fontWeight: FontWeight.w800,
+                            color: color)),
+                    if (author.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontFamily: 'EBGaramond',
+                              fontSize: 10.5,
+                              color: color.withValues(alpha: 0.85))),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _art() {
+    final bound = template.image;
+    if (bound != null) return _bound(bound);
     final accent = tint ?? template.accent;
     final back = template.swatch;
     final light = back.computeLuminance() > 0.5;

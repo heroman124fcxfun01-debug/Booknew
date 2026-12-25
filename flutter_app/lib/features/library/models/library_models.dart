@@ -83,6 +83,17 @@ enum LibraryViewMode {
 
 /// Mẫu bìa như bản Kotlin: [keepsImage] phủ khung lên ảnh cũ, còn lại vẽ mới.
 enum BookCoverTemplate {
+  // Bìa đóng sách kiểu cổ: ảnh vẽ sẵn (tool/gen_covers.py), app đè tên sách.
+  peacock('img_khong_tuoc', 'Khổng tước', 0xFF0F3D2E, 0xFFE8C472, false, image: 'khong_tuoc'),
+  crimsonGilt('img_vai_do', 'Vải đỏ', 0xFF7A1220, 0xFFE8C472, false, image: 'vai_do'),
+  roseGilt('img_hoa_hong', 'Hoa hồng', 0xFF14305E, 0xFFE8C472, false, image: 'hoa_hong'),
+  garden('img_vuon_hoa', 'Vườn hoa', 0xFF1F3B2D, 0xFFE8C472, false, image: 'vuon_hoa'),
+  persian('img_ba_tu', 'Ba Tư', 0xFF5B2B14, 0xFFE8C472, false, image: 'ba_tu'),
+  jewelled('img_dinh_ngoc', 'Đính ngọc', 0xFF4A0D2B, 0xFFE8C472, false, image: 'dinh_ngoc'),
+  marbled('img_cam_thach', 'Cẩm thạch', 0xFF17365C, 0xFFE8C472, false, image: 'cam_thach'),
+  sunburst('img_mat_troi', 'Tia nắng', 0xFF12151C, 0xFFE8C472, false, image: 'mat_troi'),
+  cranes('img_hac_vang', 'Hạc vàng', 0xFF142B4C, 0xFFE8C472, false, image: 'hac_vang'),
+  astronomy('img_thien_van', 'Thiên văn', 0xFF161A45, 0xFFE8C472, false, image: 'thien_van'),
   frame('photo_classic_frame', 'Khung ảnh', 0xFF2B241E, 0xFFE3C07B, true),
   bottomBand('photo_bottom_band', 'Dải đáy', 0xFF1F2A38, 0xFFE86A33, true),
   plaque('photo_frosted_plaque', 'Thẻ nổi', 0xFFF7F2E8, 0xFF2E5A4C, true),
@@ -121,12 +132,15 @@ enum BookCoverTemplate {
       'sculpted_3d_relief_edition', 'Phù điêu 3D', 0xFF1E293B, 0xFFE6A95C, false);
 
   const BookCoverTemplate(
-      this.keyName, this.label, this.swatchHex, this.accentHex, this.keepsImage);
+      this.keyName, this.label, this.swatchHex, this.accentHex, this.keepsImage,
+      {this.image});
   final String keyName;
   final String label;
   final int swatchHex;
   final int accentHex;
   final bool keepsImage;
+  /// Tên tệp ảnh nền trong assets/covers/; null là bìa vẽ bằng mã.
+  final String? image;
 
   Color get swatch => Color(swatchHex);
   Color get accent => Color(accentHex);
