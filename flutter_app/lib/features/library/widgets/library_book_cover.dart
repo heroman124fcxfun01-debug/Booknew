@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/library_models.dart';
+import 'book_cover_ornate.dart';
 
 /// Green check badge shown on completed books.
 class BookCompletedCheckBadge extends StatelessWidget {
@@ -157,24 +158,6 @@ class BookCoverArt extends StatelessWidget {
               height: 1.2,
               fontWeight: FontWeight.w700,
               color: color));
-
-  Widget _filmStrip(Color hole) => SizedBox(
-        height: 20,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            for (var i = 0; i < 11; i++)
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: hole.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-          ],
-        ),
-      );
 
   Widget _author(Color color) => Text(author,
       maxLines: 1,
@@ -370,8 +353,6 @@ class BookCoverArt extends StatelessWidget {
         ),
       BookCoverTemplate.gallery =>
         mounted(210, const EdgeInsets.fromLTRB(16, 16, 16, 4)),
-      BookCoverTemplate.slipcase3d =>
-        mounted(190, const EdgeInsets.fromLTRB(18, 14, 30, 6), turn: -0.035),
       BookCoverTemplate.crystal3d => DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -405,116 +386,6 @@ class BookCoverArt extends StatelessWidget {
             ),
           ],
         ),
-      BookCoverTemplate.sideStripe => ColoredBox(
-          color: back,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 40,
-                child: RotatedBox(
-                  quarterTurns: 3,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontFamily: 'Literata',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: accent)),
-                    ),
-                  ),
-                ),
-              ),
-              Container(width: 3, color: accent),
-              Expanded(child: SizedBox.expand(child: image)),
-            ],
-          ),
-        ),
-      BookCoverTemplate.vignette => Stack(
-          fit: StackFit.expand,
-          children: [
-            image!,
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  radius: 0.95,
-                  colors: [Colors.transparent, Color(0xCC000000)],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      border: Border.all(
-                          color: accent.withValues(alpha: 0.7), width: 1.2))),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 18,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _title(accent, size: 17),
-                  const SizedBox(height: 3),
-                  _author(Colors.white70),
-                ],
-              ),
-            ),
-          ],
-        ),
-      BookCoverTemplate.duotone => Stack(
-          fit: StackFit.expand,
-          children: [
-            image!,
-            ColoredBox(color: accent.withValues(alpha: 0.42)),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.center,
-                  colors: [Color(0x99000000), Colors.transparent],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 14,
-              right: 14,
-              top: 18,
-              child: Column(
-                children: [
-                  _title(Colors.white, size: 21),
-                  const SizedBox(height: 4),
-                  _author(Colors.white70),
-                ],
-              ),
-            ),
-          ],
-        ),
-      BookCoverTemplate.film => ColoredBox(
-          color: back,
-          child: Column(
-            children: [
-              _filmStrip(accent),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: SizedBox.expand(child: image),
-                ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: caption(accent),
-              ),
-              _filmStrip(accent),
-            ],
-          ),
-        ),
       BookCoverTemplate.classicPaper => drawn(
           colors: [base, Color.lerp(base, const Color(0xFFB89A6A), 0.35)!],
           text: const Color(0xFF3A2A1C),
@@ -544,6 +415,13 @@ class BookCoverArt extends StatelessWidget {
           colors: [Color.lerp(base, Colors.white, 0.18)!, deep],
           text: ink,
           emblem: Icons.stars_rounded),
+      // 15 mẫu hoa văn nằm ở book_cover_ornate.dart.
+      _ => OrnateCover(
+          template: template,
+          title: title,
+          author: author,
+          accent: accent,
+          image: image),
     };
   }
 }

@@ -9,16 +9,16 @@ import '../state/ext_store.dart';
 
 /// 10 bìa nguồn có sẵn, ghép từ mẫu bìa sách và hình nền đi kèm app.
 const List<(BookCoverTemplate, String?)> kSourceCoverPresets = [
-  (BookCoverTemplate.frame, 'thuy_mac_truc'),
-  (BookCoverTemplate.royal, 'thuy_mac_nui'),
-  (BookCoverTemplate.poster, 'bien_hoang_hon'),
-  (BookCoverTemplate.gallery, 'thuy_mac_song'),
-  (BookCoverTemplate.bottomBand, 'binh_minh_nui'),
-  (BookCoverTemplate.vignette, 'rung_thong_suong'),
-  (BookCoverTemplate.leather, null),
-  (BookCoverTemplate.tome3d, null),
-  (BookCoverTemplate.mystic, null),
-  (BookCoverTemplate.classicPaper, null),
+  (BookCoverTemplate.goldFiligree, 'thuy_mac_truc'),
+  (BookCoverTemplate.sealFrame, 'thuy_mac_nui'),
+  (BookCoverTemplate.decoFrame, 'bien_hoang_hon'),
+  (BookCoverTemplate.royalCrest, null),
+  (BookCoverTemplate.imperial, null),
+  (BookCoverTemplate.lotus, null),
+  (BookCoverTemplate.cyberpunk, null),
+  (BookCoverTemplate.galaxy, null),
+  (BookCoverTemplate.artNouveau, null),
+  (BookCoverTemplate.sakura, null),
 ];
 
 /// Nguồn chưa chọn bìa thì lấy một mẫu cố định theo mã nguồn.

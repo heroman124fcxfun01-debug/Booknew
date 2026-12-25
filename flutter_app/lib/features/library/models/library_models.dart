@@ -92,14 +92,25 @@ enum BookCoverTemplate {
   poster('photo_cinema_poster', 'Poster', 0xFF14161D, 0xFFF2C94C, true),
   royal('photo_gold_royal', 'Hoàng kim', 0xFF2A1C16, 0xFFE5B84B, true),
   gallery('photo_polaroid_gallery', 'Triển lãm', 0xFFF5EFE4, 0xFF7A3E24, true),
-  slipcase3d(
-      'photo_3d_collector_slipcase', 'Hộp 3D', 0xFF1D2A27, 0xFFD9AE5F, true),
   crystal3d('photo_3d_crystal_prism', 'Kính 3D', 0xFF161E2E, 0xFF7DD3FC, true),
   ribbon('photo_ribbon_banner', 'Ruy băng', 0xFF1B1F2A, 0xFFC8322B, true),
-  sideStripe('photo_side_stripe', 'Sọc bên', 0xFF20262E, 0xFFF2C94C, true),
-  vignette('photo_vignette_glow', 'Viền tối', 0xFF0E0F14, 0xFFEAD7A1, true),
-  duotone('photo_duotone_wash', 'Hai tông', 0xFF1A2A3A, 0xFF2D7FF9, true),
-  film('photo_film_strip', 'Dải phim', 0xFF0B0B0D, 0xFFF5F5F0, true),
+  // Khung hoa văn phủ lên ảnh bìa cũ.
+  goldFiligree('photo_gold_filigree', 'Văn vàng', 0xFF231A10, 0xFFE5B84B, true),
+  baroque('photo_baroque', 'Baroque', 0xFF2A0F14, 0xFFE0AE52, true),
+  decoFrame('photo_art_deco', 'Art Deco', 0xFF0F1C22, 0xFFE8C66A, true),
+  sealFrame('photo_seal_frame', 'Triện vàng', 0xFF3A0C08, 0xFFE9B949, true),
+  neonFrame('photo_neon_hud', 'Neon', 0xFF0B0A1C, 0xFF00F0FF, true),
+  // Bìa hoa văn vẽ mới.
+  cyberpunk('art_cyberpunk', 'Cyberpunk', 0xFF240A45, 0xFF00F0FF, false),
+  royalCrest('art_royal_crest', 'Quý tộc', 0xFF14264F, 0xFFE3BC5C, false),
+  imperial('art_imperial', 'Cung đình', 0xFFA3150F, 0xFFF0C24F, false),
+  lotus('art_lotus', 'Sen vàng', 0xFF0B4F4A, 0xFFE9C46A, false),
+  galaxy('art_galaxy', 'Tinh vân', 0xFF17114A, 0xFFF2D27A, false),
+  artNouveau('art_nouveau', 'Hoa leo', 0xFFF5EBD3, 0xFFB08A3E, false),
+  sakura('art_sakura', 'Anh đào', 0xFFFFD9E2, 0xFFC99A45, false),
+  gothic('art_gothic', 'Gothic', 0xFF3A0A14, 0xFFC9A45C, false),
+  steampunk('art_steampunk', 'Cơ khí', 0xFF4A2E18, 0xFFD09A4E, false),
+  mandala('art_mandala', 'Mandala', 0xFF1C1145, 0xFFE7C069, false),
   classicPaper('classic_paper', 'Cổ điển', 0xFFF3E6CE, 0xFF7A3E24, false),
   minimal('modern_minimal', 'Tối giản', 0xFF1F2733, 0xFFE86A33, false),
   mystic('mystic_warm', 'Huyền huyễn', 0xFF2B1C24, 0xFFD9A648, false),
@@ -133,6 +144,12 @@ enum BookCoverTemplate {
     'botanical_green': tome3d,
     'crimson_cloth': leather,
     'midnight_ink': mystic,
+    // Mẫu cũ đã bỏ: sách đang dùng chuyển sang khung hoa văn mới.
+    'photo_3d_collector_slipcase': goldFiligree,
+    'photo_side_stripe': decoFrame,
+    'photo_vignette_glow': baroque,
+    'photo_duotone_wash': neonFrame,
+    'photo_film_strip': sealFrame,
   };
 
   static BookCoverTemplate? fromKey(String? key) {

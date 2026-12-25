@@ -283,6 +283,13 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Kiểm thử giọng VieNeu (đối chiếu bản gốc)
         run: flutter test
+      - name: Lưu ảnh xem trước mẫu bìa
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cover-preview
+          path: flutter_app/build/cover_preview
+          if-no-files-found: ignore
 
       - name: Build & Ký APK Release (mặc định chỉ arm64)
         env:
