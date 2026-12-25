@@ -499,7 +499,7 @@ class _OrnatePainter extends CustomPainter {
     }
     c.restore();
     // Dãy nhà và lưới phối cảnh.
-    const heights = [30.0, 52, 24, 40, 18, 16, 20, 46, 28, 58, 34];
+    const heights = <double>[30.0, 52, 24, 40, 18, 16, 20, 46, 28, 58, 34];
     for (var i = 0; i < heights.length; i++) {
       final r = Rect.fromLTWH(i * 19.0 - 2, 208 - heights[i], 17, heights[i]);
       c.drawRect(r, _solid(const Color(0xFF0A0118)));
@@ -513,7 +513,7 @@ class _OrnatePainter extends CustomPainter {
     for (var i = -6; i <= 6; i++) {
       c.drawLine(Offset(_w / 2 + i * 9.0, 208), Offset(_w / 2 + i * 40.0, _h), grid);
     }
-    for (final y in const [216.0, 227, 242, 262, 288]) {
+    for (final y in const <double>[216.0, 227, 242, 262, 288]) {
       c.drawLine(Offset(0, y), Offset(_w, y), grid);
     }
     // Vạch mạch điện hai góc.
