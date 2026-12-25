@@ -260,7 +260,10 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
     final dx = side * ((coverW * 0.5 + 28) * ramp + extra * 42);
     final scale = 1 - stand * 0.06 - math.min(extra, 3) * 0.008;
     // Xoay dần quanh trục đứng tới 83°, đi qua 45° thì thấy cả bìa lẫn gáy.
-    final angle = -stand * 83 * math.pi / 180;
+    // Bên phải xoay ngược lại để hai bên đối xứng, bìa cùng hướng vào giữa.
+    final mirrored = offset > 0;
+    final turn = mirrored ? 1.0 : -1.0;
+    final angle = turn * stand * 83 * math.pi / 180;
     final selected = widget.selectedBookIds.contains(book.id);
 
     Matrix4 face() => Matrix4.identity()
@@ -269,10 +272,11 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
 
     final front = face()
       ..multiply(Matrix4.translationValues(0, 0, -thickness / 2));
-    // Gáy gắn vào mép trái bìa, vuông góc ra phía sau.
+    // Gáy gắn vào mép ngoài của bìa (trái hoặc phải), vuông góc ra phía sau.
     final spine = face()
-      ..multiply(Matrix4.translationValues(-coverW / 2, 0, thickness / 2))
-      ..multiply(Matrix4.rotationY(math.pi / 2))
+      ..multiply(Matrix4.translationValues(turn * coverW / 2, 0,
+          -turn * thickness / 2))
+      ..multiply(Matrix4.rotationY(-turn * math.pi / 2))
       ..multiply(Matrix4.translationValues(coverW / 2, 0, 0));
     final center = Offset(coverW / 2, bookH / 2);
     // Sách đang lật được nhấc nhẹ lên khỏi ván rồi đặt xuống.
@@ -329,7 +333,9 @@ class _LibraryShelf3DState extends State<LibraryShelf3D>
                           bottom: 4,
                           width: 10,
                           child: Opacity(
-                            opacity: (1 - stand * 2).clamp(0.0, 1.0),
+                            // Bên phải gáy nằm ở mép này nên ẩn trang sớm.
+                            opacity: (1 - stand * (mirrored ? 8 : 2))
+                                .clamp(0.0, 1.0),
                             child: CustomPaint(painter: _PageEdgePainter(palette[1])),
                           ),
                         ),
