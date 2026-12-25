@@ -261,15 +261,49 @@ class _SyncSettingsScreenState extends State<SyncSettingsScreen> {
                         ],
 
                         // 2. Provider Selector Pills
-                        Wrap(
-                          spacing: 8,
-                          children: CloudProviderType.values.map((p) {
-                            return ChoiceChip(
-                              label: Text(p.displayName),
-                              selected: c.activeProvider == p,
-                              onSelected: (_) => c.selectProvider(p),
-                            );
-                          }).toList(),
+                        // Cả ba nằm gọn trên một dòng.
+                        Row(
+                          children: [
+                            for (final p in CloudProviderType.values) ...[
+                              if (p != CloudProviderType.values.first)
+                                const SizedBox(width: 6),
+                              Expanded(
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 2),
+                                  labelPadding: EdgeInsets.zero,
+                                  label: SizedBox(
+                                    width: double.infinity,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                              switch (p) {
+                                                CloudProviderType.googleDrive =>
+                                                  Icons.add_to_drive_rounded,
+                                                CloudProviderType.dropbox =>
+                                                  Icons.inventory_2_rounded,
+                                                CloudProviderType.webDav =>
+                                                  Icons.dns_rounded,
+                                              },
+                                              size: 14),
+                                          const SizedBox(width: 4),
+                                          Text(p.displayName,
+                                              style: const TextStyle(
+                                                  fontSize: 12)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  selected: c.activeProvider == p,
+                                  onSelected: (_) => c.selectProvider(p),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 12),
 

@@ -1,9 +1,14 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/hanging_sign.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../cleanbook/state/cleanbook_controller.dart';
 import '../../cleanbook/widgets/cleanbook_dialogs.dart';
+import '../../extensions/state/ext_store.dart';
+import '../../library/data/title_list_export.dart';
 import '../../library/state/library_controller.dart';
 import '../../library/widgets/library_dialogs.dart';
 import '../../sync/screens/sync_settings_screen.dart';
@@ -58,6 +63,61 @@ class _GeneralSettings extends StatelessWidget {
   final LibraryController library;
   final CleanbookController cleanbook;
   final CloudSyncController cloudSync;
+
+  /// Lưu file .txt liệt kê mọi truyện theo từng mục của hai thư viện.
+  Future<void> _exportTitles(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final store = ExtStore.instance;
+      await store.load();
+      final text = <String>[];
+      final comics = <String>[];
+      for (final b in library.books) {
+        (b.isComic ? comics : text).add(titleLine(b.title, b.author));
+      }
+      final extText = <String>[];
+      final extComics = <String>[];
+      final extAudio = <String>[];
+      for (final i in store.shelf.values) {
+        if (!i.favorite && !i.online) continue;
+        final ext = store.extOf(i);
+        final list = (ext?.isAudio ?? false)
+            ? extAudio
+            : ((ext?.isComic ?? false) ? extComics : extText);
+        list.add(titleLine(i.title, i.author));
+      }
+      final content = buildTitleList([
+        (
+          name: 'Thư viện chung',
+          groups: {
+            'Sách chữ': text,
+            'Truyện tranh': comics,
+            'Sách nói': [
+              for (final a in library.audiobooks) titleLine(a.title, a.author),
+            ],
+          },
+        ),
+        (
+          name: 'Thư viện mở rộng',
+          groups: {
+            'Truyện tranh': extComics,
+            'Truyện chữ': extText,
+            'Sách nói': extAudio,
+          },
+        ),
+      ], DateTime.now());
+      // BOM để các app đọc file nhận đúng tiếng Việt.
+      final out = await FilePicker.platform.saveFile(
+        dialogTitle: 'Lưu danh sách truyện',
+        fileName: 'Danh sach truyen Booknew.txt',
+        bytes: Uint8List.fromList(utf8.encode('\uFEFF$content')),
+      );
+      messenger.showSnackBar(SnackBar(
+          content: Text(out == null ? 'Đã hủy lưu.' : 'Đã lưu danh sách.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Không xuất được: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +211,12 @@ class _GeneralSettings extends StatelessWidget {
                             SyncSettingsScreen(controller: cloudSync),
                       ),
                     ),
+                  ),
+                  tile(
+                    Icons.description_rounded,
+                    'Xuất danh sách truyện (.txt)',
+                    'Tên mọi sách, truyện, sách nói theo từng mục',
+                    onTap: () => _exportTitles(context),
                   ),
                   tile(
                     Icons.help_outline_rounded,
