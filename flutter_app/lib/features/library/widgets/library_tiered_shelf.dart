@@ -28,15 +28,19 @@ class LibraryTieredShelf extends StatelessWidget {
   static const _plank = 10.0;
   static const _dockRoom = 84.0;
 
-  static const _palettes = <List<Color>>[
-    [Color(0xFF2B56C5), Color(0xFF1A378A)],
-    [Color(0xFFB8543B), Color(0xFF7D3120)],
-    [Color(0xFF257157), Color(0xFF154736)],
-    [Color(0xFF5C43A4), Color(0xFF392670)],
-    [Color(0xFF3C4959), Color(0xFF222B36)],
-    [Color(0xFF9C6644), Color(0xFF663F26)],
-    [Color(0xFFC79A3B), Color(0xFF8A6521)],
-    [Color(0xFF8E2F4A), Color(0xFF5A1B2D)],
+  /// Màu gáy kiểu bìa vải trầm ấm, xen vài cuốn sáng màu (kem, vàng mù tạt).
+  static const _colors = <Color>[
+    Color(0xFF8E2430), // đỏ rượu
+    Color(0xFFEDE4CF), // kem
+    Color(0xFF26345E), // xanh than
+    Color(0xFFD2AE45), // vàng mù tạt
+    Color(0xFF23513F), // xanh rêu
+    Color(0xFFB0593A), // gạch nung
+    Color(0xFF1F5964), // xanh cổ vịt
+    Color(0xFF4A2650), // tím mận
+    Color(0xFF26211F), // đen than
+    Color(0xFF93A68C), // xanh xám nhạt
+    Color(0xFF4C5272), // xanh khói
   ];
 
   static int _h(String s) => s.hashCode & 0x7fffffff;
@@ -84,24 +88,10 @@ class LibraryTieredShelf extends StatelessWidget {
       return RepaintBoundary(
           child: Padding(
         padding: EdgeInsets.fromLTRB(0, 4, 0, box.hasBoundedHeight ? _dockRoom : 0),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: const Border.symmetric(
-                horizontal: BorderSide(color: Color(0xFF1F1109), width: 2.5)),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF6B4423), Color(0xFF4A2C14)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 4)),
-            ],
-          ),
+        child: CustomPaint(
+          painter: const _WoodPainter(Color(0xFF4A2C19), shadow: true),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
             child: Column(
               children: [
                 for (var t = 0; t < _tiers; t++)
@@ -126,7 +116,8 @@ class LibraryTieredShelf extends StatelessWidget {
       return _Item(n, 94.0 + (h % 30), (ctx) => _flatStack(group));
     }
     final w = 27.5;
-    final height = tierH * (0.64 + (h % 40) * 0.0085);
+    // Chừa khoảng trống phía trên cho ánh đèn rọi xuống.
+    final height = tierH * (0.67 + (h % 40) * 0.006);
     if (h % 6 == 1 && left >= 2) {
       const lean = 0.17;
       final extra = height * 0.17;
@@ -146,8 +137,6 @@ class LibraryTieredShelf extends StatelessWidget {
           Builder(builder: (ctx) {
             final b = order[i];
             final h = _h(b.id);
-            final pal = _palettes[h % _palettes.length];
-            final c1 = _spineColor(b, pal);
             final selected =
                 selectedBookIds.contains(b.id) || b.id == highlightedBookId;
             return GestureDetector(
@@ -157,7 +146,7 @@ class LibraryTieredShelf extends StatelessWidget {
                 offset: Offset(((h % 9) - 4).toDouble(), 0),
                 child: _flatBook(
                   b,
-                  c1,
+                  _spineColor(b),
                   84.0 + (h % 26),
                   26.0 + (h % 9),
                   selected,
@@ -171,8 +160,8 @@ class LibraryTieredShelf extends StatelessWidget {
   }
 
   /// Cuốn sách nằm ngang: nhìn từ ngoài kệ chỉ thấy GÁY, một dải thẳng liền
-  /// mạch từ đầu tới chân sách (không lộ trang giấy). Hai cụm vạch vàng ở hai
-  /// đầu, nhãn tên dán giữa gáy, giống cuốn đứng được đặt nằm xuống.
+  /// mạch từ đầu tới chân sách (không lộ trang giấy). Mỗi đầu một vạch ép kim,
+  /// tên in thẳng lên gáy, giống cuốn đứng được đặt nằm xuống.
   Widget _flatBook(
       LibraryBook b, Color c1, double w, double h, bool selected,
       {required bool shadeTop}) {
@@ -191,34 +180,18 @@ class LibraryTieredShelf extends StatelessWidget {
               ),
             ),
           ),
-          // Nhãn tên sách dán trên gáy, nằm giữa hai cụm vạch vàng.
           Positioned(
             left: _FlatSpinePainter.labelInset,
             right: _FlatSpinePainter.labelInset,
-            top: 3.5,
-            bottom: 3.5,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.26),
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: const Color(0x99E0B96A), width: 0.8),
-              ),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    b.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.05,
-                    ),
-                  ),
-                ),
+            top: 2,
+            bottom: 2,
+            child: Center(
+              child: Text(
+                b.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: _titleStyle(c1),
               ),
             ),
           ),
@@ -227,34 +200,36 @@ class LibraryTieredShelf extends StatelessWidget {
     );
   }
 
-  Color _spineColor(LibraryBook b, List<Color> pal) {
-    final accent = b.coverAccentArgb == null ? null : Color(b.coverAccentArgb!);
-    return accent != null && accent.computeLuminance() < 0.7 ? accent : pal[0];
-  }
+  Color _spineColor(LibraryBook b) => _colors[_h(b.id) % _colors.length];
+
+  static bool _isLight(Color c) => c.computeLuminance() > 0.3;
+
+  /// Chữ trên gáy: chữ sẫm trên gáy sáng, chữ kem trên gáy tối.
+  static TextStyle _titleStyle(Color spine) => TextStyle(
+        fontSize: 8.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.2,
+        color: _isLight(spine)
+            ? const Color(0xFF3A2A14)
+            : const Color(0xFFF6EBD2),
+        height: 1.05,
+      );
+
+  static Color _foil(Color spine) =>
+      _isLight(spine) ? const Color(0xB38A6A24) : const Color(0xE6E3C07A);
 
   Widget _tier(BuildContext context, double tierH, List<_Item> list,
       LibraryBook? face, double faceW, double faceH) {
-    // Vùng ngang bị bìa cuốn đang đọc che, để đèn không rọi vào sau nó.
-    var blockFrom = 0.0, blockTo = 0.0;
-    if (face != null) {
-      final at = math.min(list.length, (list.length + 1) ~/ 2);
-      for (var i = 0; i < at; i++) {
-        blockFrom += list[i].width;
-      }
-      blockTo = blockFrom + faceW + 22;
-    }
     return Column(
       children: [
         SizedBox(
           height: tierH,
           child: Stack(
             children: [
-              // Ván lưng tối của tầng, hai đèn rọi gắn trên trần hắt ánh sáng xuống.
+              // Ván lưng gỗ của tầng, ba đèn âm trần hắt ánh sáng ấm xuống.
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: CustomPaint(
-                      painter: _TierLightPainter(
-                          blockFrom: blockFrom, blockTo: blockTo)),
+                  child: const CustomPaint(painter: _TierLightPainter()),
                 ),
               ),
               Positioned.fill(
@@ -276,21 +251,11 @@ class LibraryTieredShelf extends StatelessWidget {
             ],
           ),
         ),
-        Container(
+        const SizedBox(
           height: _plank,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFB57F49), Color(0xFF7A4E27)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x88000000),
-                  blurRadius: 3,
-                  offset: Offset(0, 2)),
-            ],
-          ),
+          width: double.infinity,
+          child: CustomPaint(
+              painter: _WoodPainter(Color(0xFF78492A), plank: true)),
         ),
       ],
     );
@@ -299,10 +264,18 @@ class LibraryTieredShelf extends StatelessWidget {
   Widget _spine(BuildContext context, LibraryBook b, double w, double height,
       {double lean = 0}) {
     final h = _h(b.id);
-    final pal = _palettes[h % _palettes.length];
-    final c1 = _spineColor(b, pal);
-    final c2 = Color.lerp(c1, Colors.black, 0.4)!;
+    final c1 = _spineColor(b);
+    final c2 = Color.lerp(c1, Colors.black, 0.22)!;
     final selected = selectedBookIds.contains(b.id) || b.id == highlightedBookId;
+    final foil = _foil(c1);
+    // Gáy trơn hoặc có vạch ép kim; vài cuốn in tên bằng chữ hoa giãn cách.
+    final banded = h % 4 != 3;
+    final caps = h % 3 == 0;
+    final style = _titleStyle(c1);
+    Widget band() => SizedBox(
+        height: 1.3,
+        width: double.infinity,
+        child: ColoredBox(color: banded ? foil : Colors.transparent));
     Widget book = Container(
       width: w,
       height: height,
@@ -311,62 +284,45 @@ class LibraryTieredShelf extends StatelessWidget {
         gradient: LinearGradient(colors: [c1, c2]),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x59000000), blurRadius: 3, offset: Offset(2, 1)),
+              color: Color(0x73000000), blurRadius: 4, offset: Offset(2, 0)),
         ],
-        border: Border.all(
-            color: selected
-                ? const Color(0xFFFFC53D)
-                : Colors.black.withValues(alpha: 0.55),
-            width: selected ? 2 : 1),
+        border: selected
+            ? Border.all(color: const Color(0xFFFFC53D), width: 2)
+            : null,
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7),
+            padding: const EdgeInsets.only(top: 8, bottom: 9),
             child: Column(
               children: [
-                _goldBands(),
-                const SizedBox(height: 4),
-                // Nhãn tên sách dán trên gáy.
+                band(),
+                const SizedBox(height: 2.5),
+                band(),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.26),
-                        borderRadius: BorderRadius.circular(2),
-                        border: Border.all(
-                            color: const Color(0x99E0B96A), width: 0.8),
-                      ),
-                      child: RotatedBox(
-                        quarterTurns: 1,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Center(
-                            child: Text(
-                              b.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                height: 1.0,
-                              ),
-                            ),
-                          ),
+                  child: RotatedBox(
+                    quarterTurns: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Center(
+                        child: Text(
+                          caps ? b.title.toUpperCase() : b.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: caps
+                              ? style.copyWith(fontSize: 7.5, letterSpacing: 0.8)
+                              : style,
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                _goldBands(),
+                band(),
               ],
             ),
           ),
-          const Positioned.fill(child: BookSpineShading()),
+          const Positioned.fill(child: BookSpineShading(pageEdge: false)),
         ],
       ),
     );
@@ -409,15 +365,6 @@ class LibraryTieredShelf extends StatelessWidget {
         child: Align(alignment: Alignment.bottomLeft, child: book),
       ),
     );
-  }
-
-  /// Hai vạch vàng đồng trang trí ở đầu/chân gáy.
-  Widget _goldBands() {
-    const line = SizedBox(
-        height: 1.5,
-        width: double.infinity,
-        child: ColoredBox(color: Color(0xCCE0B96A)));
-    return const Column(children: [line, SizedBox(height: 2), line]);
   }
 
   Widget _face(LibraryBook b, double w, double h) {
@@ -571,39 +518,49 @@ class _Item {
 }
 
 class _TierLightPainter extends CustomPainter {
-  const _TierLightPainter({this.blockFrom = 0, this.blockTo = 0});
+  const _TierLightPainter();
 
-  /// Khoảng ngang bị bìa sách che; đèn nằm trong khoảng này sẽ dời ra ngoài.
-  final double blockFrom;
-  final double blockTo;
-
-  static const _warm = Color(0xFFFFD58A);
+  static const _warm = Color(0xFFFFD597);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    // Nền gỗ tối phía sau sách.
+    final all = Offset.zero & size;
+    const _WoodPainter(Color(0xFF4E2F1B)).paint(canvas, size);
+    canvas.save();
+    canvas.clipRect(all);
+    // Trần ô kệ và hai vách bên chìm trong bóng tối.
     canvas.drawRect(
-      Offset.zero & size,
+      all,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0x8C000000),
+            Color(0x00000000),
+            Color(0x00000000),
+            Color(0x8C000000),
+          ],
+          stops: [0.0, 0.09, 0.91, 1.0],
+        ).createShader(all),
+    );
+    canvas.drawRect(
+      all,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3B200E), Color(0xFF241208)],
-        ).createShader(Offset.zero & size),
+          colors: [Color(0x1A000000), Color(0x66000000)],
+        ).createShader(all),
     );
-    for (final fx in const [0.27, 0.73]) {
-      var cx = size.width * fx;
-      if (blockTo > blockFrom && cx > blockFrom - 18 && cx < blockTo + 18) {
-        cx = (cx - blockFrom < blockTo - cx) ? blockFrom - 40 : blockTo + 40;
-      }
-      if (cx < 24 || cx > size.width - 24) continue;
-      // Chùm sáng hình nón loe dần xuống dưới.
+    for (final fx in const [0.19, 0.5, 0.81]) {
+      final cx = size.width * fx;
+      final top = size.width * 0.028, bottom = size.width * 0.15;
+      // Chùm sáng mềm loe dần xuống.
       final cone = Path()
-        ..moveTo(cx - 12, 8)
-        ..lineTo(cx + 12, 8)
-        ..lineTo(cx + size.height * 0.5, size.height)
-        ..lineTo(cx - size.height * 0.5, size.height)
+        ..moveTo(cx - top, 0)
+        ..lineTo(cx + top, 0)
+        ..lineTo(cx + bottom, size.height)
+        ..lineTo(cx - bottom, size.height)
         ..close();
       canvas.drawPath(
         cone,
@@ -612,36 +569,94 @@ class _TierLightPainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              _warm.withValues(alpha: 0.55),
-              _warm.withValues(alpha: 0.0),
+              _warm.withValues(alpha: 0.42),
+              _warm.withValues(alpha: 0.04),
             ],
-          ).createShader(Rect.fromLTWH(cx - size.height * 0.5, 0,
-              size.height, size.height))
+          ).createShader(all)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+      );
+      // Quầng sáng quanh đèn và bóng đèn âm trần.
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, 2), width: 46, height: 20),
+        Paint()
+          ..color = _warm.withValues(alpha: 0.5)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
       );
-      // Thân đèn rọi + bóng đèn sáng.
-      final body = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, 4), width: 30, height: 8),
-          const Radius.circular(4));
-      canvas.drawRRect(body, Paint()..color = const Color(0xFF15100B));
-      canvas.drawRRect(
-          body,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = const Color(0xFFB99A6B));
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, 7.5), width: 18, height: 4),
+        Rect.fromCenter(center: Offset(cx, 2), width: 24, height: 5),
         Paint()
-          ..color = const Color(0xFFFFF3CF)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+          ..color = const Color(0xFFFFF6DC)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
       );
     }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_TierLightPainter o) =>
-      o.blockFrom != blockFrom || o.blockTo != blockTo;
+  bool shouldRepaint(_TierLightPainter o) => false;
+}
+
+/// Mặt gỗ có vân. [plank]: thanh kệ, vân nằm ngang, mép trên bắt sáng;
+/// ngược lại là ván lưng/khung tủ, vân chạy dọc.
+class _WoodPainter extends CustomPainter {
+  const _WoodPainter(this.base, {this.plank = false, this.shadow = false});
+
+  final Color base;
+  final bool plank;
+  final bool shadow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final all = Offset.zero & size;
+    if (shadow) {
+      canvas.drawRect(
+        all.shift(const Offset(0, 4)),
+        Paint()
+          ..color = const Color(0x66000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
+    }
+    canvas.save();
+    canvas.clipRect(all);
+    canvas.drawRect(all, Paint()..color = base);
+    // Hạt giống cố định để vân không đổi giữa các lần vẽ.
+    final rnd = math.Random(7);
+    final length = plank ? size.width : size.height;
+    final across = plank ? size.height : size.width;
+    final grain = Paint()..style = PaintingStyle.stroke;
+    for (var at = 0.0; at < across; at += 1.4 + rnd.nextDouble() * 2.6) {
+      grain
+        ..color = (rnd.nextInt(4) == 0 ? const Color(0xFFD9A066) : Colors.black)
+            .withValues(alpha: 0.05 + rnd.nextDouble() * 0.17)
+        ..strokeWidth = 0.6 + rnd.nextDouble() * 1.8;
+      final wave = rnd.nextDouble() * 3 - 1.5;
+      final path = Path();
+      if (plank) {
+        path
+          ..moveTo(0, at)
+          ..cubicTo(length * 0.33, at + wave, length * 0.66, at - wave,
+              length, at);
+      } else {
+        path
+          ..moveTo(at, 0)
+          ..cubicTo(at + wave, length * 0.33, at - wave, length * 0.66, at,
+              length);
+      }
+      canvas.drawPath(path, grain);
+    }
+    if (plank) {
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 1.6),
+          Paint()..color = const Color(0x80FFD9A0));
+      canvas.drawRect(Rect.fromLTWH(0, size.height - 2.5, size.width, 2.5),
+          Paint()..color = const Color(0x66000000));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WoodPainter o) =>
+      o.base != base || o.plank != plank || o.shadow != shadow;
 }
 
 /// Khối giấy nhìn từ cạnh phải: nền kem với các đường mép trang mảnh.
@@ -693,13 +708,13 @@ class _FlatSpinePainter extends CustomPainter {
   final bool selected;
 
   /// Khoảng từ mép cuốn tới nhãn tên (chừa chỗ cho hai cụm vạch vàng).
-  static const labelInset = 16.0;
+  static const labelInset = 11.0;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final all = Offset.zero & size;
-    final dark = Color.lerp(color, Colors.black, 0.4)!;
+    final dark = Color.lerp(color, Colors.black, 0.22)!;
     final body = RRect.fromRectAndRadius(all, const Radius.circular(3));
 
     // Bóng đổ xuống kệ.
@@ -740,20 +755,11 @@ class _FlatSpinePainter extends CustomPainter {
           stops: [0.0, 0.16, 0.34, 0.68, 1.0],
         ).createShader(all),
     );
-    // Vệt sáng mảnh chạy dọc gáy, như ánh đèn lướt qua.
-    canvas.drawLine(
-      Offset(6, h * 0.22),
-      Offset(w - 6, h * 0.22),
-      Paint()
-        ..color = const Color(0x40FFFFFF)
-        ..strokeWidth = 1.2
-        ..strokeCap = StrokeCap.round,
-    );
-    // Hai cụm vạch vàng đồng ở hai đầu, chạy suốt bề dày gáy.
+    // Vạch ép kim ở hai đầu, chạy suốt bề dày gáy.
     final gold = Paint()
-      ..color = const Color(0xCCE0B96A)
+      ..color = LibraryTieredShelf._foil(color)
       ..strokeWidth = 1.5;
-    for (final x in [7.75, 11.25, w - 11.25, w - 7.75]) {
+    for (final x in [8.0, w - 8]) {
       canvas.drawLine(Offset(x, 0), Offset(x, h), gold);
     }
     // Cuốn nằm trên đổ bóng xuống mép trên cuốn này.
