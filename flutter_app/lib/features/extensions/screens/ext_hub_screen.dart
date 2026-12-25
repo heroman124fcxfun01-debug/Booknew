@@ -17,6 +17,7 @@ import '../../library/widgets/library_view_modes.dart';
 import 'ext_browse_screen.dart';
 import '../widgets/ext_info_dialog.dart';
 import '../widgets/ext_job_dialog.dart';
+import '../widgets/ext_source_cover.dart';
 import '../state/ext_store.dart';
 import '../widgets/ext_widgets.dart';
 
@@ -475,6 +476,15 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
               const SizedBox(height: 10),
             ],
             NeoBlockButton(
+              text: 'Đổi ảnh bìa',
+              icon: Icons.image_outlined,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _pickSourceCover(ext);
+              },
+            ),
+            const SizedBox(height: 10),
+            NeoBlockButton(
               text: 'Gỡ tiện ích',
               icon: Icons.delete_outline_rounded,
               onTap: () async {
@@ -530,6 +540,163 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         ? 'text'
         : (e.isAudio ? 'audio' : (e.isComic ? 'comic' : 'text'));
     return kind == _kindFilter;
+  }
+
+  /// Hàng lọc ở "Nguồn đã cài": nút đổi kiểu xem đứng bên trái.
+  Widget _installedHeader() => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Tooltip(
+            message: store.sourceGrid ? 'Xem dạng danh sách' : 'Xem dạng lưới bìa',
+            child: NeoCircleIconButton(
+              size: 34,
+              onTap: () => store.setSourceGrid(!store.sourceGrid),
+              child: Icon(
+                  store.sourceGrid
+                      ? Icons.view_list_rounded
+                      : Icons.grid_view_rounded,
+                  size: 18),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: _kindRow()),
+        ],
+      );
+
+  Widget _sourceGrid(List<ExtInfo> list) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 130,
+          childAspectRatio: 0.6,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+        ),
+        itemCount: list.length,
+        itemBuilder: (_, index) {
+          final e = list[index];
+          final problem = store.broken[e.id];
+          return GestureDetector(
+            onTap: () => _open(e),
+            onLongPress: () => _manage(e),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExtSourceCover(e),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: NeoCircleIconButton(
+                          size: 28,
+                          onTap: () => _manage(e),
+                          child: const Icon(Icons.more_vert_rounded, size: 16),
+                        ),
+                      ),
+                      if (store.pinned.contains(e.id))
+                        const Positioned(
+                          top: 6,
+                          left: 6,
+                          child: Icon(Icons.push_pin_rounded,
+                              size: 18, color: Color(0xFFD32F2F)),
+                        ),
+                      if (problem != null)
+                        Positioned(left: 0, bottom: 0, child: _redMark(problem)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(e.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          );
+        },
+      );
+
+  /// Chọn bìa cho nguồn: 10 mẫu có sẵn hoặc ảnh trong máy.
+  Future<void> _pickSourceCover(ExtInfo ext) async {
+    await showNeoFloatingDialog<void>(
+      context: context,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Đổi ảnh bìa nguồn',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (_, box) {
+              final width = (box.maxWidth - 24) / 4;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < kSourceCoverPresets.length; i++)
+                    GestureDetector(
+                      onTap: () {
+                        store.setSourceCover(ext.id, 'preset:$i');
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Container(
+                        width: width,
+                        height: width * 1.45,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              width: 2,
+                              color: store.sourceCovers[ext.id] == 'preset:$i'
+                                  ? BooknewColors.cobaltBlue
+                                  : Colors.transparent),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: SourcePresetCover(index: i, ext: ext),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+            const SizedBox(height: 14),
+            NeoBlockButton(
+              text: 'Nhập ảnh từ máy',
+              icon: Icons.add_photo_alternate_outlined,
+              onTap: () async {
+                try {
+                  final picked =
+                      await FilePicker.platform.pickFiles(type: FileType.image);
+                  final path = picked?.files.single.path;
+                  if (path == null) return;
+                  await store.importSourceCover(ext.id, path);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                } catch (e) {
+                  if (mounted) extToast(context, 'Không lấy được ảnh: $e');
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            NeoBlockButton(
+              text: 'Dùng bìa mặc định',
+              onTap: () {
+                store.setSourceCover(ext.id, null);
+                Navigator.of(ctx).pop();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _kindRow() => Padding(
@@ -634,14 +801,17 @@ class _ExtHubScreenState extends State<ExtHubScreen> {
         if (_ofKind(e) && _matches('${e.name} ${e.source}')) e,
     ];
     return [
-      _kindRow(),
+      _installedHeader(),
       if (list.isEmpty)
         const Padding(
             padding: EdgeInsets.all(24),
             child: Text('Không tìm thấy nguồn.', textAlign: TextAlign.center)),
-      for (final e in list)
+      if (store.sourceGrid && list.isNotEmpty) _sourceGrid(list),
+      for (final e in store.sourceGrid ? const <ExtInfo>[] : list)
         _card(
-          leading: ExtImage(e.icon, width: 46, height: 46, radius: 12),
+          leading: store.sourceCovers.containsKey(e.id)
+              ? ExtSourceCover(e, width: 46, height: 62, radius: 8)
+              : ExtImage(e.icon, width: 46, height: 46, radius: 12),
           title: e.name,
           badge: ExtKindBadge(e.isComic, audio: e.isAudio),
           subtitle: _meta(e, [Uri.tryParse(e.source)?.host ?? e.source]),

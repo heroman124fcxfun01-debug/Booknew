@@ -332,6 +332,11 @@ class ExtStore extends ChangeNotifier {
   /// Nguồn được ghim lên đầu.
   final Set<String> pinned = {};
   LibraryViewMode shelfView = LibraryViewMode.list;
+  /// Danh sách nguồn: false = dạng dòng, true = lưới bìa.
+  bool sourceGrid = false;
+  /// Bìa tự chọn của nguồn: id -> "preset:N" hoặc "file:tên tệp".
+  final Map<String, String> sourceCovers = {};
+  String _sourceCoverDir = '';
   ExtJob? job;
   /// Nguồn quét thấy lỗi: id -> lý do.
   final Map<String, String> broken = {};
@@ -358,6 +363,7 @@ class ExtStore extends ChangeNotifier {
 
   Future<void> _load() async {
     final root = await _root();
+    _sourceCoverDir = '${root.path}/source_covers';
     await for (final entry in root.list()) {
       if (entry is! Directory) continue;
       final meta = File('${entry.path}/meta.json');
@@ -394,6 +400,9 @@ class ExtStore extends ChangeNotifier {
         pinned.addAll([for (final id in j['pinned'] as List? ?? []) '$id']);
         shelfView = LibraryViewMode.fromStorageKey(j['shelfView'] as String?);
         broken.addAll(Map<String, String>.from(j['broken'] as Map? ?? const {}));
+        sourceGrid = j['sourceGrid'] == true;
+        sourceCovers.addAll(
+            Map<String, String>.from(j['sourceCovers'] as Map? ?? const {}));
         for (final raw in j['items'] as List) {
           final item = ExtItem.fromJson(raw as Map<String, dynamic>);
           shelf[item.key] = item;
@@ -485,6 +494,8 @@ class ExtStore extends ChangeNotifier {
       'pinned': pinned.toList(),
       'shelfView': shelfView.storageKey,
       'broken': broken,
+      'sourceGrid': sourceGrid,
+      'sourceCovers': sourceCovers,
       'items': [
         for (final i in shelf.values)
           if (i.favorite || i.online) i.toJson(),
@@ -621,6 +632,44 @@ class ExtStore extends ChangeNotifier {
     if (!pinned.remove(id)) pinned.add(id);
     notifyListeners();
     await saveShelf();
+  }
+
+  Future<void> setSourceGrid(bool grid) async {
+    sourceGrid = grid;
+    notifyListeners();
+    await saveShelf();
+  }
+
+  /// Đường dẫn ảnh bìa nguồn người dùng đã nhập; chưa nhập thì null.
+  String? sourceCoverPath(String id) {
+    final v = sourceCovers[id] ?? '';
+    return v.startsWith('file:') ? '$_sourceCoverDir/${v.substring(5)}' : null;
+  }
+
+  /// Đổi bìa nguồn; [value] null là về mặc định. Ảnh nhập cũ được xóa.
+  Future<void> setSourceCover(String id, String? value) async {
+    final old = sourceCoverPath(id);
+    if (value == null) {
+      sourceCovers.remove(id);
+    } else {
+      sourceCovers[id] = value;
+    }
+    if (old != null && old != sourceCoverPath(id)) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
+    await saveShelf();
+  }
+
+  /// Chép ảnh từ máy vào kho của app để làm bìa nguồn.
+  Future<void> importSourceCover(String id, String path) async {
+    await Directory(_sourceCoverDir).create(recursive: true);
+    final safe = id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    // Tên có mốc thời gian để ảnh mới không bị bộ nhớ đệm của ảnh cũ che.
+    final name = '${safe}_${DateTime.now().millisecondsSinceEpoch}';
+    await File(path).copy('$_sourceCoverDir/$name');
+    await setSourceCover(id, 'file:$name');
   }
 
   ExtInfo? byId(String id) {
@@ -961,6 +1010,7 @@ class ExtStore extends ChangeNotifier {
     final dir = Directory('${(await _root()).path}/${ext.id}');
     if (await dir.exists()) await dir.delete(recursive: true);
     installed.removeWhere((e) => e.id == ext.id);
+    if (sourceCovers.containsKey(ext.id)) await setSourceCover(ext.id, null);
     await _clearBroken(ext.id);
   }
 
