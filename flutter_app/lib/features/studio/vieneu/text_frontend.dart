@@ -1,6 +1,7 @@
 /// Chia câu và chuyển chữ đã chuẩn hóa sang âm vị.
 library;
 
+import 'english_rules.dart';
 import 'g2p_vi.dart';
 
 export 'text_normalizer.dart';
@@ -96,7 +97,11 @@ class Phonemizer {
     final stretched = _stretched(lower);
     if (stretched != null) return stretched;
     // Từ lạ: bỏ đuôi (-s, -ed, -ing…), ghép từ những từ quen, không được thì đánh vần.
-    return _inflected(lower) ?? _compound(lower) ?? _spell(lower);
+    return _inflected(lower) ??
+        _american(lower) ??
+        _compound(lower) ??
+        guessEnglish(lower) ??
+        _spell(lower);
   }
 
   /// Tiếng kêu kéo dài hoặc lặp ("aaaa", "ôiiii", "hahaha", "huhu"): đọc như
@@ -400,9 +405,22 @@ class Phonemizer {
     return out;
   }
 
+  String? _american(String w) {
+    for (final spelling in americanSpellings(w)) {
+      final ipa = _english[spelling] ?? _inflected(spelling);
+      if (ipa != null) return ipa;
+    }
+    return null;
+  }
+
+  /// Chữ in hoa trùng từ thường: trong sách tiếng Anh hầu như là tiêu đề.
+  static const _plainInCaps = {'IT', 'AM', 'UN', 'ID', 'AR'};
+
   /// Đọc một từ trong sách tiếng Anh: không thử đọc kiểu âm tiết Việt.
   String english(String word) {
-    if (_acronyms.contains(word)) return _acronym(word);
+    if (_acronyms.contains(word) && !_plainInCaps.contains(word)) {
+      return _acronym(word);
+    }
     final w = word.toLowerCase();
     final known = _english[w];
     if (known != null) return known;
@@ -410,7 +428,13 @@ class Phonemizer {
       final base = _english[w.substring(0, w.length - 2)];
       if (base != null) return _plural(base);
     }
-    return _inflected(w) ?? _compound(w) ?? _spell(w.replaceAll("'", ''));
+    final plain = plainLetters(w);
+    return _english[plain] ??
+        _inflected(w) ??
+        _american(plain) ??
+        _compound(w) ??
+        guessEnglish(w) ??
+        _spell(w.replaceAll("'", ''));
   }
 
   String phonemize(String normalized) {

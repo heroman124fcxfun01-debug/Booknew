@@ -20,6 +20,7 @@ import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
 import '../../library/state/library_controller.dart';
 import '../../../core/services/reading_stats.dart';
+import '../../studio/kokoro/kokoro.dart';
 import '../../studio/services/vieneu_bridge.dart';
 import '../../studio/state/studio_controller.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
@@ -85,7 +86,6 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   DateTime _lastPosSave = DateTime.fromMillisecondsSinceEpoch(0);
   bool _handedOff = false;
   bool _followAudioOnce = false;
-  String _voiceName = '';
   bool _showHud = true;
   bool _showToolColumn = true;
 
@@ -775,6 +775,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
         _settings.translationMode == ReaderTranslationMode.off
             ? null
             : (text) => _translator.translate(text, target);
+    // Bật/tắt dịch có thể đổi giọng (Anh <-> Việt).
+    unawaited(_audioController.refreshVoice());
   }
 
   /// Trả bản dịch nếu đã có, chưa có thì dịch ngầm rồi vẽ lại.
@@ -1115,12 +1117,7 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
     );
   }
 
-  Future<void> _loadVoiceName() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() => _voiceName = prefs.getString(VieNeuBridge.prefVoiceKey) ??
-        VieNeuBridge.defaultVoice);
-  }
+  Future<void> _loadVoiceName() => _audioController.refreshVoice();
 
   /// Bấm tên giọng trên viên thuốc: chọn giọng luôn, không qua cài đặt âm thanh.
   Future<void> _pickVoice() async {
@@ -1140,15 +1137,15 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
       return;
     }
     try {
-      final name =
-          await showVieNeuVoiceLibrary(context, selected: _voiceName);
-      if (name == null || name == _voiceName) return;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+      final current = await _audioController.currentVoice();
       if (!mounted) return;
-      setState(() => _voiceName = name);
-      await StudioController.current?.adoptVieNeuVoice(name);
-      await _audioController.applyVoiceChange();
+      final name = await showVieNeuVoiceLibrary(context,
+          selected: current, bookEnglish: _audioController.bookIsEnglish);
+      if (name == null || name == current) return;
+      if (!isEnglishVoice(name)) {
+        await StudioController.current?.adoptVieNeuVoice(name);
+      }
+      await _audioController.pickVoice(name);
     } catch (_) {
       if (mounted) _toast('Chưa mở được danh sách giọng');
     }
@@ -1164,7 +1161,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   Widget _buildListenBar(BuildContext context, Color ink) {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
-        ? _voiceName
+        ? (isEnglishVoice(audio.narratorVoice)
+            ? englishVoiceName(audio.narratorVoice)
+            : audio.narratorVoice)
         : SystemVoices.shortName(_settings.ttsVoiceProfile);
     final sleep = audio.remainingSleepSeconds;
 

@@ -96,12 +96,24 @@ class ReaderAudioController extends ChangeNotifier {
       if (bookIsEnglish) await prefs.setString('booknew_lang:$bookId', 'vi');
     }
     await applyVoiceChange();
-    notifyListeners();
+    await refreshVoice();
   }
 
   /// Giọng sẽ đọc sách này, để bảng cài đặt hiện đúng.
   Future<String> currentVoice() async =>
       _narratorVoice(await SharedPreferences.getInstance());
+
+  /// Tên giọng đang hiện trên thanh nghe.
+  String narratorVoice = '';
+
+  Future<void> refreshVoice() async {
+    try {
+      final voice = await currentVoice();
+      if (_disposed || voice == narratorVoice) return;
+      narratorVoice = voice;
+      notifyListeners();
+    } catch (_) {}
+  }
 
   List<String> _paragraphs = const [];
   bool _isPlaying = false;
@@ -428,6 +440,7 @@ class ReaderAudioController extends ChangeNotifier {
   void updateChapterParagraphs(List<String> paragraphs, {bool autoPlay = false}) {
     _paragraphs = paragraphs;
     _detectLanguage(paragraphs);
+    unawaited(refreshVoice());
     _startChar = 0;
     if (autoPlay && _paragraphs.isNotEmpty) {
       playFromParagraph(0);
