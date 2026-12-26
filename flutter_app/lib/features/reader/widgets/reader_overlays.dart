@@ -3,6 +3,7 @@ import '../../../core/widgets/fast_scrollbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'reader_cast_section.dart';
 import '../../studio/widgets/vieneu_voice_library.dart';
+import '../../studio/kokoro/kokoro.dart';
 import '../../studio/services/vieneu_bridge.dart';
 import '../../studio/models/studio_models.dart';
 import '../../studio/state/studio_controller.dart';

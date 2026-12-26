@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../studio/kokoro/en_text.dart';
+import '../../studio/kokoro/kokoro.dart';
 import '../data/chapter_jingle.dart';
 import '../../library/data/chapter_store.dart';
 import '../../library/models/library_models.dart' hide ReaderTranslationMode;
@@ -60,6 +62,46 @@ class ReaderAudioController extends ChangeNotifier {
 
   AdvancedReaderSettings _settings;
   AdvancedReaderSettings get settings => _settings;
+
+  /// Chương đang đọc toàn tiếng Anh (khi bật dịch thì đang đọc tiếng Việt).
+  bool _english = false;
+  bool get bookIsEnglish => _english && translate == null;
+
+  void _detectLanguage(List<String> paragraphs) {
+    // Đoạn quá ngắn thì giữ kết luận của chương trước.
+    _english = looksEnglish(paragraphs) ?? _english;
+  }
+
+  /// Giọng dẫn truyện cho sách này: sách tiếng Anh thì dùng giọng Anh, trừ khi
+  /// người dùng đã chọn "Tiếng Việt" cho sách hoặc chưa tải gói giọng Anh.
+  Future<String> _narratorVoice(SharedPreferences prefs) async {
+    final vietnamese = prefs.getString(VieNeuBridge.prefVoiceKey) ??
+        VieNeuBridge.defaultVoice;
+    if (!bookIsEnglish || prefs.getString('booknew_lang:$bookId') == 'vi') {
+      return vietnamese;
+    }
+    return await VieNeuBridge.englishReady()
+        ? prefs.getString(kEnglishVoiceKey) ?? kDefaultEnglishVoice
+        : vietnamese;
+  }
+
+  /// Người dùng chọn giọng cho sách đang mở.
+  Future<void> pickVoice(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (isEnglishVoice(name)) {
+      await prefs.setString(kEnglishVoiceKey, name);
+      await prefs.setString('booknew_lang:$bookId', 'en');
+    } else {
+      await prefs.setString(VieNeuBridge.prefVoiceKey, name);
+      if (bookIsEnglish) await prefs.setString('booknew_lang:$bookId', 'vi');
+    }
+    await applyVoiceChange();
+    notifyListeners();
+  }
+
+  /// Giọng sẽ đọc sách này, để bảng cài đặt hiện đúng.
+  Future<String> currentVoice() async =>
+      _narratorVoice(await SharedPreferences.getInstance());
 
   List<String> _paragraphs = const [];
   bool _isPlaying = false;
@@ -144,6 +186,7 @@ class ReaderAudioController extends ChangeNotifier {
       case 'chapter':
         final paragraphs = e['paragraphs'] as List<String>;
         _paragraphs = paragraphs;
+        _detectLanguage(paragraphs);
         _startChar = 0;
         _activeParagraphIndex = 0;
         _wordStart = -1;
@@ -220,20 +263,25 @@ class ReaderAudioController extends ChangeNotifier {
       VieNeuChapter? nextChapter() {
         final next = chapterAfter?.call(produced);
         if (next == null || next.isEmpty) return null;
+        // Chương sau đổi ngôn ngữ: dừng nối, để mở lượt đọc mới đúng giọng.
+        final english = looksEnglish(next);
+        if (translate == null && english != null && english != _english) {
+          return null;
+        }
         produced = next;
         return VieNeuChapter(
             paragraphs: next, unitsFor: (p) => unitsOf(next[p], 0));
       }
 
-      _spokenVoice = prefs.getString(VieNeuBridge.prefVoiceKey) ??
-          VieNeuBridge.defaultVoice;
+      final narrator = await _narratorVoice(prefs);
+      _spokenVoice = narrator;
       await VieNeuBridge.call<void>('speak', {
         'unitsFor': (int p) =>
             unitsOf(paragraphs[p], p == index ? from : 0),
         'next': nextChapter,
         'count': paragraphs.length,
         'start': index,
-        'voice': prefs.getString(VieNeuBridge.prefVoiceKey),
+        'voice': narrator,
         'speed': _settings.ttsSpeechRate * 2,
         'token': token,
       });
@@ -379,6 +427,7 @@ class ReaderAudioController extends ChangeNotifier {
 
   void updateChapterParagraphs(List<String> paragraphs, {bool autoPlay = false}) {
     _paragraphs = paragraphs;
+    _detectLanguage(paragraphs);
     _startChar = 0;
     if (autoPlay && _paragraphs.isNotEmpty) {
       playFromParagraph(0);
@@ -450,9 +499,7 @@ class ReaderAudioController extends ChangeNotifier {
   Future<bool> _vieNeuVoiceChanged() async {
     if (!_useVieNeu || _spokenVoice == null) return false;
     final prefs = await SharedPreferences.getInstance();
-    return (prefs.getString(VieNeuBridge.prefVoiceKey) ??
-            VieNeuBridge.defaultVoice) !=
-        _spokenVoice;
+    return await _narratorVoice(prefs) != _spokenVoice;
   }
 
   /// Đổi bộ máy hoặc giọng: tắt tiếng cũ ngay, đang đọc thì đọc lại đoạn này.

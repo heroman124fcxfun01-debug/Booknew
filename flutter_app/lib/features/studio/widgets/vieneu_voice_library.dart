@@ -6,14 +6,67 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/neo_components.dart';
 import '../../../core/widgets/neo_controls.dart';
 import '../../../core/widgets/neo_liquid_droplet.dart';
+import '../kokoro/kokoro.dart';
 import '../services/vieneu_bridge.dart';
 
+/// Danh sách giọng tiếng Anh (Kokoro) theo cùng kiểu với giọng Việt.
+List<VieNeuVoiceInfo> englishVoiceInfos() => [
+      for (final id in kEnglishVoices)
+        VieNeuVoiceInfo(
+          name: id,
+          tag: englishVoiceIsFemale(id) ? 'Nữ' : 'Nam',
+          description: 'Tiếng Anh (Mỹ)',
+          isCustom: false,
+        ),
+    ];
+
+/// Danh sách chỉ gồm giọng tiếng Anh, mở từ ô riêng trong Studio.
+Future<String?> showEnglishVoiceList(BuildContext context,
+        {required String selected}) =>
+    showNeoFloatingDialog<String>(
+      context: context,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.6,
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            for (final v in englishVoiceInfos())
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(ctx, v.name),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: neoRaised(ctx, radius: 16),
+                    child: Row(
+                      children: [
+                        Expanded(child: VieNeuVoiceLabel(voice: v)),
+                        if (v.name == selected)
+                          const Icon(Icons.check_circle_rounded,
+                              color: BooknewColors.cobaltBlue),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
 /// Hộp "Thư viện giọng": tìm theo tên, lọc Nam/Nữ, danh sách cuộn trong khung.
+/// [bookEnglish] khác null (mở từ trình đọc) thì có nút đổi Việt / Anh; nút Anh
+/// chỉ chọn được khi sách toàn tiếng Anh.
 Future<String?> showVieNeuVoiceLibrary(BuildContext context,
     {required String selected,
+    bool? bookEnglish,
     Future<void> Function(String name)? onDelete}) async {
   var voices = await VieNeuBridge.voices();
+  final englishReady =
+      bookEnglish == true && await VieNeuBridge.englishReady();
   if (!context.mounted) return null;
+  var english = bookEnglish == true && isEnglishVoice(selected);
   var query = '';
   var filter = 'Tất cả';
   return showNeoFloatingDialog<String>(
@@ -21,9 +74,9 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final q = query.trim().toLowerCase();
       final shown = [
-        for (final v in voices)
+        for (final v in english ? englishVoiceInfos() : voices)
           if ((filter == 'Tất cả' || v.tag == filter) &&
-              (q.isEmpty || v.name.toLowerCase().contains(q)))
+              (q.isEmpty || v.label.toLowerCase().contains(q)))
             v,
       ];
       return SizedBox(
@@ -56,6 +109,44 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                   ),
                 ],
               ),
+              if (bookEnglish != null) ...[
+                const SizedBox(height: 10),
+                IgnorePointer(
+                  ignoring: !bookEnglish,
+                  child: Row(
+                    children: [
+                      for (final (label, value) in const [
+                        ('Tiếng Việt', false),
+                        ('Tiếng Anh', true),
+                      ])
+                        Expanded(
+                          child: Opacity(
+                            opacity: value && !bookEnglish ? 0.35 : 1,
+                            child: GestureDetector(
+                              onTap: () => set(() => english = value),
+                              child: Container(
+                                height: 34,
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                alignment: Alignment.center,
+                                decoration: english == value
+                                    ? BoxDecoration(
+                                        color: BooknewColors.cobaltBlue,
+                                        borderRadius: BorderRadius.circular(99))
+                                    : neoRaised(ctx, radius: 99),
+                                child: Text(label,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: english == value
+                                            ? Colors.white
+                                            : null)),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -82,6 +173,13 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                 ],
               ),
               const Divider(height: 20),
+              if (english && !englishReady)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                      'Chưa tải giọng tiếng Anh. Vào Studio để tải trước.',
+                      style: TextStyle(fontSize: 12)),
+                ),
               Expanded(
                 child: shown.isEmpty
                     ? const Center(child: Text('Không có giọng phù hợp'))
@@ -116,7 +214,9 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: GestureDetector(
-                              onTap: () => Navigator.pop(ctx, v.name),
+                              onTap: english && !englishReady
+                                  ? null
+                                  : () => Navigator.pop(ctx, v.name),
                               child: on
                                   ? NeoLiquidGlassDropletPill(radius: 16, child: body)
                                   : Container(
@@ -152,7 +252,7 @@ class VieNeuVoiceLabel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              child: Text(voice.name,
+              child: Text(voice.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),

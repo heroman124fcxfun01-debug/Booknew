@@ -92,10 +92,15 @@ Widget readerAudioBody(
                   ),
                   const SizedBox(height: 14),
                   if (vieNeu)
-                    _VieNeuVoicePicker(onPicked: (name) async {
-                      await StudioController.current?.adoptVieNeuVoice(name);
-                      await audioController.applyVoiceChange();
-                    })
+                    _VieNeuVoicePicker(
+                        controller: audioController,
+                        onPicked: (name) async {
+                          if (!isEnglishVoice(name)) {
+                            await StudioController.current
+                                ?.adoptVieNeuVoice(name);
+                          }
+                          await audioController.pickVoice(name);
+                        })
                   else
                     _SystemVoicePicker(
                       controller: audioController,
@@ -514,7 +519,10 @@ class _SystemVoicePickerState extends State<_SystemVoicePicker> {
 
 /// Chọn giọng VieNeu ngay trong trình đọc (đổi là đọc bằng giọng mới ngay).
 class _VieNeuVoicePicker extends StatefulWidget {
-  const _VieNeuVoicePicker({required this.onPicked});
+  const _VieNeuVoicePicker(
+      {required this.controller, required this.onPicked});
+
+  final ReaderAudioController controller;
 
   final Future<void> Function(String name) onPicked;
 
@@ -534,20 +542,18 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
       final voices = await VieNeuBridge.voices();
+      final selected = await widget.controller.currentVoice();
       if (!mounted) return;
       setState(() {
         _voices = voices;
-        _selected = prefs.getString(VieNeuBridge.prefVoiceKey) ?? _selected;
+        _selected = selected;
       });
     } catch (_) {}
   }
 
   Future<void> _select(String name) async {
     setState(() => _selected = name);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(VieNeuBridge.prefVoiceKey, name);
     await widget.onPicked(name);
   }
 
@@ -558,14 +564,15 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
           style: TextStyle(fontSize: 12));
     }
     VieNeuVoiceInfo? current;
-    for (final v in _voices) {
+    for (final v in [..._voices, ...englishVoiceInfos()]) {
       if (v.name == _selected) current = v;
     }
     return VieNeuVoiceBox(
       voice: current ?? _voices.first,
       onTap: () async {
-        final name =
-            await showVieNeuVoiceLibrary(context, selected: _selected);
+        final name = await showVieNeuVoiceLibrary(context,
+            selected: _selected,
+            bookEnglish: widget.controller.bookIsEnglish);
         if (name != null) await _select(name);
       },
     );

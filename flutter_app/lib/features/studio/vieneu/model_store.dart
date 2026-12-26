@@ -101,11 +101,11 @@ class ModelStore {
 
   Future<void> download(
       void Function(double progress, String text) onProgress,
-      [Map<String, String>? files]) async {
+      [Map<String, String>? files, Directory? into]) async {
     files ??= modelFiles(await int8());
     final client = _client = http.Client();
     try {
-      final dir = await directory();
+      final dir = into ?? await directory();
       var index = 0;
       for (final entry in files.entries) {
         index++;

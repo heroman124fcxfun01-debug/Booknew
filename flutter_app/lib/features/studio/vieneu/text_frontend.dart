@@ -400,6 +400,19 @@ class Phonemizer {
     return out;
   }
 
+  /// Đọc một từ trong sách tiếng Anh: không thử đọc kiểu âm tiết Việt.
+  String english(String word) {
+    if (_acronyms.contains(word)) return _acronym(word);
+    final w = word.toLowerCase();
+    final known = _english[w];
+    if (known != null) return known;
+    if (w.endsWith("'s")) {
+      final base = _english[w.substring(0, w.length - 2)];
+      if (base != null) return _plural(base);
+    }
+    return _inflected(w) ?? _compound(w) ?? _spell(w.replaceAll("'", ''));
+  }
+
   String phonemize(String normalized) {
     final raw = [for (final m in _token.allMatches(normalized)) m[0]!];
     final words = [for (final w in raw) w.toLowerCase()];

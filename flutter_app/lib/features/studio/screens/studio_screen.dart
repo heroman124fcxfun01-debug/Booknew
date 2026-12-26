@@ -10,6 +10,7 @@ import '../../reader/models/reader_models.dart';
 import '../models/studio_models.dart';
 import '../services/vieneu_bridge.dart';
 import '../state/studio_controller.dart';
+import '../widgets/english_voice_card.dart';
 import '../widgets/vieneu_voice_library.dart';
 import '../data/system_voices.dart';
 
@@ -692,6 +693,9 @@ class _StudioScreenState extends State<StudioScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        EnglishVoiceCard(controller: c),
         const SizedBox(height: 12),
 
         // 2. Thư viện giọng + nhân bản
