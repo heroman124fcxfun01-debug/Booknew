@@ -378,16 +378,6 @@ class ExtStore extends ChangeNotifier {
         installed.add(ExtInfo.fromJson(json));
       } catch (_) {}
     }
-    // Nguồn YouTube có sẵn trong app: tạo thư mục + meta để dùng chung mọi chức năng.
-    if (!installed.any((e) => e.id == ExtYoutube.id)) {
-      final yt = ExtYoutube.info();
-      try {
-        final dir = Directory('${root.path}/${yt.id}');
-        await dir.create(recursive: true);
-        await File('${dir.path}/meta.json').writeAsString(jsonEncode(yt.toJson()));
-      } catch (_) {}
-      installed.add(yt);
-    }
     installed.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final file = File('${root.path}/shelf.json');
     if (await file.exists()) {
@@ -846,6 +836,11 @@ class ExtStore extends ChangeNotifier {
     for (final raw in j['data'] as List) {
       final m = raw as Map<String, dynamic>;
       if (!_readableTypes.contains(m['type'])) continue;
+      // Nguồn YouTube: mã nằm sẵn trong app, kho chỉ để bật khi cần.
+      if (m['builtin'] == 'youtube') {
+        list.add(ExtYoutube.info());
+        continue;
+      }
       final path = '${m['path']}';
       final segments = Uri.tryParse(path)?.pathSegments ?? const <String>[];
       if (segments.length < 2) continue;
@@ -913,6 +908,10 @@ class ExtStore extends ChangeNotifier {
   }
 
   Future<void> install(ExtInfo info) async {
+    if (info.id == ExtYoutube.id) {
+      await _save(ExtYoutube.info(), const {});
+      return;
+    }
     final package = _unpack(await _download(info.zipUrl));
     final meta = _metadata(package.manifest);
     final full = ExtInfo.fromJson({
