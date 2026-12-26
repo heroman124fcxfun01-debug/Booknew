@@ -15,7 +15,7 @@ Nhạc của Kevin MacLeod (CC BY 4.0), xem `flutter_app/assets/NHAC_NGUON.md`.
 
 ## Giấy phép mã nguồn mở
 
-- **Kokoro-82M** (giọng đọc tiếng Anh, tải thêm trong app) — hexgrad, bản ONNX của onnx-community (Apache-2.0)
+- **Kokoro-82M** (giọng đọc tiếng Anh và tiếng Trung, tải thêm trong app; bảng phát âm chữ Hán từ pypinyin, pinyin-to-ipa, jieba — MIT, cách ghi theo misaki — Apache-2.0) — hexgrad, bản ONNX của onnx-community (Apache-2.0)
 - **VieNeu-TTS v3 Turbo** — Phạm Nguyễn Ngọc Bảo (Apache-2.0)
 - **MOSS Audio Tokenizer Nano** — OpenMOSS Team (Apache-2.0)
 - **sea-g2p** — Phạm Nguyễn Ngọc Bảo (Apache-2.0)

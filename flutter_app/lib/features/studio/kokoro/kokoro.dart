@@ -1,4 +1,4 @@
-/// Giọng Kokoro tiếng Anh (Apache-2.0): tải gói và chạy bằng ONNX Runtime.
+/// Giọng Kokoro tiếng Anh và tiếng Trung (Apache-2.0): tải gói và chạy bằng ONNX Runtime.
 library;
 
 import 'dart:io';
@@ -13,30 +13,48 @@ const _base =
     'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main';
 const _model = 'model_quantized.onnx';
 
-/// Tên giọng bắt đầu bằng tiền tố này là giọng Kokoro tiếng Anh.
-const kEnglishPrefix = 'en:';
-const kDefaultEnglishVoice = 'en:af_heart';
-const kEnglishVoiceKey = 'booknew_english_voice';
+/// Giọng Kokoro có tiền tố "en:" hoặc "zh:"; còn lại là giọng Việt VieNeu.
+/// Trong tên: chữ thứ hai "f" = nữ, "m" = nam.
+const kKokoroVoices = <String, List<String>>{
+  'en': [
+    'en:af_heart', 'en:af_bella', 'en:af_nicole', 'en:af_sarah', 'en:af_nova',
+    'en:af_sky', 'en:af_alloy', 'en:af_aoede', 'en:af_jessica', 'en:af_kore',
+    'en:af_river', 'en:am_michael', 'en:am_adam', 'en:am_eric', 'en:am_liam',
+    'en:am_onyx', 'en:am_fenrir', 'en:am_echo', 'en:am_puck', 'en:am_santa',
+  ],
+  'zh': [
+    'zh:zf_xiaoxiao', 'zh:zf_xiaobei', 'zh:zf_xiaoni', 'zh:zf_xiaoyi',
+    'zh:zm_yunxi', 'zh:zm_yunjian', 'zh:zm_yunxia', 'zh:zm_yunyang',
+  ],
+};
 
-/// Giọng Anh - Mỹ: af_ = nữ, am_ = nam.
-const kEnglishVoices = <String>[
-  'en:af_heart', 'en:af_bella', 'en:af_nicole', 'en:af_sarah', 'en:af_nova',
-  'en:af_sky', 'en:af_alloy', 'en:af_aoede', 'en:af_jessica', 'en:af_kore',
-  'en:af_river', 'en:am_michael', 'en:am_adam', 'en:am_eric', 'en:am_liam',
-  'en:am_onyx', 'en:am_fenrir', 'en:am_echo', 'en:am_puck', 'en:am_santa',
-];
+String voiceLanguage(String? name) => (name?.startsWith('en:') ?? false)
+    ? 'en'
+    : (name?.startsWith('zh:') ?? false)
+        ? 'zh'
+        : 'vi';
 
-bool isEnglishVoice(String? name) => name?.startsWith(kEnglishPrefix) ?? false;
+bool isKokoroVoice(String? name) => voiceLanguage(name) != 'vi';
+
+String defaultKokoroVoice(String language) => kKokoroVoices[language]!.first;
+
+String kokoroVoiceKey(String language) =>
+    language == 'zh' ? 'booknew_chinese_voice' : 'booknew_english_voice';
 
 /// "en:af_heart" -> "Heart".
-String englishVoiceName(String id) {
+String kokoroVoiceName(String id) {
   final name = id.split('_').last;
   return name.isEmpty ? id : '${name[0].toUpperCase()}${name.substring(1)}';
 }
 
-bool englishVoiceIsFemale(String id) => id.startsWith('${kEnglishPrefix}af_');
+bool kokoroVoiceIsFemale(String id) => id.split(':').last.startsWith(
+    RegExp(r'[a-z]f_'));
 
+/// Hai ngôn ngữ dùng chung một mô hình, mỗi bên thêm các tệp giọng.
 class KokoroStore {
+  KokoroStore(this.language);
+
+  final String language;
   final ModelStore _loader = ModelStore();
 
   Future<Directory> directory() async {
@@ -44,10 +62,13 @@ class KokoroStore {
     return Directory('${base.path}/kokoro_en').create(recursive: true);
   }
 
+  static List<String> _voiceFiles(String language) => [
+        for (final v in kKokoroVoices[language]!) '${v.split(':').last}.bin',
+      ];
+
   Map<String, String> get _files => {
         _model: '$_base/onnx',
-        for (final v in kEnglishVoices)
-          '${v.substring(kEnglishPrefix.length)}.bin': '$_base/voices',
+        for (final name in _voiceFiles(language)) name: '$_base/voices',
       };
 
   Future<bool> isReady() async {
@@ -66,10 +87,21 @@ class KokoroStore {
 
   void cancel() => _loader.cancel();
 
+  /// Xóa giọng của ngôn ngữ này; mô hình chỉ xóa khi ngôn ngữ kia cũng không còn.
   Future<void> delete() async {
     cancel();
     final dir = await directory();
-    if (await dir.exists()) await dir.delete(recursive: true);
+    for (final name in _voiceFiles(language)) {
+      final file = File('${dir.path}/$name');
+      if (await file.exists()) await file.delete();
+    }
+    for (final other in kKokoroVoices.keys) {
+      if (other == language) continue;
+      for (final name in _voiceFiles(other)) {
+        if (await File('${dir.path}/$name').exists()) return;
+      }
+    }
+    await dir.delete(recursive: true);
   }
 }
 
@@ -89,7 +121,7 @@ class KokoroEngine {
 
   /// Tạo sóng 48 kHz (mô hình ra 24 kHz, nhân đôi cho khớp luồng phát).
   Future<Float32List> synthesize(List<int> tokens, String voice) async {
-    final id = voice.substring(kEnglishPrefix.length);
+    final id = voice.split(':').last;
     final style = _voices[id] ??= (await File('$_dir/$id.bin').readAsBytes())
         .buffer
         .asFloat32List();

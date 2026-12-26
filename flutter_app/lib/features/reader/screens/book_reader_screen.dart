@@ -1140,9 +1140,9 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
       final current = await _audioController.currentVoice();
       if (!mounted) return;
       final name = await showVieNeuVoiceLibrary(context,
-          selected: current, bookEnglish: _audioController.bookIsEnglish);
+          selected: current, bookLanguage: _audioController.bookLanguage);
       if (name == null || name == current) return;
-      if (!isEnglishVoice(name)) {
+      if (!isKokoroVoice(name)) {
         await StudioController.current?.adoptVieNeuVoice(name);
       }
       await _audioController.pickVoice(name);
@@ -1161,8 +1161,8 @@ class _AdvancedBookReaderScreenState extends State<AdvancedBookReaderScreen>
   Widget _buildListenBar(BuildContext context, Color ink) {
     final audio = _audioController;
     final voice = _settings.ttsEngine == ReaderTtsEngine.vieNeuTurbo
-        ? (isEnglishVoice(audio.narratorVoice)
-            ? englishVoiceName(audio.narratorVoice)
+        ? (isKokoroVoice(audio.narratorVoice)
+            ? kokoroVoiceName(audio.narratorVoice)
             : audio.narratorVoice)
         : SystemVoices.shortName(_settings.ttsVoiceProfile);
     final sleep = audio.remainingSleepSeconds;

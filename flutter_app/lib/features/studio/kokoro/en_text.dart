@@ -40,6 +40,28 @@ bool? looksEnglish(Iterable<String> paragraphs) {
   return vietnamese < words.length * 0.03 && common > words.length * 0.18;
 }
 
+/// 'zh', 'en' hoặc 'vi' (mọi thứ còn lại); null = quá ngắn, chưa kết luận.
+String? detectLanguage(Iterable<String> paragraphs) {
+  final buffer = StringBuffer();
+  for (final p in paragraphs) {
+    buffer
+      ..write(p)
+      ..write(' ');
+    if (buffer.length >= 6000) break;
+  }
+  final text = buffer.toString().replaceAll(RegExp(r'\s+'), '');
+  if (text.length >= 40 &&
+      RegExp('[\u4E00-\u9FFF]').allMatches(text).length > text.length * 0.4 &&
+      RegExp('[\u3040-\u30FF]').allMatches(text).length < text.length * 0.02) {
+    return 'zh';
+  }
+  return switch (looksEnglish(paragraphs)) {
+    true => 'en',
+    false => 'vi',
+    null => null,
+  };
+}
+
 const _ones = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
   'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',

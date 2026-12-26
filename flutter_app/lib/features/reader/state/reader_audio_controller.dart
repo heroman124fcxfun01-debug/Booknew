@@ -63,37 +63,45 @@ class ReaderAudioController extends ChangeNotifier {
   AdvancedReaderSettings _settings;
   AdvancedReaderSettings get settings => _settings;
 
-  /// Chương đang đọc toàn tiếng Anh (khi bật dịch thì đang đọc tiếng Việt).
-  bool _english = false;
-  bool get bookIsEnglish => _english && translate == null;
+  /// Ngôn ngữ của chương đang đọc: 'vi', 'en' hoặc 'zh'.
+  String _language = 'vi';
+
+  /// Khi bật dịch thì đang đọc tiếng Việt.
+  String get bookLanguage => translate == null ? _language : 'vi';
 
   void _detectLanguage(List<String> paragraphs) {
     // Đoạn quá ngắn thì giữ kết luận của chương trước.
-    _english = looksEnglish(paragraphs) ?? _english;
+    _language = detectLanguage(paragraphs) ?? _language;
   }
 
-  /// Giọng dẫn truyện cho sách này: sách tiếng Anh thì dùng giọng Anh, trừ khi
-  /// người dùng đã chọn "Tiếng Việt" cho sách hoặc chưa tải gói giọng Anh.
+  /// Giọng dẫn truyện cho sách này: sách tiếng Anh/Trung thì dùng giọng đúng
+  /// thứ tiếng, trừ khi người dùng đã chọn "Tiếng Việt" cho sách hoặc chưa tải
+  /// gói giọng đó.
   Future<String> _narratorVoice(SharedPreferences prefs) async {
     final vietnamese = prefs.getString(VieNeuBridge.prefVoiceKey) ??
         VieNeuBridge.defaultVoice;
-    if (!bookIsEnglish || prefs.getString('booknew_lang:$bookId') == 'vi') {
+    final language = bookLanguage;
+    if (language == 'vi' || prefs.getString('booknew_lang:$bookId') == 'vi') {
       return vietnamese;
     }
-    return await VieNeuBridge.englishReady()
-        ? prefs.getString(kEnglishVoiceKey) ?? kDefaultEnglishVoice
+    return await VieNeuBridge.kokoroReady(language)
+        ? prefs.getString(kokoroVoiceKey(language)) ??
+            defaultKokoroVoice(language)
         : vietnamese;
   }
 
   /// Người dùng chọn giọng cho sách đang mở.
   Future<void> pickVoice(String name) async {
     final prefs = await SharedPreferences.getInstance();
-    if (isEnglishVoice(name)) {
-      await prefs.setString(kEnglishVoiceKey, name);
-      await prefs.setString('booknew_lang:$bookId', 'en');
+    final language = voiceLanguage(name);
+    if (language != 'vi') {
+      await prefs.setString(kokoroVoiceKey(language), name);
+      await prefs.setString('booknew_lang:$bookId', language);
     } else {
       await prefs.setString(VieNeuBridge.prefVoiceKey, name);
-      if (bookIsEnglish) await prefs.setString('booknew_lang:$bookId', 'vi');
+      if (bookLanguage != 'vi') {
+        await prefs.setString('booknew_lang:$bookId', 'vi');
+      }
     }
     await applyVoiceChange();
     await refreshVoice();
@@ -276,8 +284,8 @@ class ReaderAudioController extends ChangeNotifier {
         final next = chapterAfter?.call(produced);
         if (next == null || next.isEmpty) return null;
         // Chương sau đổi ngôn ngữ: dừng nối, để mở lượt đọc mới đúng giọng.
-        final english = looksEnglish(next);
-        if (translate == null && english != null && english != _english) {
+        final language = detectLanguage(next);
+        if (translate == null && language != null && language != _language) {
           return null;
         }
         produced = next;

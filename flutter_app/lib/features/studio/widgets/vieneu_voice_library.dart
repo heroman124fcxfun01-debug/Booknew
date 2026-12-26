@@ -9,20 +9,21 @@ import '../../../core/widgets/neo_liquid_droplet.dart';
 import '../kokoro/kokoro.dart';
 import '../services/vieneu_bridge.dart';
 
-/// Danh sách giọng tiếng Anh (Kokoro) theo cùng kiểu với giọng Việt.
-List<VieNeuVoiceInfo> englishVoiceInfos() => [
-      for (final id in kEnglishVoices)
+/// Danh sách giọng Kokoro của một thứ tiếng, cùng kiểu với giọng Việt.
+List<VieNeuVoiceInfo> kokoroVoiceInfos(String language) => [
+      for (final id in kKokoroVoices[language]!)
         VieNeuVoiceInfo(
           name: id,
-          tag: englishVoiceIsFemale(id) ? 'Nữ' : 'Nam',
-          description: 'Tiếng Anh (Mỹ)',
+          tag: kokoroVoiceIsFemale(id) ? 'Nữ' : 'Nam',
+          description:
+              language == 'zh' ? 'Tiếng Trung phổ thông' : 'Tiếng Anh (Mỹ)',
           isCustom: false,
         ),
     ];
 
-/// Danh sách chỉ gồm giọng tiếng Anh, mở từ ô riêng trong Studio.
-Future<String?> showEnglishVoiceList(BuildContext context,
-        {required String selected}) =>
+/// Danh sách giọng của một thứ tiếng, mở từ ô riêng trong Studio.
+Future<String?> showKokoroVoiceList(BuildContext context,
+        {required String language, required String selected}) =>
     showNeoFloatingDialog<String>(
       context: context,
       builder: (ctx) => SizedBox(
@@ -30,7 +31,7 @@ Future<String?> showEnglishVoiceList(BuildContext context,
         child: ListView(
           padding: const EdgeInsets.all(14),
           children: [
-            for (final v in englishVoiceInfos())
+            for (final v in kokoroVoiceInfos(language))
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: GestureDetector(
@@ -56,17 +57,19 @@ Future<String?> showEnglishVoiceList(BuildContext context,
     );
 
 /// Hộp "Thư viện giọng": tìm theo tên, lọc Nam/Nữ, danh sách cuộn trong khung.
-/// [bookEnglish] khác null (mở từ trình đọc) thì có nút đổi Việt / Anh; nút Anh
-/// chỉ chọn được khi sách toàn tiếng Anh.
+/// [bookLanguage] khác null (mở từ trình đọc) thì có nút đổi Việt / Anh / Trung;
+/// nút Anh, Trung chỉ chọn được khi sách đúng thứ tiếng đó.
 Future<String?> showVieNeuVoiceLibrary(BuildContext context,
     {required String selected,
-    bool? bookEnglish,
+    String? bookLanguage,
     Future<void> Function(String name)? onDelete}) async {
   var voices = await VieNeuBridge.voices();
-  final englishReady =
-      bookEnglish == true && await VieNeuBridge.englishReady();
+  final ready = bookLanguage != null &&
+      await VieNeuBridge.kokoroReady(bookLanguage);
   if (!context.mounted) return null;
-  var english = bookEnglish == true && isEnglishVoice(selected);
+  var tab = bookLanguage != null && voiceLanguage(selected) == bookLanguage
+      ? bookLanguage
+      : 'vi';
   var query = '';
   var filter = 'Tất cả';
   return showNeoFloatingDialog<String>(
@@ -74,7 +77,7 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final q = query.trim().toLowerCase();
       final shown = [
-        for (final v in english ? englishVoiceInfos() : voices)
+        for (final v in tab == 'vi' ? voices : kokoroVoiceInfos(tab))
           if ((filter == 'Tất cả' || v.tag == filter) &&
               (q.isEmpty || v.label.toLowerCase().contains(q)))
             v,
@@ -109,42 +112,45 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                   ),
                 ],
               ),
-              if (bookEnglish != null) ...[
+              if (bookLanguage != null) ...[
                 const SizedBox(height: 10),
-                IgnorePointer(
-                  ignoring: !bookEnglish,
-                  child: Row(
-                    children: [
-                      for (final (label, value) in const [
-                        ('Tiếng Việt', false),
-                        ('Tiếng Anh', true),
-                      ])
-                        Expanded(
-                          child: Opacity(
-                            opacity: value && !bookEnglish ? 0.35 : 1,
-                            child: GestureDetector(
-                              onTap: () => set(() => english = value),
-                              child: Container(
-                                height: 34,
-                                margin: const EdgeInsets.symmetric(horizontal: 4),
-                                alignment: Alignment.center,
-                                decoration: english == value
-                                    ? BoxDecoration(
-                                        color: BooknewColors.cobaltBlue,
-                                        borderRadius: BorderRadius.circular(99))
-                                    : neoRaised(ctx, radius: 99),
-                                child: Text(label,
-                                    style: TextStyle(
-                                        fontSize: 13,
-                                        color: english == value
-                                            ? Colors.white
-                                            : null)),
-                              ),
+                Row(
+                  children: [
+                    for (final (label, value) in const [
+                      ('Tiếng Việt', 'vi'),
+                      ('Tiếng Anh', 'en'),
+                      ('Tiếng Trung', 'zh'),
+                    ])
+                      Expanded(
+                        child: Opacity(
+                          opacity: value == 'vi' || value == bookLanguage
+                              ? 1
+                              : 0.35,
+                          child: GestureDetector(
+                            onTap: value == 'vi' || value == bookLanguage
+                                ? () => set(() => tab = value)
+                                : null,
+                            child: Container(
+                              height: 34,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              alignment: Alignment.center,
+                              decoration: tab == value
+                                  ? BoxDecoration(
+                                      color: BooknewColors.cobaltBlue,
+                                      borderRadius: BorderRadius.circular(99))
+                                  : neoRaised(ctx, radius: 99),
+                              child: Text(label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: tab == value
+                                          ? Colors.white
+                                          : null)),
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ],
               const SizedBox(height: 12),
@@ -173,11 +179,11 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                 ],
               ),
               const Divider(height: 20),
-              if (english && !englishReady)
+              if (tab != 'vi' && !ready)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                      'Chưa tải giọng tiếng Anh. Vào Studio để tải trước.',
+                      'Chưa tải gói giọng này. Vào Studio để tải trước.',
                       style: TextStyle(fontSize: 12)),
                 ),
               Expanded(
@@ -214,7 +220,7 @@ Future<String?> showVieNeuVoiceLibrary(BuildContext context,
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: GestureDetector(
-                              onTap: english && !englishReady
+                              onTap: tab != 'vi' && !ready
                                   ? null
                                   : () => Navigator.pop(ctx, v.name),
                               child: on

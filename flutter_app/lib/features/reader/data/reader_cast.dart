@@ -210,13 +210,20 @@ List<CastCharacter> scanStoryCharacters(Iterable<String> paragraphs,
 /// Cắt một khoảng thành các câu/vế ngắn (giữ vị trí trong đoạn) để VieNeu
 /// tạo tiếng nhanh và bôi chữ khớp hơn.
 List<(int, int)> splitSpeechPieces(String text, int start, int end) {
-  int words(int a, int b) =>
-      RegExp(r'\S+').allMatches(text.substring(a, b)).length;
+  // Chữ Hán viết liền: cứ hai chữ tính là một tiếng.
+  int words(int a, int b) {
+    final part = text.substring(a, b);
+    final han = RegExp('[\u4E00-\u9FFF]').allMatches(part).length;
+    return RegExp('[^\\s\u4E00-\u9FFF，。！？；：、]+').allMatches(part).length +
+        han ~/ 2;
+  }
   final cuts = <(int, int)>[];
   var at = start;
   // Xuống dòng giữa câu (chữ tiếp theo viết thường) không phải chỗ ngắt.
   final boundary =
-      RegExp(r'[.!?…;:]+["”’»)]*\s+|\n+(?!\s*\p{Ll})', unicode: true);
+      RegExp(
+          r'[.!?…;:]+["”’»)]*\s+|[。！？；]+[”’」』）]*\s*|\n+(?!\s*\p{Ll})',
+          unicode: true);
   for (final m in boundary.allMatches(text.substring(0, end), start)) {
     cuts.add((at, m.end));
     at = m.end;
@@ -228,7 +235,8 @@ List<(int, int)> splitSpeechPieces(String text, int start, int end) {
   for (final (a, b) in cuts) {
     var from = a;
     if (words(a, b) > 14) {
-      for (final m in RegExp(r',\s+').allMatches(text.substring(0, b), a)) {
+      for (final m
+          in RegExp(r',\s+|[，、]').allMatches(text.substring(0, b), a)) {
         if (words(from, m.end) >= 6 && words(m.end, b) >= 4) {
           short.add((from, m.end));
           from = m.end;

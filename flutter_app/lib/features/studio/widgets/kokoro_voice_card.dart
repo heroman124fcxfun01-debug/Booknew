@@ -10,27 +10,36 @@ import '../services/vieneu_bridge.dart';
 import '../state/studio_controller.dart';
 import 'vieneu_voice_library.dart';
 
-/// Ô riêng trong Studio cho giọng đọc tiếng Anh: tải gói, chọn giọng, nghe thử.
-class EnglishVoiceCard extends StatefulWidget {
-  const EnglishVoiceCard({super.key, required this.controller});
+/// Ô riêng trong Studio cho giọng tiếng Anh hoặc tiếng Trung: tải gói, chọn
+/// giọng, nghe thử.
+class KokoroVoiceCard extends StatefulWidget {
+  const KokoroVoiceCard(
+      {super.key, required this.controller, required this.language});
   final StudioController controller;
 
+  /// 'en' hoặc 'zh'.
+  final String language;
+
   @override
-  State<EnglishVoiceCard> createState() => _EnglishVoiceCardState();
+  State<KokoroVoiceCard> createState() => _KokoroVoiceCardState();
 }
 
-class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
-  String _voice = kDefaultEnglishVoice;
+class _KokoroVoiceCardState extends State<KokoroVoiceCard> {
+  late String _voice = defaultKokoroVoice(widget.language);
   String _phase = '';
   String _text = '';
   double _progress = 0;
   StreamSubscription<Map<Object?, Object?>>? _sub;
 
+  Map<String, Object> get _args => {'lang': widget.language};
+
   @override
   void initState() {
     super.initState();
     _sub = VieNeuBridge.events.listen((e) {
-      if (e['type'] == 'english') _apply(e['model'] as Map<Object?, Object?>);
+      if (e['type'] == 'kokoro' && e['lang'] == widget.language) {
+        _apply(e['model'] as Map<Object?, Object?>);
+      }
     });
     _load();
   }
@@ -44,10 +53,10 @@ class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final status =
-          await VieNeuBridge.call<Map<Object?, Object?>>('enStatus');
+      final status = await VieNeuBridge.call<Map<Object?, Object?>>(
+          'kokoroStatus', _args);
       if (!mounted) return;
-      _voice = prefs.getString(kEnglishVoiceKey) ?? _voice;
+      _voice = prefs.getString(kokoroVoiceKey(widget.language)) ?? _voice;
       if (status != null) _apply(status);
     } catch (_) {}
   }
@@ -62,29 +71,34 @@ class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
   }
 
   Future<void> _pick() async {
-    final name = await showEnglishVoiceList(context, selected: _voice);
+    final name = await showKokoroVoiceList(context,
+        language: widget.language, selected: _voice);
     if (name == null) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kEnglishVoiceKey, name);
+    await prefs.setString(kokoroVoiceKey(widget.language), name);
     if (mounted) setState(() => _voice = name);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final voice = englishVoiceInfos().firstWhere((v) => v.name == _voice,
-        orElse: () => englishVoiceInfos().first);
+    final chinese = widget.language == 'zh';
+    final title = chinese ? 'tiếng Trung' : 'tiếng Anh';
+    final voices = kokoroVoiceInfos(widget.language);
+    final voice = voices.firstWhere((v) => v.name == _voice,
+        orElse: () => voices.first);
+    final tag = 'kokoro_${widget.language}';
     return NeoCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Giọng tiếng Anh', style: TextStyle(fontSize: 13)),
+          Text('Giọng $title', style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 4),
-          const Text(
-              'Đọc sách tiếng Anh bằng giọng bản xứ, không cần mạng sau khi '
-              'tải. Gói khoảng 105 MB.',
-              style: TextStyle(fontSize: 11)),
+          Text(
+              'Đọc sách $title bằng giọng bản xứ, không cần mạng sau khi tải. '
+              'Gói khoảng 105 MB; đã có gói tiếng kia thì chỉ tải thêm vài MB.',
+              style: const TextStyle(fontSize: 11)),
           const SizedBox(height: 10),
           if (_phase == 'ready') ...[
             Row(
@@ -94,18 +108,18 @@ class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
                 SizedBox(
                   width: 78,
                   child: NeoSurfacePillButton(
-                    text: c.activePreviewTag == 'english' ? 'Dừng' : 'Thử',
+                    text: c.activePreviewTag == tag ? 'Dừng' : 'Thử',
                     height: 44,
-                    onTap: () => c.previewVieNeu('english', voice: _voice),
+                    onTap: () => c.previewVieNeu(tag, voice: _voice),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             NeoSurfacePillButton(
-              text: 'Gỡ gói tiếng Anh',
+              text: 'Gỡ gói $title',
               height: 34,
-              onTap: () => VieNeuBridge.call<void>('enDelete'),
+              onTap: () => VieNeuBridge.call<void>('kokoroDelete', _args),
             ),
           ] else if (_phase == 'downloading') ...[
             ClipRRect(
@@ -119,7 +133,7 @@ class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
             NeoSurfacePillButton(
               text: 'Hủy tải',
               height: 36,
-              onTap: () => VieNeuBridge.call<void>('enCancel'),
+              onTap: () => VieNeuBridge.call<void>('kokoroCancel', _args),
             ),
           ] else ...[
             if (_phase == 'error')
@@ -130,10 +144,10 @@ class _EnglishVoiceCardState extends State<EnglishVoiceCard> {
                         fontSize: 11, color: BooknewColors.coralRed)),
               ),
             NeoPrimaryButton(
-              text: 'Tải giọng tiếng Anh',
+              text: 'Tải giọng $title',
               height: 42,
               leadingIcon: const Icon(Icons.download_rounded, size: 18),
-              onTap: () => VieNeuBridge.call<void>('enDownload'),
+              onTap: () => VieNeuBridge.call<void>('kokoroDownload', _args),
             ),
           ],
         ],

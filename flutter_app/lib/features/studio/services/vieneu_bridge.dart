@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../kokoro/en_text.dart';
 import '../kokoro/kokoro.dart';
+import '../kokoro/zh_text.dart';
 import '../vieneu/cloner.dart';
 import '../vieneu/engine.dart';
 import '../vieneu/model_store.dart';
@@ -32,7 +33,7 @@ class VieNeuVoiceInfo {
   final bool isCustom;
 
   /// Tên hiện trên màn hình.
-  String get label => isEnglishVoice(name) ? englishVoiceName(name) : name;
+  String get label => isKokoroVoice(name) ? kokoroVoiceName(name) : name;
 }
 
 /// Một câu/vế cần đọc: [show] là chữ trên trang (để bôi), [say] là chữ đem đọc.
@@ -88,8 +89,11 @@ class VieNeuBridge {
   static Stream<Map<Object?, Object?>> get events => _events.stream;
 
   static final ModelStore _store = ModelStore();
-  static final KokoroStore _englishStore = KokoroStore();
-  static KokoroEngine? _english;
+  static final Map<String, KokoroStore> _kokoroStores = {
+    for (final l in kKokoroVoices.keys) l: KokoroStore(l),
+  };
+  static KokoroEngine? _kokoro;
+  static ChineseG2p? _chinese;
   static VieNeuEngine? _engine;
   static Phonemizer? _phonemizer;
   static Map<String, dynamic>? _presets;
@@ -131,20 +135,25 @@ class VieNeuBridge {
       [Map<String, Object?>? args]) async {
     final a = args ?? const <String, Object?>{};
     switch (method) {
-      case 'enStatus':
-        return await _englishStatus() as T;
-      case 'enDownload':
-        if (!_englishStore.isDownloading) unawaited(_downloadEnglish());
-      case 'enCancel':
-        _englishStore.cancel();
-        _emit('english', {'model': await _englishStatus()});
-      case 'enDelete':
+      case 'kokoroStatus':
+        return await _kokoroStatus(a['lang'] as String) as T;
+      case 'kokoroDownload':
+        // Hai gói chung tệp mô hình: mỗi lúc chỉ tải một gói.
+        if (!_kokoroStores.values.any((s) => s.isDownloading)) {
+          unawaited(_downloadKokoro(a['lang'] as String));
+        }
+      case 'kokoroCancel':
+        _kokoroStores[a['lang']]!.cancel();
+        await _emitKokoro(a['lang'] as String);
+      case 'kokoroDelete':
         await _stop();
         await _queue;
-        await _english?.close();
-        _english = null;
-        await _englishStore.delete();
-        _emit('english', {'model': await _englishStatus()});
+        await _kokoro?.close();
+        _kokoro = null;
+        await _kokoroStores[a['lang']]!.delete();
+        for (final l in kKokoroVoices.keys) {
+          await _emitKokoro(l);
+        }
       case 'status':
         return await _status() as T;
       case 'download':
@@ -196,9 +205,9 @@ class VieNeuBridge {
       case 'preview':
       case 'speak':
         if (a['draft'] == true && _draft == null) _fail('Chưa có bản nháp');
-        if (isEnglishVoice(a['voice'] as String?) && a['draft'] != true) {
-          if (!await _englishStore.isReady()) {
-            _fail('Hãy tải gói giọng tiếng Anh trong mục Studio trước');
+        if (isKokoroVoice(a['voice'] as String?) && a['draft'] != true) {
+          if (!await kokoroReady(voiceLanguage(a['voice'] as String?))) {
+            _fail('Hãy tải gói giọng này trong mục Studio trước');
           }
         } else if (!await _store.isReady()) {
           _fail('Hãy tải mô hình VieNeu trong mục Studio trước');
@@ -217,7 +226,7 @@ class VieNeuBridge {
         _prerender(null, draft: true);
       case 'warmup':
         final voice = a['voice'] as String?;
-        if (!isEnglishVoice(voice) && await _store.isReady()) {
+        if (!isKokoroVoice(voice) && await _store.isReady()) {
           _prerender(voice ?? defaultVoice);
         }
       case 'saveClone':
@@ -337,34 +346,42 @@ class VieNeuBridge {
     }
   }
 
-  static Future<bool> englishReady() async {
+  static Future<bool> kokoroReady(String language) async {
     try {
-      return await _englishStore.isReady();
+      return await _kokoroStores[language]?.isReady() ?? false;
     } catch (_) {
       return false;
     }
   }
 
-  static Future<Map<Object?, Object?>> _englishStatus() async =>
-      await _englishStore.isReady()
-          ? _model('ready', 1, 'Giọng tiếng Anh đã sẵn sàng')
-          : _englishStore.isDownloading
-              ? _model('downloading', 0, 'Đang tải…')
-              : _model('notDownloaded', 0, 'Chưa tải gói giọng tiếng Anh');
+  static Future<Map<Object?, Object?>> _kokoroStatus(String language) async {
+    final store = _kokoroStores[language]!;
+    return await store.isReady()
+        ? _model('ready', 1, 'Giọng đã sẵn sàng')
+        : store.isDownloading
+            ? _model('downloading', 0, 'Đang tải…')
+            : _model('notDownloaded', 0, 'Chưa tải gói giọng');
+  }
 
-  static Future<void> _downloadEnglish() async {
+  static Future<void> _emitKokoro(String language,
+          [Map<Object?, Object?>? model]) async =>
+      _emit('kokoro',
+          {'lang': language, 'model': model ?? await _kokoroStatus(language)});
+
+  static Future<void> _downloadKokoro(String language) async {
+    final store = _kokoroStores[language]!;
     try {
-      _emit('english',
-          {'model': _model('downloading', 0, 'Đang kết nối máy chủ…')});
-      await _englishStore.download((p, text) =>
-          _emit('english', {'model': _model('downloading', p, text)}));
-      _emit('english', {'model': await _englishStatus()});
+      await _emitKokoro(
+          language, _model('downloading', 0, 'Đang kết nối máy chủ…'));
+      await store.download((p, text) => unawaited(
+          _emitKokoro(language, _model('downloading', p, text))));
+      await _emitKokoro(language);
     } catch (e) {
-      _emit('english', {
-        'model': await _englishStore.isReady() || e is! HttpException
-            ? await _englishStatus()
-            : _model('error', 0, e.message)
-      });
+      await _emitKokoro(
+          language,
+          await store.isReady() || e is! HttpException
+              ? null
+              : _model('error', 0, e.message));
     }
   }
 
@@ -437,20 +454,26 @@ class VieNeuBridge {
     if (await cache.exists()) await cache.delete();
   }
 
-  static const String _englishSample =
-      'Hello, this is the English reading voice running on your phone.';
+  static const _kokoroSamples = {
+    'en': 'Hello, this is the English reading voice running on your phone.',
+    'zh': '你好，这是在你手机上运行的中文朗读声音。',
+  };
 
-  /// Một câu tiếng Anh bằng Kokoro -> file WAV 48 kHz như VieNeu.
-  static Future<File?> _renderEnglish(
+  /// Một câu bằng Kokoro -> file WAV 48 kHz như VieNeu.
+  static Future<File?> _renderKokoro(
       String text, String voice, int generation, int index) async {
-    final phonemes = englishPhonemes(text, _phonemizer!.english);
+    final phonemes = voiceLanguage(voice) == 'zh'
+        ? _chinese!.phonemes(text, _phonemizer!.english)
+        : englishPhonemes(text, _phonemizer!.english);
     final raw = <Float32List>[];
     for (final tokens in kokoroTokens(phonemes)) {
       if (generation != _generation) return null;
-      raw.add(await _english!.synthesize(tokens, voice));
+      raw.add(await _kokoro!.synthesize(tokens, voice));
     }
     if (raw.isEmpty || generation != _generation) return null;
-    final pause = RegExp(r'[.!?…]["”’»)]*$').hasMatch(text.trimRight()) ? 220 : 90;
+    final pause = RegExp(r'[.!?…。！？]["”’»」』）)]*$').hasMatch(text.trimRight())
+        ? 220
+        : 90;
     final bytes = await Isolate.run(() {
       final all = Float32List(raw.fold<int>(0, (n, w) => n + w.length));
       var at = 0;
@@ -472,7 +495,7 @@ class VieNeuBridge {
         final cache = await _previewFile(name, draft);
         if (draft && await cache.exists()) await cache.delete();
         // Đang dùng giọng Anh thì không nạp chen mô hình Việt chỉ để làm nóng.
-        if (_english != null) return;
+        if (_kokoro != null) return;
         await _prepare();
         if (await cache.exists()) return;
         final file = await _renderAll(
@@ -542,7 +565,7 @@ class VieNeuBridge {
   /// Mô hình giọng chiếm vài trăm MB RAM: bỏ khỏi bộ nhớ khi để không.
   static void _scheduleRelease() {
     _idle?.cancel();
-    if (_engine != null || _english != null) {
+    if (_engine != null || _kokoro != null) {
       _idle = Timer(const Duration(minutes: 4), releaseEngine);
     }
   }
@@ -557,17 +580,17 @@ class VieNeuBridge {
     _idle?.cancel();
     _queue = _queue.then((_) async {
       final engine = _engine;
-      final english = _english;
+      final kokoro = _kokoro;
       _engine = null;
-      _english = null;
+      _kokoro = null;
       try {
         await engine?.close();
-        await english?.close();
+        await kokoro?.close();
       } catch (_) {}
     });
   }
 
-  static Future<void> _prepare({bool english = false}) async {
+  static Future<void> _prepare({bool kokoro = false}) async {
     _idle?.cancel();
     // Hai từ điển vài MB: phân tích ở luồng phụ, không làm đơ màn hình.
     _compounds ??= await compute(
@@ -577,15 +600,19 @@ class VieNeuBridge {
     _phonemizer ??= Phonemizer(await compute(Phonemizer.parseEnglish,
         await rootBundle.loadString('assets/vieneu_turbo/eng_us.txt')));
     // Chỉ giữ một mô hình trong RAM.
-    if (english) {
+    if (kokoro) {
       await _engine?.close();
       _engine = null;
-      _english ??= await KokoroEngine.load(
-          (await _englishStore.directory()).path,
+      _chinese ??= await compute(ChineseG2p.parse, [
+        for (final name in ['chars', 'words', 'syllables'])
+          await rootBundle.loadString('assets/zh/$name.tsv'),
+      ]);
+      _kokoro ??= await KokoroEngine.load(
+          (await _kokoroStores['en']!.directory()).path,
           threads: _threads);
     } else {
-      await _english?.close();
-      _english = null;
+      await _kokoro?.close();
+      _kokoro = null;
       _engine ??= await VieNeuEngine.load(
           (await _store.directory()).path,
           threads: _threads);
@@ -646,16 +673,19 @@ class VieNeuBridge {
       final name = a['voice'] as String? ?? defaultVoice;
       final speed = (a['speed'] as num?)?.toDouble() ?? 1.0;
       final custom = a['text'] as String?;
-      final english = !draft && isEnglishVoice(name);
+      final kokoro = !draft && isKokoroVoice(name);
       final cache = await _previewFile(name, draft);
       if (custom == null && await cache.exists()) {
         await _play(cache, speed, generation, delete: false);
       } else {
-        await _prepare(english: english);
+        await _prepare(kokoro: kokoro);
         final watch = Stopwatch()..start();
-        var file = english
-            ? await _renderEnglish(
-                custom ?? _englishSample, name, generation, 0)
+        var file = kokoro
+            ? await _renderKokoro(
+                custom ?? _kokoroSamples[voiceLanguage(name)]!,
+                name!,
+                generation,
+                0)
             : await _renderAll(custom ?? _sample,
                 await _voice(name, draft: draft), generation, 0);
         if (file != null) {
@@ -678,15 +708,21 @@ class VieNeuBridge {
 
   /// Bôi từng chữ: VieNeu không báo vị trí nên chia thời lượng theo độ dài chữ.
   static void Function(double) _wordsOf(_Clip clip, Object? token) {
-    final words = RegExp(r'\S+').allMatches(clip.unit.show).toList();
+    // Chữ Hán không có khoảng trắng: tô theo từng chữ.
+    final words = RegExp(
+            '[\u4E00-\u9FFF][，。！？；：、”」』）]*|[^\\s\u4E00-\u9FFF]+')
+        .allMatches(clip.unit.show)
+        .toList();
     final weights = [
       for (final w in words)
-        4 + w[0]!.length + (RegExp(r'[,.;:!?…]$').hasMatch(w[0]!) ? 6 : 0)
+        4 +
+            w[0]!.length +
+            (RegExp(r'[,.;:!?…，。！？；：、]$').hasMatch(w[0]!) ? 6 : 0)
     ];
     final total = weights.fold<int>(0, (x, y) => x + y);
     var shown = -1;
     // Tệp có khoảng lặng ở đầu và đuôi, không tính vào thời gian đọc chữ.
-    final ended = RegExp(r'[.!?…]["”’»)]*$').hasMatch(clip.unit.say.trimRight());
+    final ended = RegExp(r'[.!?…。！？]["”’»」』）)]*$').hasMatch(clip.unit.say.trimRight());
     final voiced =
         (clip.seconds - 0.1 - (ended ? 0.22 : 0.09)).clamp(0.2, clip.seconds + 0.2);
     return (double seconds) {
@@ -737,8 +773,9 @@ class VieNeuBridge {
     Future<void>? producer;
     try {
       final narrator = a['voice'] as String? ?? defaultVoice;
-      final english = isEnglishVoice(narrator);
-      await _prepare(english: english);
+      final language = voiceLanguage(narrator);
+      final kokoro = language != 'vi';
+      await _prepare(kokoro: kokoro);
       final voices = <String, VoiceData>{};
       final speed = ((a['speed'] as num?)?.toDouble() ?? 1.0).clamp(0.6, 1.6);
       var count = a['count'] as int;
@@ -767,13 +804,13 @@ class VieNeuBridge {
                 }
                 if (generation != _generation || closed) return;
                 // Giọng thoại phải cùng bộ với giọng dẫn truyện.
-                final name = isEnglishVoice(unit.voice) == english
+                final name = voiceLanguage(unit.voice) == language
                     ? unit.voice ?? narrator
                     : narrator;
                 // Một câu tạo quá 45 giây là bị treo: báo lỗi để app tự đọc lại,
                 // không để nút vẫn "đang phát" mà im lặng.
-                final file = await (english
-                        ? _renderEnglish(unit.say, name, generation, index++)
+                final file = await (kokoro
+                        ? _renderKokoro(unit.say, name, generation, index++)
                         : _renderAll(
                             unit.say,
                             voices[name] ??= await _voice(name),

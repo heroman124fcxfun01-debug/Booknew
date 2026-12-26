@@ -95,7 +95,7 @@ Widget readerAudioBody(
                     _VieNeuVoicePicker(
                         controller: audioController,
                         onPicked: (name) async {
-                          if (!isEnglishVoice(name)) {
+                          if (!isKokoroVoice(name)) {
                             await StudioController.current
                                 ?.adoptVieNeuVoice(name);
                           }
@@ -564,7 +564,11 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
           style: TextStyle(fontSize: 12));
     }
     VieNeuVoiceInfo? current;
-    for (final v in [..._voices, ...englishVoiceInfos()]) {
+    for (final v in [
+      ..._voices,
+      ...kokoroVoiceInfos('en'),
+      ...kokoroVoiceInfos('zh'),
+    ]) {
       if (v.name == _selected) current = v;
     }
     return VieNeuVoiceBox(
@@ -572,7 +576,7 @@ class _VieNeuVoicePickerState extends State<_VieNeuVoicePicker> {
       onTap: () async {
         final name = await showVieNeuVoiceLibrary(context,
             selected: _selected,
-            bookEnglish: widget.controller.bookIsEnglish);
+            bookLanguage: widget.controller.bookLanguage);
         if (name != null) await _select(name);
       },
     );
