@@ -866,43 +866,35 @@ class _StudioScreenState extends State<StudioScreen> {
     const info = {
       ReaderAmbientSound.eveningPiano: (
         Icons.music_note_rounded,
-        'Piano chậm rãi, ấm áp dễ nghe sách'
+        'Piano chậm, hợp hầu hết sách'
       ),
       ReaderAmbientSound.softPiano: (
-        Icons.favorite_rounded,
-        'Giai điệu piano nhẹ nhàng, lắng đọng'
-      ),
-      ReaderAmbientSound.sereneMelody: (
-        Icons.headphones_rounded,
-        'Hòa âm êm dịu, thư thái tập trung'
-      ),
-      ReaderAmbientSound.warmDream: (
-        Icons.graphic_eq_rounded,
-        'Âm hưởng mềm mại, bay bổng nhẹ nhàng'
+        Icons.nightlight_round,
+        'Piano buồn, lắng đọng'
       ),
       ReaderAmbientSound.coTrang: (
-        Icons.music_note_rounded,
-        'Đàn tranh thong thả, hợp truyện cổ trang'
+        Icons.temple_buddhist_rounded,
+        'Đàn dây và gõ, hợp truyện cổ trang'
       ),
       ReaderAmbientSound.tienHiep: (
         Icons.air_rounded,
-        'Sáo và chuông, không khí núi tiên'
+        'Sáo và hạc cầm, không khí huyền ảo'
       ),
       ReaderAmbientSound.saTruong: (
         Icons.whatshot_rounded,
-        'Trống trận và kèn, hợp cảnh giao chiến'
+        'Dàn nhạc hùng tráng cho cảnh giao chiến'
       ),
       ReaderAmbientSound.langMan: (
         Icons.favorite_rounded,
-        'Piano trong trẻo cho chuyện tình'
+        'Piano tươi sáng cho chuyện tình'
       ),
       ReaderAmbientSound.uAm: (
         Icons.dark_mode_rounded,
-        'Chuông trầm, hợp truyện ma, trinh thám'
+        'Âm u, hợp truyện ma, trinh thám'
       ),
       ReaderAmbientSound.loFi: (
         Icons.headphones_rounded,
-        'Nhịp lo-fi chậm, đọc khuya'
+        'Jazz chậm, đọc khuya'
       ),
     };
     Widget round(IconData icon) => Container(

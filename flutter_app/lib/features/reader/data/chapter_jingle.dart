@@ -1,15 +1,15 @@
 /// Nhạc mở đầu và kết chương: chỉ đổi bài nhạc nền, giọng đọc không dừng.
-/// Các tệp nhạc do tool/gen_music.py tạo.
+/// Nguồn và giấy phép nhạc: assets/NHAC_NGUON.md.
 library;
 
 /// Khóa phong cách -> tên hiện cho người dùng.
 const kJingleStyles = <String, String>{
-  'co_trang': 'Cổ trang (đàn tranh)',
-  'tien_hiep': 'Tiên hiệp (sáo, chuông)',
-  'sa_truong': 'Sa trường (trống, kèn)',
-  'lang_man': 'Lãng mạn (piano)',
-  'u_am': 'U ám (chuông trầm)',
-  'lofi': 'Lo-fi',
+  'co_trang': 'Cổ trang (đàn dây)',
+  'tien_hiep': 'Huyền ảo (sáo, hạc cầm)',
+  'sa_truong': 'Hùng tráng (dàn nhạc)',
+  'lang_man': 'Lãng mạn (piano tươi)',
+  'u_am': 'U ám, bí ẩn',
+  'lofi': 'Jazz thư giãn',
 };
 
 /// Không đổi bài: nhạc nền đang chọn chạy suốt chương.

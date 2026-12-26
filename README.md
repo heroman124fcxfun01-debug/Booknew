@@ -9,6 +9,10 @@ Mô hình không đóng gói sẵn trong APK: tải trực tiếp trong app từ
 
 APK được build tự động bằng `.github/workflows/build-apk-v2.yml` mỗi lần đẩy mã lên GitHub.
 
+## Nhạc nền
+
+Nhạc của Kevin MacLeod (CC BY 4.0), xem `flutter_app/assets/NHAC_NGUON.md`.
+
 ## Giấy phép mã nguồn mở
 
 - **VieNeu-TTS v3 Turbo** — Phạm Nguyễn Ngọc Bảo (Apache-2.0)

@@ -209,6 +209,14 @@ Widget readerAudioBody(
                     onChanged: (v) => emit(local.copyWith(chapterOutro: v)),
                     onPreview: () => audioController.previewJingle('outro'),
                   ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Nhạc: Kevin MacLeod (incompetech.com), CC BY 4.0, '
+                      'đã cắt ngắn và chỉnh âm lượng.',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
                   const Divider(height: 26),
                   // 4. Chế độ giọng nhân vật
                   ReaderCastSection(

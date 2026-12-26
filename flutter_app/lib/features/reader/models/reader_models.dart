@@ -229,16 +229,14 @@ enum ReaderTtsEngine {
 
 enum ReaderAmbientSound {
   none('Tắt âm nền', null),
-  eveningPiano('Piano chiều êm', 'evening_piano'),
-  softPiano('Piano tĩnh lặng', 'soft_piano'),
-  sereneMelody('Giai điệu an yên', 'serene_melody'),
-  warmDream('Không gian êm dịu', 'warm_dream'),
-  coTrang('Cổ trang (đàn tranh)', 'co_trang'),
-  tienHiep('Tiên hiệp (sáo, chuông)', 'tien_hiep'),
-  saTruong('Sa trường (trống, kèn)', 'sa_truong'),
-  langMan('Lãng mạn (piano)', 'lang_man'),
-  uAm('U ám (chuông trầm)', 'u_am'),
-  loFi('Lo-fi', 'lofi'),
+  eveningPiano('Piano nhẹ nhàng', 'piano'),
+  softPiano('Piano trầm lắng', 'piano_tram'),
+  coTrang('Cổ trang (đàn dây)', 'co_trang'),
+  tienHiep('Huyền ảo (sáo, hạc cầm)', 'tien_hiep'),
+  saTruong('Hùng tráng (dàn nhạc)', 'sa_truong'),
+  langMan('Lãng mạn (piano tươi)', 'lang_man'),
+  uAm('U ám, bí ẩn', 'u_am'),
+  loFi('Jazz thư giãn', 'lofi'),
   custom('Nhạc tự nạp', null);
 
   const ReaderAmbientSound(this.label, this.assetKey);
